@@ -5,7 +5,6 @@ import { hasLocale } from "next-intl";
 import { mapProtectedAuthActionError } from "@/features/auth/actions/auth-action-utils";
 import {
   applyCouponToCurrentCart,
-  CartCouponAuthenticationError,
   removeCouponFromCurrentCart,
 } from "@/features/cart/server/cart-boundary";
 import type {
@@ -13,12 +12,19 @@ import type {
   CartCouponError,
 } from "@/features/cart/types/cart.types";
 import { routing } from "@/i18n/routing";
+import { ApiError } from "@/lib/api/api-error";
 
 async function mapCouponActionError(
   error: unknown,
 ): Promise<CartCouponError> {
-  if (error instanceof CartCouponAuthenticationError) {
-    return { code: "unauthorized" };
+  if (error instanceof ApiError && [400, 403, 409, 422].includes(error.status)) {
+    const details = error.details;
+    const messages = details && typeof details === "object" && "code" in details ? details.code : undefined;
+    const message = Array.isArray(messages) ? messages[0] : undefined;
+    // Only bounded plain coupon business feedback; never raw exceptions or HTML.
+    const safe = typeof message === "string" && message.trim() && message.length <= 500 &&
+      !/[<>\u0000-\u001f]|SQLSTATE|exception|stack trace|vendor[\\/]|\bat\s+\S+\s*\(/i.test(message);
+    return { code: "rejected", ...(safe ? { message: message.trim() } : {}) };
   }
 
   const failure = await mapProtectedAuthActionError(error);

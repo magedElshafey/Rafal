@@ -119,12 +119,12 @@ export function updateCartGiftDto(
 }
 
 export function applyCartCouponDto(
-  bearerToken: string,
+  identity: CartTransportIdentity,
   locale: Locale,
   body: ApplyCartCouponDto,
 ) {
   return cartRequest({
-    identity: { kind: "authenticated", bearerToken },
+    identity,
     locale,
     path: cartContractEndpoints.coupon,
     method: "POST",
@@ -133,11 +133,11 @@ export function applyCartCouponDto(
 }
 
 export function removeCartCouponDto(
-  bearerToken: string,
+  identity: CartTransportIdentity,
   locale: Locale,
 ) {
   return cartRequest({
-    identity: { kind: "authenticated", bearerToken },
+    identity,
     locale,
     path: cartContractEndpoints.coupon,
     method: "DELETE",

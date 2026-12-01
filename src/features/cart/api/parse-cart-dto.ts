@@ -301,6 +301,7 @@ function parseData(value: unknown, path: string): CartDataDto {
       product_discount_total: decimalString(totals.product_discount_total, `${path}.totals.product_discount_total`),
       personalization_total: decimalString(totals.personalization_total, `${path}.totals.personalization_total`),
       coupon_discount: decimalString(totals.coupon_discount, `${path}.totals.coupon_discount`),
+      ...Object.fromEntries(["affiliate_discount", "discount_total", "taxable_amount", "amount_due"].filter(key => Object.hasOwn(totals, key)).map(key => [key, decimalString(totals[key], `${path}.totals.${key}`)])),
       gift_wrap_fee: decimalString(totals.gift_wrap_fee, `${path}.totals.gift_wrap_fee`),
       shipping_fee: totals.shipping_fee === null ? null : decimalString(totals.shipping_fee, `${path}.totals.shipping_fee`),
       free_shipping: {

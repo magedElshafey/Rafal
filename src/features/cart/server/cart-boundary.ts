@@ -2,7 +2,6 @@ import "server-only";
 
 import type { Locale } from "next-intl";
 
-import { getAccessToken } from "@/features/auth/server/auth-session";
 import {
   addCartItemDto,
   applyCartCouponDto,
@@ -39,21 +38,6 @@ function assertSuccessfulResponse(response: CartResponseDto): CartResponseDto {
     throw new Error("The Cart API returned an unsuccessful response.");
   }
   return response;
-}
-
-export class CartCouponAuthenticationError extends Error {
-  constructor() {
-    super("An authenticated session is required for Cart coupons.");
-    this.name = "CartCouponAuthenticationError";
-  }
-}
-
-async function requireAuthenticatedCartToken(): Promise<string> {
-  const accessToken = await getAccessToken();
-  if (!accessToken) {
-    throw new CartCouponAuthenticationError();
-  }
-  return accessToken;
 }
 
 async function syncGuestToken(
@@ -218,19 +202,25 @@ export async function applyCouponToCurrentCart(
   code: string,
   locale: Locale,
 ): Promise<CartSnapshot> {
-  const accessToken = await requireAuthenticatedCartToken();
+  const identity = await resolveCartTransportIdentity();
   const response = assertSuccessfulResponse(
-    await applyCartCouponDto(accessToken, locale, { code }),
+    await applyCartCouponDto(identity, locale, { code }),
   );
+  if (identity.kind === "guest" && response.data.token && response.data.token !== identity.token) {
+    await persistGuestCartToken(response.data.token);
+  }
   return mapCartData(response.data);
 }
 
 export async function removeCouponFromCurrentCart(
   locale: Locale,
 ): Promise<CartSnapshot> {
-  const accessToken = await requireAuthenticatedCartToken();
+  const identity = await resolveCartTransportIdentity();
   const response = assertSuccessfulResponse(
-    await removeCartCouponDto(accessToken, locale),
+    await removeCartCouponDto(identity, locale),
   );
+  if (identity.kind === "guest" && response.data.token && response.data.token !== identity.token) {
+    await persistGuestCartToken(response.data.token);
+  }
   return mapCartData(response.data);
 }

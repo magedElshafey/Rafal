@@ -338,7 +338,9 @@
       "total": "Total",
       "checkout": "Continue to checkout",
       "freeShippingQualified": "Your cart qualifies for free shipping.",
-      "freeShippingRemaining": "Remaining for free shipping"
+      "freeShippingRemaining": "Remaining for free shipping",
+      "affiliateDiscount": "Affiliate code discount",
+      "amountDue": "Amount due"
     },
     "coupon": {
       "label": "Coupon",
@@ -358,7 +360,11 @@
       "applied": "Applied coupon",
       "minimumOrder": "Minimum order",
       "maximumDiscount": "Maximum discount",
-      "expires": "Expires"
+      "expires": "Expires",
+      "affiliateDiscount": "Affiliate code discount before VAT",
+      "oneCode": "Only one code can be applied. Remove the current code before using another.",
+      "uncertain": "The latest cart has been requested, but the change may still be unconfirmed. Refresh the cart before trying again.",
+      "refresh": "Refresh cart status"
     },
     "gift": {
       "title": "Gift options",

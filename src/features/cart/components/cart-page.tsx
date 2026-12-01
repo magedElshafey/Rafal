@@ -71,6 +71,8 @@ export type CartPageCopy = {
   giftWrap: string;
   shipping: string;
   couponDiscount: string;
+  affiliateDiscount: string;
+  amountDue: string;
   vatIncluded: string;
   rounding: string;
   total: string;
@@ -397,7 +399,7 @@ export function CartPage({
   const cartTitle = `${copy.title} (${new Intl.NumberFormat(locale).format(cart.summary.totalQuantity)})`;
   const rounding = vatDisplayRounding(cart.summary.total.amount, cart.summary.vat.rate, cart.summary.total.currency,
     [cart.summary.subtotal.amount, cart.summary.personalizationTotal.amount, cart.summary.giftWrapFee.amount, cart.summary.shippingFee?.amount ?? "0"],
-    [cart.summary.productDiscountTotal.amount, cart.summary.couponDiscount.amount]);
+    [cart.summary.productDiscountTotal.amount, cart.summary.couponDiscount.amount, cart.summary.affiliateDiscount?.amount ?? "0"]);
 
   if (cart.lines.length === 0) {
     return (
@@ -715,6 +717,9 @@ export function CartPage({
             discount
           />
         ) : null}
+        {cart.summary.affiliateDiscount && isNonZero(cart.summary.affiliateDiscount) ? (
+          <SummaryRow label={copy.affiliateDiscount} value={`\u2212${formatMoney(locale, cart.summary.affiliateDiscount, cart.summary.vat.rate)}`} discount />
+        ) : null}
         <SummaryRow
           label={copy.vatIncluded}
           value={formatMoney(locale, cart.summary.vat.includedAmount)}
@@ -730,13 +735,14 @@ export function CartPage({
           <bdi>{formatMoney(locale, cart.summary.total)}</bdi>
         </strong>
       </div>
+      {cart.summary.amountDue && <dl className="mt-3"><SummaryRow label={copy.amountDue} value={formatMoney(locale, cart.summary.amountDue)} /></dl>}
       <div
         ref={measureCheckoutBar}
         className="fixed inset-x-0 bottom-[calc(var(--mobile-bottom-navigation-height)+env(safe-area-inset-bottom))] z-30 flex items-center gap-4 border-t border-gray-200 bg-gray-0 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:static md:mt-5 md:block md:border-0 md:bg-transparent md:p-0"
       >
       <div className="min-w-0 flex-1 md:hidden">
-        <span className="block type-caption text-gray-600">{copy.total}</span>
-        <strong className="block type-body-lg text-gray-1000"><bdi>{formatMoney(locale, cart.summary.total)}</bdi></strong>
+        <span className="block type-caption text-gray-600">{cart.summary.amountDue ? copy.amountDue : copy.total}</span>
+        <strong className="block type-body-lg text-gray-1000"><bdi>{formatMoney(locale, cart.summary.amountDue ?? cart.summary.total)}</bdi></strong>
       </div>
       <Button
         size="lg"

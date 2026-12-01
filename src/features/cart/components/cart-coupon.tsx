@@ -3,7 +3,7 @@
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Locale } from "next-intl";
-import { type FormEvent, useId, useMemo, useState } from "react";
+import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
@@ -18,7 +18,7 @@ import {
   cartMutationKey,
   cartMutationScope,
 } from "@/features/cart/api/cart-mutation";
-import { setCurrentCartQueryData } from "@/features/cart/api/cart-query";
+import { currentCartQueryKey, currentCartQueryOptions, setCurrentCartQueryData } from "@/features/cart/api/cart-query";
 import type {
   CartCouponError,
   CartSnapshot,
@@ -46,6 +46,10 @@ export type CartCouponCopy = {
   minimumOrder: string;
   maximumDiscount: string;
   expires: string;
+  affiliateDiscount: string;
+  oneCode: string;
+  uncertain: string;
+  refresh: string;
 };
 
 type CartCouponProps = {
@@ -59,6 +63,7 @@ type CartCouponProps = {
 };
 
 function couponErrorMessage(error: CartCouponError, copy: CartCouponCopy) {
+  if (error.code === "rejected" && error.message) return error.message;
   if (error.code === "invalid-input" || error.code === "rejected")
     return copy.invalid;
   return error.code === "unauthorized"
@@ -133,11 +138,23 @@ export function CartCoupon({
   const availableId = useId();
   const [code, setCode] = useState("");
   const [failure, setError] = useState<CartCouponError | null>(null);
+  const [recoveryRequired, setRecoveryRequired] = useState(false);
+  const inFlight = useRef(false);
   const error = failure ? couponErrorMessage(failure, copy) : null;
 
-  const handleMutationError = (couponError: CartCouponError) => {
+  const handleMutationError = async (couponError: CartCouponError) => {
     setError(couponError);
-    if (couponError.code === "unauthorized") router.refresh();
+    if (couponError.code === "unauthorized") { setRecoveryRequired(true); router.refresh(); return; }
+    if (couponError.code === "service-unavailable") {
+      setRecoveryRequired(true);
+      // A lost response may hide a committed mutation. Read through the existing
+      // Cart endpoint; never replay POST/DELETE or infer failure from an empty read.
+      try {
+        await queryClient.cancelQueries({ queryKey: currentCartQueryKey(locale, null) });
+        const cart = await queryClient.fetchQuery({ ...currentCartQueryOptions(locale, null), staleTime: 0, retry: false });
+        setCurrentCartQueryData(queryClient, locale, cart);
+      } catch { /* Keep recovery locked until an explicit page refresh. */ }
+    }
   };
 
   const applyMutation = useMutation({
@@ -145,16 +162,17 @@ export function CartCoupon({
     scope: cartMutationScope,
     mutationFn: (couponCode: string) => applyCartCoupon(couponCode, locale),
     retry: false,
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       if (result.ok) {
         setCurrentCartQueryData(queryClient, locale, result.cart);
         setCode("");
         setError(null);
         return;
       }
-      handleMutationError(result.error);
+      await handleMutationError(result.error);
     },
-    onError: () => setError({ code: "service-unavailable" }),
+    onError: () => handleMutationError({ code: "service-unavailable" }),
+    onSettled: () => { inFlight.current = false; },
   });
 
   const removeMutation = useMutation({
@@ -162,28 +180,33 @@ export function CartCoupon({
     scope: cartMutationScope,
     mutationFn: () => removeCartCoupon(locale),
     retry: false,
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       if (result.ok) {
         setCurrentCartQueryData(queryClient, locale, result.cart);
         setError(null);
         return;
       }
-      handleMutationError(result.error);
+      await handleMutationError(result.error);
     },
-    onError: () => setError({ code: "service-unavailable" }),
+    onError: () => handleMutationError({ code: "service-unavailable" }),
+    onSettled: () => { inFlight.current = false; },
   });
 
   const busy = applyMutation.isPending || removeMutation.isPending;
-  const writeDisabled = busy || cityTransitionLocked;
+  const writeDisabled = busy || cityTransitionLocked || recoveryRequired;
   const applyCode = (couponCode: string) => {
-    if (writeDisabled) return;
+    if (writeDisabled || inFlight.current) return;
     const normalizedCode = couponCode.trim();
     if (!normalizedCode) {
       setError({ code: "invalid-input" });
       return;
     }
-    if (coupon?.applied && normalizedCode === coupon.code) return;
+    if (coupon?.applied) {
+      if (normalizedCode.toLowerCase() !== coupon.code.toLowerCase()) setError({ code: "rejected", message: copy.oneCode });
+      return;
+    }
     setError(null);
+    inFlight.current = true;
     applyMutation.mutate(normalizedCode);
   };
   const submitCoupon = (event: FormEvent<HTMLFormElement>) => {
@@ -205,7 +228,8 @@ export function CartCoupon({
   const countFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const availableCouponOptions = availableCoupons.filter(
     (availableCoupon) =>
-      !(coupon?.applied && coupon.code === availableCoupon.code),
+      (availableCoupon.type === "fixed" || availableCoupon.type === "percent") &&
+      !(coupon?.applied && coupon.code.toLowerCase() === availableCoupon.code.toLowerCase()),
   );
 
   return (
@@ -231,7 +255,7 @@ export function CartCoupon({
           placeholder={copy.codePlaceholder}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          disabled={writeDisabled}
+          disabled={writeDisabled || coupon?.applied === true}
           onChange={(event) => setCode(event.target.value)}
           className="min-w-0 flex-1 bg-gray-0"
         />
@@ -249,7 +273,7 @@ export function CartCoupon({
           loadingLabel={copy.applying}
           disabled={
             writeDisabled ||
-            (coupon?.applied === true && code.trim() === coupon.code)
+            coupon?.applied === true
           }
           className="px-4"
         >
@@ -264,11 +288,12 @@ export function CartCoupon({
               {copy.applied}
             </p>
             <p className="break-words type-body-sm font-medium text-gray-1000 [overflow-wrap:anywhere]">
-              {coupon.name || coupon.code}
+              {coupon.type === "affiliate" ? `${copy.affiliateDiscount} (${formatters.percent.format(Number(coupon.percent) / 100)})` : coupon.name || coupon.code}
             </p>
             <p className="break-all type-caption text-gray-500">
               <bdi>{coupon.code}</bdi>
             </p>
+            {coupon.type === "affiliate" && <p className="type-body-sm"><bdi>{formatters.money.format(Number(coupon.discount.amount))}</bdi></p>}
           </div>
           <Button
             type="button"
@@ -279,7 +304,8 @@ export function CartCoupon({
             loadingLabel={copy.removing}
             disabled={writeDisabled}
             onClick={() => {
-              if (cityTransitionLocked) return;
+              if (writeDisabled || inFlight.current) return;
+              inFlight.current = true;
               setError(null);
               removeMutation.mutate();
             }}
@@ -294,8 +320,10 @@ export function CartCoupon({
           role="alert"
           className="mt-2"
          reserve={[copy.invalid, copy.serviceError, copy.sessionExpired]}>
-          {error}
+          {recoveryRequired && failure?.code !== "unauthorized" ? copy.uncertain : error}
         </FieldFeedback>
+      {coupon?.applied && <p className="type-caption text-gray-500">{copy.oneCode}</p>}
+      {recoveryRequired && <Button variant="outline" disabled={busy || cityTransitionLocked} onClick={() => window.location.reload()}>{copy.refresh}</Button>}
 
       {discoveryFailed ? (
         <p className="mt-4 type-caption text-gray-500">{copy.discoveryError}</p>
@@ -405,7 +433,7 @@ export function CartCoupon({
                     aria-label={`${copy.applyAction}: ${
                       availableCoupon.name || availableCoupon.code
                     }`}
-                    disabled={writeDisabled}
+                    disabled={writeDisabled || coupon?.applied === true}
                     className="self-center border-gold-500 text-gold-700"
                     onClick={() => applyCode(availableCoupon.code)}
                   >

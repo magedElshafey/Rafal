@@ -43,7 +43,7 @@ export default async function CartRoute() {
       <Breadcrumbs className="mb-6" label={t("breadcrumbs.label")} items={[{ label: t("breadcrumbs.home"), href: "/" }, { label: t("title") }]} />
       <CartPage
         accountId={user?.id ?? null}
-        canUseCoupons={user !== null}
+        canUseCoupons
         availableCoupons={couponDiscovery.coupons}
         couponDiscoveryFailed={couponDiscovery.failed}
         initialCart={cart}
@@ -55,9 +55,9 @@ export default async function CartRoute() {
           increase: t("quantity.increase"), decrease: t("quantity.decrease"), quantity: t("quantity.label"), unitPrice: t("line.unitPrice"), lineTotal: t("line.total"), personalization: t("line.personalization"), sku: t("line.sku"),
           variantAttributeLabels: { color: attributeT("color"), size: attributeT("size") },
           stock: { ok: t("stock.ok"), low: t("stock.low"), outOfStock: t("stock.outOfStock") },
-          summary: t("summary.title"), subtotal: t("summary.subtotal"), productDiscount: t("summary.productDiscount"), personalizationTotal: t("summary.personalization"), giftWrap: t("summary.giftWrap"), shipping: t("summary.shipping"), couponDiscount: t("summary.couponDiscount"), vatIncluded: t("summary.vatIncluded"), rounding: t("summary.rounding"), total: t("summary.total"), checkout: t("summary.checkout"), freeShippingQualified: t("summary.freeShippingQualified"), freeShippingRemaining: t("summary.freeShippingRemaining"),
+          summary: t("summary.title"), subtotal: t("summary.subtotal"), productDiscount: t("summary.productDiscount"), personalizationTotal: t("summary.personalization"), giftWrap: t("summary.giftWrap"), shipping: t("summary.shipping"), couponDiscount: t("summary.couponDiscount"), affiliateDiscount: t("summary.affiliateDiscount"), amountDue: t("summary.amountDue"), vatIncluded: t("summary.vatIncluded"), rounding: t("summary.rounding"), total: t("summary.total"), checkout: t("summary.checkout"), freeShippingQualified: t("summary.freeShippingQualified"), freeShippingRemaining: t("summary.freeShippingRemaining"),
           availability: { unavailable: t("availability.unavailable"), unconfirmed: t("availability.unconfirmed"), checkoutUnavailable: t("availability.checkoutUnavailable") },
-          coupon: { label: t("coupon.label"), codeLabel: t("coupon.codeLabel"), codePlaceholder: t("coupon.codePlaceholder"), apply: t("coupon.apply"), applyAction: t("coupon.applyAction"), applying: t("coupon.applying"), remove: t("coupon.remove"), removeAction: t("coupon.removeAction"), removing: t("coupon.removing"), available: t("coupon.available"), invalid: t("coupon.invalid"), serviceError: t("coupon.serviceError"), discoveryError: t("coupon.discoveryError"), sessionExpired: t("coupon.sessionExpired"), applied: t("coupon.applied"), minimumOrder: t("coupon.minimumOrder"), maximumDiscount: t("coupon.maximumDiscount"), expires: t("coupon.expires") },
+          coupon: { affiliateDiscount: t("coupon.affiliateDiscount"), oneCode: t("coupon.oneCode"), uncertain: t("coupon.uncertain"), refresh: t("coupon.refresh"), label: t("coupon.label"), codeLabel: t("coupon.codeLabel"), codePlaceholder: t("coupon.codePlaceholder"), apply: t("coupon.apply"), applyAction: t("coupon.applyAction"), applying: t("coupon.applying"), remove: t("coupon.remove"), removeAction: t("coupon.removeAction"), removing: t("coupon.removing"), available: t("coupon.available"), invalid: t("coupon.invalid"), serviceError: t("coupon.serviceError"), discoveryError: t("coupon.discoveryError"), sessionExpired: t("coupon.sessionExpired"), applied: t("coupon.applied"), minimumOrder: t("coupon.minimumOrder"), maximumDiscount: t("coupon.maximumDiscount"), expires: t("coupon.expires") },
           errors: { generic: t("errors.generic"), validation: t("errors.validation"), notFound: t("errors.notFound"), retry: t("errors.retry") },
         }}
       />

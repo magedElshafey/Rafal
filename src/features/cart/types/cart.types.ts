@@ -100,6 +100,10 @@ export type CartSummary = {
   productDiscountTotal: CartMoney;
   personalizationTotal: CartMoney;
   couponDiscount: CartMoney;
+  affiliateDiscount?: CartMoney;
+  discountTotal?: CartMoney;
+  taxableAmount?: CartMoney;
+  amountDue?: CartMoney;
   giftWrapFee: CartMoney;
   shippingFee: CartMoney | null;
   freeShipping: {
@@ -166,6 +170,7 @@ export type CartMergeResult =
       error: { code: "unauthorized" | "service-unavailable" };
     };
 export type CartCouponError = {
+  message?: string;
   code:
     | "invalid-input"
     | "rejected"

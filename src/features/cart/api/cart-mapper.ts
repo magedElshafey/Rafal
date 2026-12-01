@@ -95,6 +95,10 @@ export function mapCartData(data: CartDataDto): CartSnapshot {
       productDiscountTotal: money(data.totals.product_discount_total, currency),
       personalizationTotal: money(data.totals.personalization_total, currency),
       couponDiscount: money(data.totals.coupon_discount, currency),
+      ...(data.totals.affiliate_discount === undefined ? {} : { affiliateDiscount: money(data.totals.affiliate_discount, currency) }),
+      ...(data.totals.discount_total === undefined ? {} : { discountTotal: money(data.totals.discount_total, currency) }),
+      ...(data.totals.taxable_amount === undefined ? {} : { taxableAmount: money(data.totals.taxable_amount, currency) }),
+      ...(data.totals.amount_due === undefined ? {} : { amountDue: money(data.totals.amount_due, currency) }),
       giftWrapFee: money(data.totals.gift_wrap_fee, currency),
       shippingFee: data.totals.shipping_fee === null ? null : money(data.totals.shipping_fee, currency),
       freeShipping: {
