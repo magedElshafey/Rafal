@@ -14,6 +14,14 @@ export const getStaticPageForRequest = cache(async (
   locale: Locale,
 ): Promise<StaticPage | null> => {
   const { backendSlug } = staticPageRegistry[pageKey];
+  return getStaticPageBySlugForRequest(backendSlug, locale);
+});
+
+// Selected CMS pages share the existing parser and sanitization policy.
+export const getStaticPageBySlugForRequest = cache(async (
+  backendSlug: string,
+  locale: Locale,
+): Promise<StaticPage | null> => {
   let response: unknown;
   try {
     response = await serverApi.request<unknown>({ locale,

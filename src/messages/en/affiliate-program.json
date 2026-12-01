@@ -1,0 +1,22 @@
+{
+  "footerLabel": "Become an Affiliate",
+  "title": "Join the Affiliate Programme",
+  "description": "Share Rafal with your audience. Submit your application for review and follow its status here.",
+  "discount": "Programme coupon discount: {percent}%.",
+  "home": "Home", "breadcrumbs": "Breadcrumbs", "application": "Your application",
+  "closed": "The programme is currently closed to new applications. Your previous application status remains below.",
+  "pending": "Your application is under review.", "rejected": "Your application was not approved.", "approved": "You are an approved affiliate. No new application is needed.",
+  "submitted": "Submitted on {date}", "login": "Sign in to apply", "reapply": "Start a new application",
+  "unavailable": "The programme is currently unavailable. Please try again later.",
+  "missingTerms": "Programme terms are unavailable. Applications cannot be submitted until the terms can be read.",
+  "refresh": "Refresh programme status", "loading": "Loading programme details…",
+  "required": "All fields are required unless marked optional. Your name and phone come from your customer profile.",
+  "name": "Name (from your profile)", "phone": "Phone (from your profile)", "choose": "Choose an option",
+  "otherAccount": "Other account {number} (optional)", "consent": "I have read and accept the programme terms.", "readTerms": "Read the terms",
+  "submit": "Submit application", "submitting": "Submitting application…",
+  "fields": { "email": "Email", "platform": "Primary platform", "account_handle": "Account handle or website", "followers_range": "Audience size", "promotion_plan": "Promotion plan (optional, up to 500 characters)", "suggested_code": "Suggested code (optional, 4–20 letters or numbers)" },
+  "platforms": { "instagram": "Instagram", "tiktok": "TikTok", "snapchat": "Snapchat", "x": "X", "youtube": "YouTube", "website": "Website", "other": "Other" },
+  "followers": { "lt_1k": "Fewer than 1,000", "1k_10k": "1,000–10,000", "10k_50k": "10,000–50,000", "50k_100k": "50,000–100,000", "gt_100k": "More than 100,000" },
+  "validation": { "email": "Enter a valid email address.", "platform": "Choose a platform.", "account_handle": "Enter between 2 and 200 characters.", "followers_range": "Choose your audience size.", "other_accounts": "Enter up to three accounts, each no longer than 200 characters.", "promotion_plan": "Use no more than 500 characters.", "suggested_code": "Use 4–20 English letters or numbers only.", "terms_accepted": "Read and accept the programme terms before submitting." },
+  "feedback": { "success": "Your application has been submitted for review.", "validation": "Please check the highlighted fields and try again.", "closed": "The programme is closed to new applications.", "conflict": "An application already exists. The latest status is shown here.", "rateLimited": "Too many requests. Please wait before trying again.", "unauthorized": "Your session has expired. Please sign in again.", "unavailable": "We could not verify programme availability. Refresh the status before trying again.", "uncertain": "We could not confirm the submission outcome. Refresh the programme status before submitting again.", "reconciled": "The latest programme status is shown here. If no new application appears, the submission outcome may still be uncertain. Refresh the status before choosing to try again.", "termsUnavailable": "Programme terms could not be verified. Refresh the page to read the current terms before applying." }
+}

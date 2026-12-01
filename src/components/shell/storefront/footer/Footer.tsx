@@ -1,4 +1,6 @@
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { AffiliateFooterLinks } from "@/features/affiliate-program/components/affiliate-footer-links";
 
 import { Container } from "@/components/ui/container";
 
@@ -62,11 +64,13 @@ export default async function Footer({ shoppingLinks }: FooterProps) {
           stores={stores}
         />
 
-        <FooterLinksColumn
+        <Suspense fallback={<FooterLinksColumn
           id="footer-quick-links"
           title={t("quickLinks.title")}
           links={translatedQuickLinks}
-        />
+        />}>
+          <AffiliateFooterLinks title={t("quickLinks.title")} links={translatedQuickLinks} />
+        </Suspense>
 
         <FooterLinksColumn
           id="footer-shopping-links"

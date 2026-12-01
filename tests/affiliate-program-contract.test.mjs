@@ -16,6 +16,7 @@ const fixture = (data = {}) => ({ success: true, message: "Synthetic programme",
   terms_page: { id: 42, slug: "selected-terms", title: "Selected terms" }, my_application: null, ...data,
 } });
 
+const application = status => ({ id: 7, status, rejection_reason: null, created_at: "2026-12-01T16:27:54+03:00" });
 function harness() {
   const state = { token: null, payload: fixture(), status: 200, calls: [], cookieReads: 0 };
   const modules = new Map();
@@ -67,10 +68,36 @@ test("guide decimal strings retain precision and nullable metadata remains null"
   assert.deepEqual(plain(parse(input)), input);
 });
 
+test("verified GET envelope supports omitted message and application fields reject malformed metadata", () => {
+  const input = fixture(); delete input.message;
+  assert.deepEqual(plain(parse(input)), input);
+  for (const patch of [{ id: 0 }, { id: "7" }, { created_at: null }, { created_at: "not a date" }, { created_at: "2026-12-01" }, { rejection_reason: {} }, { rejection_reason: undefined }]) {
+    assert.throws(() => parse(fixture({ my_application: { ...application("pending"), ...patch } })), AffiliateProgramContractError);
+  }
+});
+
+test("POST uses the existing transport, bearer identity and nested programme response without retries", async () => {
+  const { state, load } = harness();
+  state.payload = fixture({ my_application: application("pending") });
+  const { submitAffiliateApplication } = load("src/features/affiliate-program/api/affiliate-program-api.server");
+  const body = { email: "synthetic@example.test", platform: "instagram", account_handle: "@synthetic", followers_range: "lt_1k", other_accounts: [], terms_accepted: true };
+  const result = await submitAffiliateApplication("ar", "synthetic", body);
+  assert.equal(result.programme.myApplication.id, 7);
+  assert.equal(result.programme.myApplication.createdAt, application("pending").created_at);
+  assert.equal(state.calls[0].url, "https://synthetic.invalid/api/v1/affiliate-program/applications");
+  assert.equal(state.calls[0].method, "POST");
+  assert.equal(state.calls[0].headers.get("Authorization"), "Bearer synthetic");
+  assert.equal(state.calls[0].headers.get("Accept-Language"), "ar");
+  assert.deepEqual(JSON.parse(state.calls[0].body), body);
+  state.status = 503; state.payload = { success: false, message: "Unavailable" };
+  await assert.rejects(submitAffiliateApplication("en", "synthetic", body));
+  assert.equal(state.calls.length, 2);
+});
+
 for (const status of ["pending", "rejected", "approved"]) {
-  test(`${status} needs only status; unverified application details are excluded`, () => {
-    const result = parse(fixture({ my_application: { status, submitted_at: null, rejection_reason: {}, internal_note: "private" } }));
-    assert.deepEqual(plain(result.data.my_application), { status });
+  test(`${status} retains verified metadata; private details are excluded`, () => {
+    const result = parse(fixture({ my_application: { ...application(status), internal_note: "private" } }));
+    assert.deepEqual(plain(result.data.my_application), application(status));
   });
 }
 
@@ -140,10 +167,10 @@ test("read boundary does not retain a prior customer's programme or infer status
   const { state, load } = harness();
   const { getAffiliateProgram } = load("src/features/affiliate-program/server/affiliate-program-boundary");
   state.token = "synthetic-one";
-  state.payload = fixture({ is_affiliate: true, show_join_link: false, my_application: { status: "approved" } });
+  state.payload = fixture({ is_affiliate: true, show_join_link: false, my_application: application("approved") });
   assert.equal((await getAffiliateProgram("en")).state.applicationStatus, "approved");
   state.token = "synthetic-two";
-  state.payload = fixture({ my_application: { status: "pending" } });
+  state.payload = fixture({ my_application: application("pending") });
   assert.equal((await getAffiliateProgram("en")).state.applicationStatus, "pending");
   state.token = null;
   state.payload = fixture({ show_join_link: false });
@@ -169,7 +196,7 @@ test("malformed success propagates as a contract failure and private fields neve
   const { getAffiliateProgram } = load("src/features/affiliate-program/server/affiliate-program-boundary");
   state.payload = fixture({ my_application: {} });
   await assert.rejects(getAffiliateProgram("en"), { name: "AffiliateProgramContractError" });
-  state.payload = fixture({ commission_base: "private", my_application: { status: "pending", email: "private" } });
+  state.payload = fixture({ commission_base: "private", my_application: { ...application("pending"), email: "private" } });
   state.payload.data.terms_page.internal_note = "private";
   const result = await getAffiliateProgram("en");
   assert.equal(JSON.stringify(result).includes("private"), false);
@@ -180,7 +207,7 @@ test("availability and history stay independent across all confirmed states", as
   const { getAffiliateProgramFromApi } = load("src/features/affiliate-program/api/affiliate-program-api.server");
   for (const accepting of [true, false]) for (const status of [null, "pending", "rejected", "approved"]) {
     state.payload = fixture({ accepting, is_affiliate: status === "approved", show_join_link: status !== "approved",
-      my_application: status === null ? null : { status } });
+      my_application: status === null ? null : application(status) });
     const programme = await getAffiliateProgramFromApi("en", "synthetic");
     const before = plain(programme);
     const result = interpret(programme, "customer");
@@ -197,7 +224,7 @@ test("inconsistent flags remain separate and cannot unlock eligibility", async (
   const { getAffiliateProgramFromApi } = load("src/features/affiliate-program/api/affiliate-program-api.server");
   for (const patch of [
     { is_affiliate: true, my_application: null },
-    { is_affiliate: false, my_application: { status: "approved" } },
+    { is_affiliate: false, my_application: application("approved") },
     { show_join_link: false, my_application: null },
   ]) {
     state.payload = fixture(patch);

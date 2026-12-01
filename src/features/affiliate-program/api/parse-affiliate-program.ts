@@ -43,12 +43,22 @@ export function parseAffiliateProgramResponse(value: unknown): AffiliateProgramR
     if (status !== "pending" && status !== "rejected" && status !== "approved") {
       throw new AffiliateProgramContractError("response.data.my_application.status", "a confirmed application status");
     }
-    application = { status };
+    if (typeof source.id !== "number" || !Number.isSafeInteger(source.id) || source.id <= 0) {
+      throw new AffiliateProgramContractError("response.data.my_application.id", "a positive safe integer");
+    }
+    const createdAt = parseString(source.created_at, "response.data.my_application.created_at");
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(createdAt) || !Number.isFinite(Date.parse(createdAt))) {
+      throw new AffiliateProgramContractError("response.data.my_application.created_at", "an ISO timestamp with timezone");
+    }
+    application = {
+      id: source.id, status, created_at: createdAt,
+      rejection_reason: source.rejection_reason === null ? null : parseString(source.rejection_reason, "response.data.my_application.rejection_reason"),
+    };
   }
 
   return {
     success: true,
-    message: parseString(response.message, "response.message"),
+    ...(response.message === undefined ? {} : { message: parseString(response.message, "response.message") }),
     data: {
       accepting: parseBoolean(data.accepting, "response.data.accepting"),
       show_join_link: parseBoolean(data.show_join_link, "response.data.show_join_link"),

@@ -7,8 +7,12 @@ export type AffiliateProgram = {
   // The guide uses a decimal string; historical live responses also use numbers.
   discountPercent: number | string;
   termsPage: { id: number; slug: string; title: string } | null;
-  // Dates, rejection details and other application fields are not yet confirmed.
-  myApplication: { status: AffiliateApplicationStatus } | null;
+  myApplication: {
+    id: number;
+    status: AffiliateApplicationStatus;
+    rejectionReason: string | null;
+    createdAt: string;
+  } | null;
 };
 
 export type AffiliateProgramAudience = "guest" | "customer";
