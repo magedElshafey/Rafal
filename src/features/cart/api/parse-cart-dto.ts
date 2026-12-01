@@ -1,4 +1,5 @@
 import type {
+  CartCouponDto,
   CartDataDto,
   CartGiftRecipientDto,
   CartLineDto,
@@ -249,13 +250,39 @@ function parseGiftRecipient(
   };
 }
 
+function parseCoupon(value: unknown, path: string): CartCouponDto | null {
+  if (value === null) return null;
+  const source = record(value, path);
+  const type = source.type;
+  if (type !== undefined && type !== "fixed" && type !== "percent" && type !== "affiliate") {
+    throw new CartContractError(`${path}.type`, '"fixed", "percent", "affiliate", or an omitted type');
+  }
+  const common = {
+    code: string(source.code, `${path}.code`),
+    applied: boolean(source.applied, `${path}.applied`),
+    discount: decimalString(source.discount, `${path}.discount`),
+  };
+  if (type === "affiliate") {
+    return {
+      ...common,
+      type,
+      ...(source.name === undefined ? {} : { name: string(source.name, `${path}.name`) }),
+      percent: decimalString(source.percent, `${path}.percent`),
+    };
+  }
+  return {
+    ...common,
+    ...(type === undefined ? {} : { type }),
+    name: string(source.name, `${path}.name`),
+  };
+}
+
 function parseData(value: unknown, path: string): CartDataDto {
   const source = record(value, path);
   const city = source.city === undefined ? undefined : record(source.city, `${path}.city`);
   const totals = record(source.totals, `${path}.totals`);
   const freeShipping = record(totals.free_shipping, `${path}.totals.free_shipping`);
   const vat = record(totals.vat, `${path}.totals.vat`);
-  const coupon = source.coupon === null ? null : record(source.coupon, `${path}.coupon`);
   const gift = record(source.gift, `${path}.gift`);
 
   return {
@@ -295,14 +322,7 @@ function parseData(value: unknown, path: string): CartDataDto {
       },
       currency: string(totals.currency, `${path}.totals.currency`),
     },
-    coupon: coupon
-      ? {
-          code: string(coupon.code, `${path}.coupon.code`),
-          name: string(coupon.name, `${path}.coupon.name`),
-          applied: boolean(coupon.applied, `${path}.coupon.applied`),
-          discount: decimalString(coupon.discount, `${path}.coupon.discount`),
-        }
-      : null,
+    coupon: parseCoupon(source.coupon, `${path}.coupon`),
     gift: {
       is_gift: boolean(gift.is_gift, `${path}.gift.is_gift`),
       is_anonymous: boolean(gift.is_anonymous, `${path}.gift.is_anonymous`),

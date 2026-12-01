@@ -1,5 +1,6 @@
-import type { CartDataDto } from "@/features/cart/api/cart-dto";
+import type { CartCouponDto, CartDataDto } from "@/features/cart/api/cart-dto";
 import type {
+  CartCoupon,
   CartLinePersonalization,
   CartMoney,
   CartSnapshot,
@@ -28,6 +29,27 @@ function mapPersonalization(value: unknown | null): CartLinePersonalization | nu
     raw: value,
     text: text ?? null,
   };
+}
+
+function mapCoupon(coupon: CartCouponDto | null, currency: string): CartCoupon | null {
+  if (coupon === null) return null;
+  const common = {
+    code: coupon.code,
+    applied: coupon.applied,
+    discount: money(coupon.discount, currency),
+  };
+  return coupon.type === "affiliate"
+    ? {
+        ...common,
+        type: coupon.type,
+        ...(coupon.name === undefined ? {} : { name: coupon.name }),
+        percent: coupon.percent,
+      }
+    : {
+        ...common,
+        ...(coupon.type === undefined ? {} : { type: coupon.type }),
+        name: coupon.name,
+      };
 }
 
 export function mapCartData(data: CartDataDto): CartSnapshot {
@@ -93,14 +115,7 @@ export function mapCartData(data: CartDataDto): CartSnapshot {
         includedAmount: money(data.totals.vat.included_amount, currency),
       },
     },
-    coupon: data.coupon
-      ? {
-          code: data.coupon.code,
-          name: data.coupon.name,
-          applied: data.coupon.applied,
-          discount: money(data.coupon.discount, currency),
-        }
-      : null,
+    coupon: mapCoupon(data.coupon, currency),
     gift: {
       isGift: data.gift.is_gift,
       isAnonymous: data.gift.is_anonymous,

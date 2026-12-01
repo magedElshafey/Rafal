@@ -112,18 +112,22 @@ export type CartSummary = {
   vat: { rate: string; includedAmount: CartMoney };
 };
 
+export type CartCoupon = {
+  code: string;
+  applied: boolean;
+  discount: CartMoney;
+} & (
+  | { type?: "fixed" | "percent"; name: string }
+  | { type: "affiliate"; name?: string; percent: string }
+);
+
 export type CartSnapshot = {
   /** Storefront settings supplied by the existing Cart read, not Laravel Cart DTOs. */
   maxCartItemQuantity?: number | null;
   city: { id: number; name: string } | null;
   lines: readonly CartLine[];
   summary: CartSummary;
-  coupon: {
-    code: string;
-    name: string;
-    applied: boolean;
-    discount: CartMoney;
-  } | null;
+  coupon: CartCoupon | null;
   gift: {
     isGift: boolean;
     isAnonymous: boolean;

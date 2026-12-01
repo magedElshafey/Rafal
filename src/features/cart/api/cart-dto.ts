@@ -49,6 +49,15 @@ export type CartTotalsLineDto = {
   discount_active: boolean;
 };
 
+export type CartCouponDto = {
+  code: string;
+  applied: boolean;
+  discount: string;
+} & (
+  | { type?: "fixed" | "percent"; name: string }
+  | { type: "affiliate"; name?: string; percent: string }
+);
+
 export type CartDataDto = {
   token: string | undefined;
   city: CartCityDto | undefined;
@@ -75,12 +84,7 @@ export type CartDataDto = {
     vat: { rate: string; included_amount: string };
     currency: string;
   };
-  coupon: {
-    code: string;
-    name: string;
-    applied: boolean;
-    discount: string;
-  } | null;
+  coupon: CartCouponDto | null;
   gift: {
     is_gift: boolean;
     is_anonymous: boolean;
