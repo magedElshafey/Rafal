@@ -162,7 +162,11 @@ function parseTotals(value: unknown, path: string): CheckoutQuoteTotalsDto {
     disabled_reason: rawLoyalty.disabled_reason === null ? null : parseString(rawLoyalty.disabled_reason, `${path}.loyalty.disabled_reason`),
   };
   const amountDue = source.amount_due == null && !loyalty ? null : decimalString(source.amount_due, `${path}.amount_due`);
-  if (loyalty && Number(amountDue) !== Number(loyalty.amount_due)) {
+  const comparableDecimal = (value: string) => {
+    const [whole, fraction = ""] = value.split(".");
+    return `${whole.replace(/^0+(?=\d)/, "")}.${fraction.replace(/0+$/, "")}`;
+  };
+  if (loyalty && comparableDecimal(amountDue!) !== comparableDecimal(loyalty.amount_due)) {
     throw new CheckoutContractError(`${path}.amount_due`, "matching Loyalty amount_due");
   }
 
@@ -193,6 +197,9 @@ function parseTotals(value: unknown, path: string): CheckoutQuoteTotalsDto {
       source.coupon_discount,
       `${path}.coupon_discount`,
     ),
+    ...(Object.hasOwn(source, "affiliate_discount") ? { affiliate_discount: decimalString(source.affiliate_discount, `${path}.affiliate_discount`) } : {}),
+    ...(Object.hasOwn(source, "discount_total") ? { discount_total: decimalString(source.discount_total, `${path}.discount_total`) } : {}),
+    ...(Object.hasOwn(source, "taxable_amount") ? { taxable_amount: decimalString(source.taxable_amount, `${path}.taxable_amount`) } : {}),
     gift_wrap_fee: decimalString(
       source.gift_wrap_fee,
       `${path}.gift_wrap_fee`,

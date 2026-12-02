@@ -241,6 +241,10 @@
     "summary": {
       "title": "Order summary",
       "waiting": "The summary will appear after you select a shipping address.",
+      "affiliateDiscount": "Affiliate code discount",
+      "amountDue": "Amount due",
+      "changed": "Your checkout quote has changed. Refresh it and review the updated amounts before continuing.",
+      "retry": "Refresh quote",
       "unavailable": "A valid summary is not currently available for this address.",
       "subtotal": "Subtotal",
       "productDiscount": "Product discount",

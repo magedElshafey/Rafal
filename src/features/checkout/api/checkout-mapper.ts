@@ -78,6 +78,9 @@ function mapCheckoutQuoteTotals(
     productDiscountTotal: totals.product_discount_total,
     personalizationTotal: totals.personalization_total,
     couponDiscount: totals.coupon_discount,
+    ...(totals.affiliate_discount === undefined ? {} : { affiliateDiscount: totals.affiliate_discount }),
+    ...(totals.discount_total === undefined ? {} : { discountTotal: totals.discount_total }),
+    ...(totals.taxable_amount === undefined ? {} : { taxableAmount: totals.taxable_amount }),
     giftWrapFee: totals.gift_wrap_fee,
     shippingFee: totals.shipping_fee,
     freeShipping: {

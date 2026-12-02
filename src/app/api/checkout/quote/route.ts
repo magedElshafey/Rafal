@@ -46,6 +46,11 @@ export async function POST(request: Request) {
     if (error instanceof ApiError && error.status === 401) {
       return errorResponse("unauthorized", 401);
     }
+    if (error instanceof ApiError && error.status === 409) {
+      // Preserve the conflict meaning without forwarding private upstream errors
+      // or using a partial conflict snapshot as a replacement for a fresh Quote.
+      return errorResponse("checkout-changed", 409);
+    }
     return errorResponse("service-unavailable", 503);
   }
 }

@@ -1,0 +1,194 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const spinner = await import("@phosphor-icons/react/dist/ssr/CircleNotch");
+const root = process.cwd();
+const plain = value => JSON.parse(JSON.stringify(value));
+function loader(overrides = {}, globals = {}) {
+  const modules = new Map();
+  function load(relative) {
+    const base = path.resolve(root, relative);
+    const filename = [base + ".ts", base + ".tsx", base + "/index.ts"].find(existsSync);
+    assert.ok(filename, relative);
+    if (modules.has(filename)) return modules.get(filename).exports;
+    const mod = { exports: {} }; modules.set(filename, mod);
+    const { outputText } = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } });
+    vm.runInNewContext(outputText, { module: mod, exports: mod.exports, Headers, URL, URLSearchParams, Request, Response, FormData, AbortSignal, DOMException, setTimeout, process: { env: { NODE_ENV: "production" } }, ...globals, require: key => {
+      if (key in overrides) return overrides[key];
+      if (key === "server-only") return {};
+      if (key === "@phosphor-icons/react/dist/ssr/CircleNotch") return spinner;
+      if (key.startsWith("@/")) return load("src/" + key.slice(2));
+      if (key.startsWith(".")) return load(path.resolve(path.dirname(filename), key));
+      return require(key);
+    } }, { filename }); return mod.exports;
+  }
+  return load;
+}
+
+// Synthetic Checkout envelopes inspired by verified Cart financial fragments.
+// These are NOT captured or verified live Affiliate Checkout Quote responses.
+function fixture(affiliate = true, loyalty = false) {
+  return { success: true, message: "Synthetic quote", data: {
+    totals: { lines: [], items_count: 1, lines_count: 1, subtotal: "640.00", product_discount_total: "0.00", personalization_total: "0.00", coupon_discount: "0.00", gift_wrap_fee: "0.00", shipping_fee: "0.00", free_shipping: { enabled: false, threshold: null, qualifies: false, remaining: null }, total: affiliate ? "662.40" : "736.00", vat: { rate: "15.00", amount: affiliate ? "86.40" : "96.00" }, currency: "SAR",
+      ...(affiliate ? { affiliate_discount: "64.00", discount_total: "64.00", taxable_amount: "576.00", amount_due: loyalty ? "652.40" : "662.40" } : {}),
+      ...(loyalty ? { loyalty: { available: 100, usable: 100, points_used: 100, amount_applied: "10.00", amount_due: "652.40", disabled_reason: null } } : {}),
+      affiliate_commission_base: "PRIVATE",
+    }, shipping_options: [{ id: 1, code: "delivery", name: "Delivery", eta_label: "Soon", price: "0.00", fee: "0.00", is_free: true, is_pickup: false }], fulfillable: true, warehouse: null, unavailable_lines: [], coupon: affiliate ? { code: "RAFALTESTA26", valid: true, reason: null } : null, location: { in_coverage: true, city: { id: 1, name: "Test" } },
+  } };
+}
+const source = loader();
+const { parseCheckoutQuoteResponse: parse } = source("src/features/checkout/api/parse-checkout-dto");
+const { mapCheckoutQuote } = source("src/features/checkout/api/checkout-mapper");
+const map = payload => mapCheckoutQuote(parse(payload).data);
+const request = { destination: { kind: "one-time-address", address: { recipientName: "Synthetic", recipientPhone: "0501234567", cityId: 1, district: "Test", streetDetails: "Test" } }, shippingMethodId: 1, usePoints: 0 };
+
+test("Affiliate financial fields remain exact and private fields are excluded", () => {
+  const input = fixture(); const result = map(input);
+  for (const [key, value] of Object.entries({ affiliateDiscount: "64.00", discountTotal: "64.00", taxableAmount: "576.00", total: "662.40", amountDue: "662.40" })) assert.equal(result.totals[key], value);
+  assert.equal(result.totals.vat.amount, "86.40"); assert.ok(!JSON.stringify(result).includes("PRIVATE"));
+  for (const [dto, domain] of [["affiliate_discount", "affiliateDiscount"], ["discount_total", "discountTotal"], ["taxable_amount", "taxableAmount"], ["amount_due", "amountDue"]]) {
+    input.data.totals[dto] = "64.000000000000000001"; assert.equal(map(input).totals[domain], "64.000000000000000001");
+    for (const bad of ["invalid", -1, {}, "-1", "Infinity"]) { const malformed = fixture(); malformed.data.totals[dto] = bad; assert.throws(() => map(malformed)); }
+  }
+});
+test("legacy quotes and existing nullable amount due remain supported without invented Affiliate values", () => {
+  const input = fixture(false); const legacy = map(input);
+  for (const key of ["affiliateDiscount", "discountTotal", "taxableAmount"]) assert.equal(key in legacy.totals, false);
+  assert.equal(legacy.totals.amountDue, null);
+  input.data.totals.amount_due = null; assert.equal(map(input).totals.amountDue, null);
+  for (const field of ["affiliate_discount", "discount_total", "taxable_amount"]) { const value = fixture(false); value.data.totals[field] = null; assert.throws(() => map(value)); }
+  const vat = fixture(); vat.data.totals.vat = { rate: "15.00", included_amount: "86.40" }; assert.throws(() => map(vat));
+});
+test("Quote coupon validity/reason are retained without borrowing the Cart coupon shape", () => {
+  const input = fixture(); input.data.coupon = { code: "RAFALTESTA26", valid: false, reason: "Unavailable", type: "affiliate", percent: "10.00", commission: "PRIVATE" };
+  assert.deepEqual(plain(map(input).coupon), { code: "RAFALTESTA26", valid: false, reason: "Unavailable" });
+  input.data.coupon = { code: "STORE", valid: true, reason: null }; assert.equal(map(input).coupon.code, "STORE");
+});
+test("Loyalty coexists and duplicate due fields compare exact decimals, not rounded numbers", () => {
+  const value = fixture(true, true); assert.equal(map(value).totals.loyalty.amountApplied, "10.00");
+  value.data.totals.amount_due = "0652.400"; assert.equal(map(value).totals.amountDue, "0652.400");
+  value.data.totals.amount_due = "652.400000000000000001"; assert.throws(() => map(value));
+});
+const ui = loader({
+  "@/components/ui/icons": { ChevronDownIcon: () => null },
+  "@/components/ui/app-image": { AppImage: () => null },
+  "@/components/ui/variant-attribute-value": { VariantAttributeValue: () => null },
+  "@/i18n/navigation": { Link: "a" },
+});
+const { CheckoutSummary } = ui("src/features/checkout/components/checkout-summary");
+const copy = locale => JSON.parse(readFileSync(`src/messages/${locale}/common.json`, "utf8")).checkoutPage.summary;
+for (const locale of ["ar", "en"]) test(`${locale} summary uses one inclusive Affiliate discount, authoritative total/due and Loyalty tender`, () => {
+  for (const loyalty of [false, true]) {
+    const quote = map(fixture(true, loyalty)); const before = JSON.stringify(quote); const text = copy(locale);
+    const html = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: text, hasDestination: true, isLoading: false, items: [], locale, quote, ...(loyalty ? { loyaltyLabels: { applied: "Loyalty tender", due: text.amountDue } } : {}) }));
+    const money = amount => new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(amount);
+    assert.equal(html.split(text.affiliateDiscount).length - 1, 1);
+    assert.ok(html.includes(money(73.6))); assert.ok(html.includes(money(86.4))); assert.ok(html.includes(money(662.4)));
+    assert.ok(html.includes(money(loyalty ? 652.4 : 662.4))); assert.ok(html.includes(text.amountDue));
+    assert.ok(!html.includes(text.couponDiscount)); assert.ok(!html.includes(text.rounding)); assert.equal(JSON.stringify(quote), before);
+    if (loyalty) assert.ok(html.includes(money(10)));
+  }
+  const store = map(fixture(false)); store.totals.couponDiscount = "20.00";
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: copy(locale), hasDestination: true, isLoading: false, items: [], locale, quote: store }));
+  assert.ok(html.includes(copy(locale).couponDiscount)); assert.ok(!html.includes(copy(locale).affiliateDiscount));
+});
+
+function boundaryHarness(customer) {
+  const state = { status: 200, calls: [], payload: fixture(true, customer), token: "synthetic-guest", customer: customer ? "synthetic-customer" : null };
+  const load = loader({
+    "@/config/server-env": { serverEnv: { apiBaseUrl: new URL("https://synthetic.invalid/api/v1") } },
+    "next/headers": { cookies: async () => ({ get: key => { const value = key === "rafal_auth_access_token" ? state.customer : key === "rafal_cart_token" ? state.token : null; return value ? { value } : undefined; } }) },
+  }, { fetch: async (url, options) => { state.calls.push({ url: String(url), ...options }); return Response.json(state.payload, { status: state.status }); } });
+  return { state, load, POST: load("src/app/api/checkout/quote/route").POST };
+}
+for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} real Quote route/transport preserves identity and multipart serialization`, async () => {
+  const { state, POST } = boundaryHarness(customer);
+  const result = await POST(new Request("https://store.invalid/api/checkout/quote?locale=ar", { method: "POST", body: JSON.stringify(request) }));
+  assert.equal(result.status, 200); const quote = await result.json(); assert.equal(quote.totals.affiliateDiscount, "64.00"); assert.ok(!JSON.stringify(quote).includes("synthetic-guest"));
+  const wire = state.calls[0]; assert.equal(wire.method, "POST"); assert.equal(wire.headers.get("Authorization"), customer ? "Bearer synthetic-customer" : null); assert.equal(wire.headers.get("X-Cart-Token"), customer ? null : "synthetic-guest");
+  assert.equal(wire.headers.get("Accept-Language"), "ar"); assert.equal(wire.headers.get("Content-Type"), null); assert.equal(wire.body.get("shipping_method_id"), "1"); assert.equal(wire.body.get("use_points"), "0"); assert.equal(state.calls.length, 1);
+});
+test("upstream 409 crosses private route and browser boundary without leaking internal errors or retrying", async () => {
+  const h = boundaryHarness(false); h.state.status = 409; h.state.payload = { success: false, message: "SQLSTATE PRIVATE", errors: { totals: { affiliate_commission_base: "PRIVATE" } } };
+  let browserCalls = 0;
+  const browser = loader({}, { fetch: async (_url, options) => { browserCalls++; return h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en", options)); } });
+  const { checkoutQuoteQueryOptions } = browser("src/features/checkout/api/checkout-query");
+  const options = checkoutQuoteQueryOptions("en", request);
+  await assert.rejects(options.queryFn({ signal: new AbortController().signal }), error => error.status === 409 && error.code === "checkout-changed" && !JSON.stringify(error).includes("PRIVATE"));
+  assert.equal(browserCalls, 1); assert.equal(h.state.calls.length, 1); assert.equal(options.retry, false);
+  const response = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en", { method: "POST", body: JSON.stringify(request) }));
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store"); assert.deepEqual(await response.json(), { code: "checkout-changed" });
+});
+test("returning from Cart/coupon changes refetches; conflict rejects stale data and explicit retry preserves request", async () => {
+  const replies = []; const calls = [];
+  const load = loader({}, { fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return replies.shift(); } });
+  const { checkoutQuoteQueryOptions } = load("src/features/checkout/api/checkout-query");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const options = checkoutQuoteQueryOptions("en", request);
+  replies.push(Response.json(map(fixture()))); await client.fetchQuery(options);
+  replies.push(Response.json({ code: "checkout-changed" }, { status: 409 }));
+  const observer = new QueryObserver(client, options); const stop = observer.subscribe(() => {});
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(observer.getCurrentResult().isError, true); assert.equal(observer.getCurrentResult().isSuccess, false);
+  assert.equal(observer.getCurrentResult().error.status, 409); assert.equal(calls.length, 2);
+  replies.push(Response.json(map(fixture(false)))); await observer.refetch();
+  assert.equal(observer.getCurrentResult().isSuccess, true); assert.equal(observer.getCurrentResult().data.coupon, null);
+  assert.deepEqual(calls, [request, request, request]); stop(); client.clear();
+});
+test("localized conflict feedback provides the existing retry without rendering stale financial rows", () => {
+  for (const locale of ["ar", "en"]) {
+    const text = copy(locale); let retries = 0;
+    const tree = CheckoutSummary({ copy: text, hasDestination: true, isLoading: false, items: [], locale, quote: null, quoteConflict: true, onRetry: () => { retries++; } });
+    const html = renderToStaticMarkup(tree); assert.ok(html.includes(text.changed)); assert.ok(html.includes(text.retry)); assert.ok(!html.includes("662")); assert.match(html, /role="alert"/);
+    const find = node => { if (!node || typeof node !== "object") return null; if (node.props?.children === text.retry) return node; return React.Children.toArray(node.props?.children).map(find).find(Boolean); };
+    find(tree).props.onClick(); assert.equal(retries, 1);
+  }
+});
+
+test("Checkout page excludes cached totals after a conflict or during refresh and keeps committed inputs", () => {
+  let quoteState; let retries = 0; let stateIndex = 0;
+  const stubs = {
+    react: { ...React, useRef: value => ({ current: value }), useState: value => {
+      const index = stateIndex++;
+      return [index === 5 ? { kind: "guest", firstName: "Test", lastName: "Customer", phone: "0501234567", email: "synthetic@example.test" } : index === 11 ? 1 : value, () => {}];
+    } },
+    "next-intl": { useTranslations: () => key => key },
+    "@tanstack/react-query": { useQueryClient: () => ({}) },
+    "@/i18n/navigation": { Link: "a", useRouter: () => ({}) },
+    "@/features/location/components/browsing-city-provider": { useBrowsingCity: () => ({ isChanging: false }) },
+    "@/features/checkout/hooks/use-checkout-quote": { useCheckoutQuote: () => quoteState },
+    "@/features/checkout/hooks/use-checkout-place": { useCheckoutPlace: () => ({ isPending: false, isError: false, error: null }) },
+    "@/features/checkout/components/checkout-summary": { CheckoutSummary: "summary-view" },
+    "@/features/checkout/components/checkout-buyer-section": { CheckoutBuyerSection: "buyer-view" },
+    "@/features/checkout/components/checkout-destination-section": { CheckoutDestinationSection: "destination-view" },
+    "@/features/checkout/components/checkout-gift-wrap": { CheckoutGiftWrap: "gift-view" },
+    "@/features/checkout/components/checkout-shipping-section": { CheckoutShippingSection: "shipping-view" },
+    "@/features/checkout/components/checkout-loyalty": { CheckoutLoyalty: "loyalty-view" },
+    "@/features/checkout/components/checkout-payment-section": { CheckoutPaymentLoading: "loading-view", CheckoutPaymentRead: "payment-view" },
+  };
+  const load = loader(stubs); const { ApiError } = load("src/lib/api/api-error");
+  const { CheckoutPage } = load("src/features/checkout/components/checkout-page");
+  const copy = JSON.parse(readFileSync("src/messages/en/common.json", "utf8")).checkoutPage;
+  const find = (node, type) => { if (!node || typeof node !== "object") return null; if (node.type === type) return node; return React.Children.toArray(node.props?.children).map(child => find(child, type)).find(Boolean); };
+  for (const phase of ["ready", "conflict", "refresh"]) {
+    stateIndex = 0;
+    quoteState = { data: map(fixture()), isSuccess: phase !== "conflict", isFetching: phase === "refresh", isPending: false, isError: phase === "conflict", error: phase === "conflict" ? new ApiError({ status: 409, code: "checkout-changed", message: "Conflict" }) : null, refetch: () => { retries++; } };
+    const tree = CheckoutPage({ addresses: [], addressesUnavailable: false, cartEmpty: false, copy, paymentDiscovery: Promise.resolve({ kind: "unavailable" }), giftWrapConfig: null, initialGift: { isGift: false }, initialDestination: request.destination, isAuthenticated: false, locale: "en", summaryItems: [] });
+    const summary = find(tree, "summary-view"); assert.equal(summary.props.quote, phase === "ready" ? quoteState.data : null); assert.equal(summary.props.quoteConflict, phase === "conflict");
+    assert.deepEqual(find(tree, "destination-view").props.committedDestination, request.destination);
+    const buttons = node => { if (!node || typeof node !== "object") return []; return [...(typeof node.props?.onClick === "function" ? [node] : []), ...React.Children.toArray(node.props?.children).flatMap(buttons)]; };
+    const submit = buttons(summary.props.placeAction).find(node => node.props.children === copy.place.submit);
+    assert.ok(submit); assert.equal(submit.props.disabled, phase !== "ready");
+    if (phase !== "ready") summary.props.onRetry();
+  }
+  assert.equal(retries, 2);
+});

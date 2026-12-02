@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppImage } from "@/components/ui/app-image";
 import { ChevronDownIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { VariantAttributeValue } from "@/components/ui/variant-attribute-value";
 import type { CartMoney } from "@/features/cart/types/cart.types";
 import type { CheckoutQuote } from "@/features/checkout/types/checkout.types";
@@ -32,6 +33,10 @@ export type CheckoutSummaryCopy = {
   shipping: string;
   shippingPending: string;
   couponDiscount: string;
+  affiliateDiscount: string;
+  amountDue: string;
+  changed: string;
+  retry: string;
   vat: string;
   rounding: string;
   total: string;
@@ -50,6 +55,8 @@ type CheckoutSummaryProps = {
   loyaltyCard?: ReactNode;
   loyaltyLabels?: { applied: string; due: string };
   quote: CheckoutQuote | null;
+  quoteConflict?: boolean;
+  onRetry?: () => void;
 };
 
 function formatMoney(locale: Locale, amount: string, currency: string, vatRate?: string) {
@@ -92,10 +99,12 @@ export function CheckoutSummary({
   loyaltyCard,
   loyaltyLabels,
   quote,
+  quoteConflict = false,
+  onRetry,
 }: CheckoutSummaryProps) {
   const rounding = quote ? vatDisplayRounding(quote.totals.total, quote.totals.vat.rate, quote.totals.currency,
     [quote.totals.subtotal, quote.totals.personalizationTotal, quote.totals.giftWrapFee, quote.totals.shippingFee ?? "0"],
-    [quote.totals.productDiscountTotal, quote.totals.couponDiscount]) : null;
+    [quote.totals.productDiscountTotal, quote.totals.couponDiscount, quote.totals.affiliateDiscount ?? "0"]) : null;
   return (
     <aside
       aria-labelledby="checkout-summary-title"
@@ -199,9 +208,10 @@ export function CheckoutSummary({
           {loyaltyLabels ? <Skeleton className="h-16 w-full" /> : null}
         </div>
       ) : !quote ? (
-        <p className="mt-5 border-t border-gray-200 pt-5 type-body-sm text-gray-500">
-          {hasDestination ? copy.unavailable : copy.waiting}
-        </p>
+        <div className="mt-5 space-y-3 border-t border-gray-200 pt-5 type-body-sm text-gray-500">
+          <p role={quoteConflict ? "alert" : undefined}>{quoteConflict ? copy.changed : hasDestination ? copy.unavailable : copy.waiting}</p>
+          {quoteConflict && onRetry && <Button variant="outline" onClick={onRetry}>{copy.retry}</Button>}
+        </div>
       ) : (
         <>
           <dl className="mt-5 space-y-4 border-t border-gray-200 pt-5 type-body text-gray-600">
@@ -248,6 +258,9 @@ export function CheckoutSummary({
                 discount
               />
             ) : null}
+            {quote.totals.affiliateDiscount !== undefined && isNonZero(quote.totals.affiliateDiscount) ? (
+              <SummaryRow label={copy.affiliateDiscount} value={`\u2212${formatMoney(locale, quote.totals.affiliateDiscount, quote.totals.currency, quote.totals.vat.rate)}`} discount />
+            ) : null}
             <SummaryRow
               label={copy.vat.replace("{rate}", quote.totals.vat.rate)}
               value={formatMoney(locale, quote.totals.vat.amount, quote.totals.currency)}
@@ -265,9 +278,9 @@ export function CheckoutSummary({
               </bdi>
             </strong>
           </div>
-          {loyaltyLabels && quote.totals.amountDue != null ? (
+          {quote.totals.amountDue != null ? (
             <dl className="mt-4 type-body-lg font-bold">
-              <SummaryRow label={loyaltyLabels.due} value={formatMoney(locale, quote.totals.amountDue, quote.totals.currency)} />
+              <SummaryRow label={loyaltyLabels?.due ?? copy.amountDue} value={formatMoney(locale, quote.totals.amountDue, quote.totals.currency)} />
             </dl>
           ) : null}
         </>

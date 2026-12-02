@@ -506,6 +506,8 @@ export function CheckoutPage({
         </div>
         <div dir={locale === "ar" ? "rtl" : "ltr"}>
           <CheckoutSummary
+            quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && quoteQuery.error.code === "checkout-changed"}
+            onRetry={() => void quoteQuery.refetch()}
             loyaltyLabels={isAuthenticated ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
             loyaltyCard={isAuthenticated ? <CheckoutLoyalty
               locale={locale}
