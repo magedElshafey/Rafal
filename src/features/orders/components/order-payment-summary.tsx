@@ -45,6 +45,7 @@ export function OrderPaymentSummary({
 }: OrderPaymentSummaryProps) {
   const normalizedStatus = payment.status.trim().toLowerCase();
   const t = useTranslations("Account.orders.details.loyalty");
+  const financial = useTranslations("Account.orders.details");
   const number = new Intl.NumberFormat(locale);
   const earned = loyalty?.pointsEarned;
   const earnedLabel = loyalty?.earnedStatus === null ? "expected"
@@ -80,6 +81,14 @@ export function OrderPaymentSummary({
               <time dateTime={payment.paidAt}>
                 {formatOrderDateTime(locale, payment.paidAt)}
               </time>
+            </dd>
+          </div>
+        ) : null}
+        {money.discountTotal !== null ? (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-gray-500">{financial("discountTotal")}</dt>
+            <dd className="text-end font-medium text-gray-700">
+              <bdi>{formatOrderMoney(locale, money.discountTotal, money.currency)}</bdi>
             </dd>
           </div>
         ) : null}

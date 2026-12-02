@@ -340,13 +340,13 @@ export function CheckoutPage({
     let createdOrderNumber: string | null = null;
     try {
       await recommendationTransition.ready;
-      if (usePoints === 1 || reviewQuote) {
-        const fresh = await quoteQuery.refetch();
-        if (!fresh.isSuccess || submittedInputsVersion !== quoteInputsVersionRef.current) return;
-        if (JSON.stringify(fresh.data) !== JSON.stringify(quote)) {
-          setReviewQuote(true);
-          return;
-        }
+      // Coupons and backend prices can change without local input changes.
+      // Every explicit attempt must revalidate the quote the customer reviewed.
+      const fresh = await quoteQuery.refetch();
+      if (!fresh.isSuccess || submittedInputsVersion !== quoteInputsVersionRef.current) return;
+      if (JSON.stringify(fresh.data) !== JSON.stringify(quote)) {
+        setReviewQuote(true);
+        return;
       }
       if (submittedInputsVersion !== quoteInputsVersionRef.current || recipientGiftPendingRef.current || giftAddOnPendingRef.current) return;
       requestStarted = true;

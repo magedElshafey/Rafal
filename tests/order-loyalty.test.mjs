@@ -22,7 +22,7 @@ function load(relative) {
   }).outputText;
   const loaded = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(name => {
-    if (name === "next-intl") return { useTranslations: t };
+    if (name === "next-intl") return { useTranslations: namespace => createTranslator({ locale, messages: messages(locale), namespace: namespace.replace(/^Account\./, "") }) };
     if (name.startsWith("@/")) return load("src/" + name.slice(2));
     if (name.startsWith(".")) return load(path.resolve(path.dirname(file), name));
     return require(name);
@@ -39,6 +39,38 @@ function fixture(state) {
   return { success: true, data: { ...base().data, ...selected.data } };
 }
 const map = payload => mapOrderDetails(parseOrderDetailsResponse(payload));
+
+test("synthetic customer and guest Orders preserve exact combined discounts, totals and public fields only", () => {
+  const { parseGuestOrderLookupResponse } = load("src/features/orders/api/parse-guest-order-dto");
+  for (const parse of [parseOrderDetailsResponse, parseGuestOrderLookupResponse]) {
+    // Synthetic money values; no captured Affiliate Order response is claimed.
+    const payload = base();
+    payload.data.money.discount_total = "29.900000000000000001";
+    payload.data.money.total = "440.450000000000000001";
+    payload.data.money.affiliate_commission = "PRIVATE";
+    payload.data.affiliate_attribution_id = "PRIVATE";
+    const order = mapOrderDetails(parse(payload));
+    assert.equal(order.money.discountTotal, "29.900000000000000001");
+    assert.equal(order.money.total, "440.450000000000000001");
+    assert.ok(!JSON.stringify(order).includes("PRIVATE"));
+    assert.equal("affiliateDiscount" in order.money, false);
+    for (locale of ["ar", "en"]) {
+      const html = render(order);
+      const label = messages(locale).orders.details.discountTotal;
+      assert.equal(html.split(label).length - 1, 1);
+      assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(440.45)));
+      assert.equal(order.money.total, "440.450000000000000001");
+      payload.data.money.discount_total = null;
+      assert.ok(!render(mapOrderDetails(parse(payload))).includes(label));
+      payload.data.money.discount_total = "29.900000000000000001";
+    }
+    for (const invalid of [-1, "-1", {}, "NaN"]) {
+      payload.data.money.discount_total = invalid;
+      assert.throws(() => parse(payload));
+    }
+  }
+  locale = "en";
+});
 function render(order) {
   return renderToStaticMarkup(React.createElement(OrderPaymentSummary, {
     locale, money: order.money, payment: order.payment, loyalty: order.loyalty,

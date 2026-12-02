@@ -56,6 +56,36 @@ function paid(format) {
   return payload;
 }
 
+test("synthetic Place discounts survive both VAT formats, public parsing and confirmation without another deduction", () => {
+  for (const format of ["legacy", "nested"]) {
+    const h = harness();
+    // Synthetic financial values, not a verified Affiliate Place response.
+    const payload = paid(format);
+    payload.data.money.discount_total = "29.900000000000000001";
+    payload.data.money.total = "440.450000000000000001";
+    payload.data.money.affiliate_commission = "PRIVATE";
+    payload.data.affiliate_attribution_id = "PRIVATE";
+    const parsed = h.load("src/features/checkout/api/parse-checkout-place-dto").parseCheckoutPlaceResponse(payload);
+    const mapped = h.load("src/features/checkout/api/checkout-place-mapper").mapCheckoutPlaceResult(parsed);
+    const result = h.load("src/features/checkout/api/parse-checkout-place-result").parseCheckoutPlaceResult(plain(mapped));
+    assert.equal(result.money.discountTotal, "29.900000000000000001");
+    assert.equal(result.money.total, "440.450000000000000001");
+    assert.ok(!JSON.stringify(result).includes("PRIVATE"));
+    assert.equal("affiliateDiscount" in result.money, false);
+    const handoff = h.load("src/features/checkout/utils/checkout-handoff");
+    assert.equal(handoff.storeCheckoutConfirmationHandoff(result), true);
+    h.state.confirmation = handoff.readCheckoutConfirmationHandoff(result.orderNumber);
+    const { CheckoutConfirmation } = h.load("src/features/checkout/components/checkout-confirmation");
+    for (const locale of ["ar", "en"]) {
+      const copy = JSON.parse(readFileSync(path.join(root, `src/messages/${locale}/common.json`), "utf8")).checkoutConfirmation;
+      const html = renderToStaticMarkup(React.createElement(CheckoutConfirmation, { locale, copy, orderNumber: result.orderNumber }));
+      assert.equal(html.split(copy.discountTotal).length - 1, 1);
+      assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(440.45)));
+    }
+    assert.equal(h.state.confirmation.money.total, "440.450000000000000001");
+  }
+});
+
 for (const format of ["legacy", "nested"]) {
   test(`${format} VAT: runtime OTP Card fixture passes parser, normalizer, decision, server mapping, browser parsing and handoff`, async () => {
     const h = harness();

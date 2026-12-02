@@ -281,6 +281,7 @@
           "service": "We couldn't submit your review right now."
         }
       },
+      "discountTotal": "Total discounts",
       "total": "Total",
       "error": {
         "title": "The order details could not be loaded",

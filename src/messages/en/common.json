@@ -297,6 +297,7 @@
     "returnToCheckout": "Return to Checkout"
   },
   "checkoutConfirmation": {
+    "discountTotal": "Total discounts",
     "title": "Thank you! Your order was received successfully",
     "orderNumber": "Order number",
     "description": "We will contact you soon to confirm the delivery details.",

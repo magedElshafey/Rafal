@@ -160,6 +160,54 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
 const ready = (codes) => Promise.resolve({ kind: "ready", methods: codes.map((code) => ({ code, label: code, icon: "card" })) });
 
 for (const guest of [false, true]) {
+  test(`${guest ? "Guest" : "Customer"} points OFF revalidates Affiliate quote before Place and requires explicit review`, async () => {
+    const h = harness({ discovery: ready(["card"]), guest });
+    // Synthetic quote change, not a captured Affiliate Place response.
+    h.quote.totals.affiliateDiscount = "10.00";
+    let reads = 0;
+    const fresh = { ...h.quote, totals: { ...h.quote.totals, affiliateDiscount: "0.00" } };
+    h.setRefresh(async () => { reads++; return { isSuccess: true, data: fresh }; });
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 0);
+    assert.equal(reads, 1);
+    Object.assign(h.quote, fresh);
+    h.setRefresh(async () => { reads++; return { isSuccess: true, data: h.quote }; });
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 1);
+    assert.equal(reads, 2);
+    assert.equal(h.calls[0].usePoints, 0);
+  });
+
+  test(`${guest ? "Guest" : "Customer"} failed preflight and input changes cannot place with cached quote`, async () => {
+    const h = harness({ discovery: ready(["card"]), guest });
+    h.setRefresh(async () => ({ isSuccess: false, data: h.quote }));
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 0);
+    let resolve;
+    h.setRefresh(() => new Promise(done => { resolve = done; }));
+    const placing = h.snapshot().button.props.onClick(); await tick();
+    h.snapshot().shipping.props.onSelect(2);
+    resolve({ isSuccess: true, data: h.quote }); await placing; await tick();
+    assert.equal(h.calls.length, 0);
+  });
+
+  test(`${guest ? "Guest" : "Customer"} 409 without financial details refreshes, preserves inputs and never replays Place`, async () => {
+    const h = harness({ discovery: ready(["card"]), guest, failure: { status: 409, code: "checkout-changed" } });
+    const destination = h.snapshot().destination.props.committedDestination;
+    let reads = 0;
+    h.setRefresh(async () => { reads++; return { isSuccess: true, data: h.quote }; });
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(reads, 2); // Preflight, then conflict recovery.
+    assert.equal(h.calls.length, 1);
+    assert.deepEqual(h.snapshot().destination.props.committedDestination, destination);
+    h.setFailure(null);
+    h.setRefresh(async () => ({ isSuccess: false, data: h.quote }));
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 1);
+  });
+}
+
+for (const guest of [false, true]) {
   test(`Tabby selection and exact submission follow availability for ${guest ? "Guest" : "User"}`, async () => {
     const payload = JSON.parse(read(guest ? "tests/fixtures/checkout-guest-otp.json" : "tests/fixtures/checkout-place-tabby.json"));
     payload.data.payment.method = "tabby";
@@ -190,7 +238,7 @@ test("replacement discovery invalidates selected Tabby without calculating eligi
 test("missing-email feedback preserves Tabby selection and checkout state without unlocking Place", async () => {
   const h = harness({ discovery: ready(["tabby"]), failure: { status: 422, code: "checkout-email-required" } });
   h.payment.props.onSelect("tabby", true);
-  await h.snapshot().button.props.onClick();
+  await h.snapshot().button.props.onClick(); await tick();
   await tick();
   const view = h.snapshot();
   assert.ok(renderToStaticMarkup(view.actions).includes(h.copy.place.emailRequired));

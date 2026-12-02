@@ -297,6 +297,7 @@
     "returnToCheckout": "العودة إلى إتمام الشراء"
   },
   "checkoutConfirmation": {
+    "discountTotal": "إجمالي الخصومات",
     "title": "شكرًا لك، تم استلام طلبك بنجاح!",
     "orderNumber": "رقم الطلب",
     "description": "سيتم التواصل معك قريبًا لتأكيد تفاصيل التوصيل.",

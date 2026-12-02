@@ -25,6 +25,7 @@ export default async function OrderConfirmationPage({
     description: t("description"),
     shippingAddress: t("shippingAddress"),
     total: t("total"),
+    discountTotal: t("discountTotal"),
     continueShopping: t("continueShopping"),
     missingTitle: t("missingTitle"),
     missingDescription: t("missingDescription"),

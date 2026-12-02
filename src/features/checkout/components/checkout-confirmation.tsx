@@ -17,6 +17,7 @@ export type CheckoutConfirmationCopy = {
   description: string;
   shippingAddress: string;
   total: string;
+  discountTotal: string;
   continueShopping: string;
   missingTitle: string;
   missingDescription: string;
@@ -106,6 +107,14 @@ export function CheckoutConfirmation({
             .filter((part) => typeof part === "string" && part.length > 0)
             .join(separator)}
         </dd>
+        {typeof context.money.discountTotal === "string" && /^\d+(?:\.\d+)?$/.test(context.money.discountTotal) ? (
+          <>
+            <dt className="text-gray-500">{copy.discountTotal}</dt>
+            <dd className="font-medium text-gray-800 sm:text-end">
+              <bdi>{formatMoney(locale, context.money.discountTotal, context.money.currency)}</bdi>
+            </dd>
+          </>
+        ) : null}
         <dt className="text-gray-500">{copy.total}</dt>
         <dd className="font-bold text-gray-1000 sm:text-end">
           <bdi>
