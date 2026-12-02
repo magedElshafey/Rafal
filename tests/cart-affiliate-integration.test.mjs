@@ -173,3 +173,36 @@ test("uncertain removal reads Cart once and does not replay DELETE", async () =>
   h.find(h.render(), n => n.props?.children === h.copy.remove).props.onClick();
   assert.equal(h.events.filter(e => e === "DELETE").length, 1);
 });
+
+test("successful coupon writes update canonical state; business rejection leaves the current snapshot intact", async () => {
+  const coupon = { code: "TEST", type: "affiliate", applied: true, percent: "10.00", discount: { amount: "64", currency: "SAR" } };
+  for (const remove of [false, true]) {
+    const h = uiHarness(remove ? coupon : null, { ok: true, cart: { coupon: remove ? null : coupon } });
+    h.render(); h.slots[0] = "TEST";
+    const tree = h.render();
+    if (remove) h.find(tree, node => node.props?.children === h.copy.remove).props.onClick();
+    else h.find(tree, node => node.type === "form").props.onSubmit({ preventDefault() {} });
+    await Promise.all(h.jobs);
+    assert.equal(h.events.filter(event => event === "canonical").length, 1);
+    assert.equal(h.events.includes("GET"), false);
+  }
+  const h = uiHarness(null, { ok: false, error: { code: "rejected", message: "Only one code can be used" } });
+  h.render(); h.slots[0] = "OTHER";
+  h.find(h.render(), node => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await Promise.all(h.jobs);
+  assert.equal(h.events.includes("canonical"), false);
+  assert.ok(renderToStaticMarkup(h.render()).includes("Only one code can be used"));
+});
+
+test("Affiliate and Store coupon applied states remain localized and keyboard-accessible", () => {
+  for (const locale of ["ar", "en"]) for (const type of [undefined, "fixed", "percent", "affiliate"]) {
+    const copy = JSON.parse(readFileSync(`src/messages/${locale}/common.json`, "utf8")).cartPage.coupon;
+    const coupon = { code: "CODE10", applied: true, discount: { amount: "64.00", currency: "SAR" }, ...(type === "affiliate" ? { type, percent: "10.00" } : { type, name: "Store coupon" }) };
+    const h = uiHarness(coupon, undefined, false, { locale, copy });
+    const html = renderToStaticMarkup(h.render());
+    assert.ok(html.includes(copy.applied));
+    assert.ok(html.includes(`${copy.removeAction} CODE10`));
+    assert.ok(html.includes(type === "affiliate" ? copy.affiliateDiscount : "Store coupon"));
+    assert.ok(!html.includes("undefined"));
+  }
+});

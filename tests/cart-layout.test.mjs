@@ -155,11 +155,13 @@ test("Affiliate summary displays one backend discount and authoritative VAT, gro
   Object.assign(snapshot.summary, { subtotal: m("640.00"), affiliateDiscount: m("64.00"), discountTotal: m("64.00"), taxableAmount: m("576.00"), total: m("662.40"), amountDue: m("652.40"), vat: { rate: "15.00", includedAmount: m("86.40") } });
   for (const locale of ["ar", "en"]) {
     const tree = harness({ cart: snapshot }).render({ locale, copy: { ...copy, affiliateDiscount: "Affiliate discount", amountDue: "Amount due" } });
-    const rows = nodes(tree).filter(node => node.props.label === "Affiliate discount");
+    const rows = nodes(tree).filter(node => node.type === "div" && nodes(node).some(child => child.type === "dt" && child.props.children === "Affiliate discount") && React.Children.toArray(node.props.children).some(child => child.type === "dt"));
     assert.equal(rows.length, 1);
     const money = value => new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(value);
-    assert.equal(rows[0].props.value, `\u2212${money(73.6)}`);
-    assert.equal(nodes(tree).filter(node => node.props.label === "Amount due")[0].props.value, money(652.4));
+    assert.ok(nodes(rows[0]).some(node => node.type === "bdi" && node.props.children === `\u2212${money(73.6)}`));
+    const dueRow = nodes(tree).find(node => node.type === "div" && React.Children.toArray(node.props.children).some(child => child.type === "dt" && child.props.children === "Amount due"));
+    assert.ok(nodes(dueRow).some(node => node.type === "bdi" && node.props.children === money(652.4)));
+    assert.ok(nodes(tree).some(node => node.type === "bdi" && node.props.children === money(86.4)));
     assert.ok(nodes(tree).some(node => node.type === "bdi" && node.props.children === money(662.4)));
   }
   assert.equal(snapshot.summary.affiliateDiscount.amount, "64.00");

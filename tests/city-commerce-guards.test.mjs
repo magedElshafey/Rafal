@@ -65,10 +65,10 @@ test("coupon and Gift Cart writes have UI and runtime transition guards", () => 
   const coupon = source("src/features/cart/components/cart-coupon.tsx");
   const gift = source("src/features/cart/components/cart-gift.tsx");
   assert.ok(coupon.includes("writeDisabled = busy || cityTransitionLocked"));
-  assert.ok(coupon.includes("if (writeDisabled) return"));
+  assert.ok(coupon.includes("if (writeDisabled || inFlight.current) return"));
   assert.match(
     coupon,
-    /if \(cityTransitionLocked\) return;[\s\S]*?removeMutation\.mutate\(\)/,
+    /if \(writeDisabled \|\| inFlight\.current\) return;[\s\S]*?removeMutation\.mutate\(\)/,
   );
   assert.ok(gift.includes("writeDisabled = busy || cityTransitionLocked"));
   assert.match(
