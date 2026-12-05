@@ -6,7 +6,8 @@ import { routing } from "./routing";
 
 const messageLoaders = {
   ar: async () => {
-    const [affiliateProgram, account, common, contentPages, home, metadata] = await Promise.all([
+    const [affiliatePanel, affiliateProgram, account, common, contentPages, home, metadata] = await Promise.all([
+      import("../messages/ar/affiliate-panel.json"),
       import("../messages/ar/affiliate-program.json"),
       import("../messages/ar/account.json"),
       import("../messages/ar/common.json"),
@@ -16,6 +17,7 @@ const messageLoaders = {
     ]);
 
     return {
+      AffiliatePanel: affiliatePanel.default,
       AffiliateProgram: affiliateProgram.default,
       Account: account.default,
       Common: common.default,
@@ -26,7 +28,8 @@ const messageLoaders = {
   },
 
   en: async () => {
-    const [affiliateProgram, account, common, contentPages, home, metadata] = await Promise.all([
+    const [affiliatePanel, affiliateProgram, account, common, contentPages, home, metadata] = await Promise.all([
+      import("../messages/en/affiliate-panel.json"),
       import("../messages/en/affiliate-program.json"),
       import("../messages/en/account.json"),
       import("../messages/en/common.json"),
@@ -36,6 +39,7 @@ const messageLoaders = {
     ]);
 
     return {
+      AffiliatePanel: affiliatePanel.default,
       AffiliateProgram: affiliateProgram.default,
       Account: account.default,
       Common: common.default,

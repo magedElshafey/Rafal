@@ -16,6 +16,8 @@ export type RequestConfig<TBody = unknown> = {
   query?: QueryParams;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Explicit per-request fetch cache policy. Authenticated reads use no-store. */
+  cache?: RequestCache;
   /** Explicit caller opt-out; the default GET retry policy is unchanged. */
   retry?: false;
   /** Optional status-only diagnostics; observer failures never affect requests. */
@@ -115,6 +117,7 @@ export function createHttpClient({
     query,
     signal,
     timeoutMs,
+    cache,
     retry,
     onResponseStatus,
   }: RequestConfig<TBody>): Promise<TResponse> {
@@ -152,6 +155,7 @@ export function createHttpClient({
                 ? body
                 : JSON.stringify(body),
           signal: requestSignal,
+          cache,
         });
 
         try { onResponseStatus?.(response.status); } catch { /* Diagnostics only. */ }

@@ -1,0 +1,47 @@
+{
+  "brandHome": "Rafal - Home",
+  "panelName": "Affiliate Panel",
+  "logout": "Log out",
+  "login": {
+    "title": "Affiliate sign in",
+    "description": "Use the credentials issued for your affiliate account.",
+    "email": "Email address",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in",
+    "forgotPassword": "Forgot your password? Contact the Rafal team to reset it.",
+    "sessionRequired": "Your affiliate session has ended. Sign in again to continue.",
+    "loggedOut": "You have been signed out.",
+    "localLogout": "You have been signed out on this device. We could not confirm remote token revocation."
+  },
+  "changePassword": {
+    "title": "Create a new password",
+    "description": "Replace the temporary password before continuing to your affiliate panel.",
+    "password": "New password",
+    "confirmation": "Confirm new password",
+    "rules": "Use 8-64 characters with at least one letter and one number.",
+    "mismatch": "The password confirmation does not match.",
+    "submit": "Save password",
+    "submitting": "Saving password"
+  },
+  "terms": {
+    "title": "Affiliate Programme Terms",
+    "consent": "I agree to the Affiliate Programme Terms.",
+    "required": "You must agree to the Affiliate Programme Terms to continue.",
+    "submit": "Accept and continue",
+    "submitting": "Accepting terms",
+    "unavailable": "The current Affiliate Programme Terms are unavailable. Please try again later or contact Rafal support."
+  },
+  "dashboard": {
+    "title": "Affiliate dashboard",
+    "welcome": "Welcome, {name}",
+    "placeholder": "Your affiliate account is ready. Performance, code, orders, and payouts will be added in the next approved delivery phase."
+  },
+  "errors": {
+    "required": "This field is required.",
+    "invalidEmail": "Enter a valid email address.",
+    "invalidCredentials": "The email address or password is incorrect.",
+    "rateLimited": "Sign-in is temporarily paused. Please try again after 15 minutes.",
+    "unavailable": "We could not complete this request. Please try again."
+  }
+}
