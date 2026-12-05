@@ -16,9 +16,27 @@ import {
 import { serverApi } from "@/lib/api/server-api";
 import { parseAffiliateCode, parseAffiliateDashboard, parseAffiliateOrders } from "./parse-affiliate-panel-data";
 import type { DashboardFilter, OrdersFilter } from "../utils/affiliate-panel-filters";
+import type { AffiliatePayoutInput } from "../utils/affiliate-payout-validation";
+import { confirmCreatedAffiliatePayout, parseAffiliatePayouts } from "./parse-affiliate-payouts";
 
 function affiliateHeaders(accessToken?: string): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+export async function getAffiliatePayouts(locale: Locale, token: string) {
+  return parseAffiliatePayouts(await serverApi.request<unknown>({
+    locale, path: "/affiliate/payouts", headers: affiliateHeaders(token), cache: "no-store",
+  }));
+}
+
+export async function createAffiliatePayout(locale: Locale, token: string, body: AffiliatePayoutInput) {
+  let status: number | undefined;
+  const payload = await serverApi.request<unknown, AffiliatePayoutInput>({
+    locale, path: "/affiliate/payouts", headers: affiliateHeaders(token),
+    method: "POST", body, cache: "no-store", retry: false,
+    onResponseStatus: (value) => { status = value; },
+  });
+  confirmCreatedAffiliatePayout(payload, status);
 }
 
 export async function getAffiliateDashboard(locale: Locale, token: string, query: DashboardFilter) {

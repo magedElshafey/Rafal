@@ -12,6 +12,7 @@ const panelLinks = {
   dashboard: "/affiliate/dashboard",
   code: "/affiliate/code",
   orders: "/affiliate/orders",
+  payouts: "/affiliate/payouts",
 } as const;
 
 export async function AffiliateShell({
@@ -47,7 +48,7 @@ export async function AffiliateShell({
         </div>
         {current ? (
           <nav aria-label={t("panelName")} className="mx-auto flex max-w-6xl flex-wrap gap-x-2 px-4 sm:px-6">
-            {(["dashboard", "code", "orders"] as const).map((section) => (
+            {(["dashboard", "code", "orders", "payouts"] as const).map((section) => (
               <Link key={section} href={panelLinks[section]} prefetch={false} aria-current={current === section ? "page" : undefined}
                 className="inline-flex min-h-11 items-center border-b-2 border-transparent px-2 type-body focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-gold-700 aria-[current=page]:font-bold">
                 {t(`${section}.title`)}

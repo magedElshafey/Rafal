@@ -64,9 +64,10 @@ function harness(overrides = {}) {
   };
   const modules = new Map();
 
-  function responseFor(url) {
+  function responseFor(url, options) {
     const pathname = new URL(url).pathname;
-    return state.responses.get(pathname) ?? { status: 200, payload: meEnvelope() };
+    const response = state.responses.get(`${options.method} ${pathname}`) ?? state.responses.get(pathname);
+    return typeof response === "function" ? response() : response ?? { status: 200, payload: meEnvelope() };
   }
 
   function load(relative) {
@@ -89,7 +90,7 @@ function harness(overrides = {}) {
       exports: loaded.exports,
       URL,
       Headers,
-      FormData,
+      FormData: overrides.FormData ?? FormData,
       Response,
       AbortSignal,
       DOMException,
@@ -98,12 +99,13 @@ function harness(overrides = {}) {
       process: { env: { NODE_ENV: "test" } },
       fetch: async (url, options = {}) => {
         state.calls.push({ url: String(url), ...options });
-        const { status, payload } = responseFor(String(url));
+        const { status, payload } = responseFor(String(url), options);
         return Response.json(payload, { status });
       },
       require: (specifier) => {
         if (Object.hasOwn(overrides, specifier)) return overrides[specifier];
         if (specifier === "@phosphor-icons/react/dist/ssr/CircleNotch") return { CircleNotchIcon: () => null };
+        if (specifier === "@/components/ui/icons") return { CheckIcon: () => null };
         if (specifier === "server-only") return {};
         if (specifier === "next/headers") {
           return {
@@ -451,6 +453,7 @@ function panelHarness(locale = "en", overrides = {}) {
     "next-intl": {
       hasLocale: (locales, value) => locales.includes(value),
       useTranslations: (namespace) => createTranslator({ locale, messages: { AffiliatePanel: messages }, namespace }),
+      useLocale: () => locale,
     },
     "next-intl/server": { getTranslations: async (options) => createTranslator({
       locale, messages: { AffiliatePanel: messages }, namespace: typeof options === "string" ? options : options.namespace,
@@ -458,6 +461,7 @@ function panelHarness(locale = "en", overrides = {}) {
     "@/i18n/navigation": {
       redirect: (destination) => { throw Object.assign(new Error("Synthetic redirect"), { destination }); },
       getPathname: ({ href }) => `/${locale}${href}`,
+      useRouter: () => ({ refresh() {}, replace() {} }),
       Link: ({ href, children, rel, className, "aria-current": current }) => {
         const pathname = typeof href === "string" ? href : href.pathname;
         const query = new URLSearchParams(Object.entries(href.query ?? {}).filter(([, value]) => value !== undefined));
@@ -632,12 +636,280 @@ test("panel 401 opens sign-in, 403 redirects only for recognized onboarding step
   assert.equal(state.customerToken, "synthetic-customer-session");
 });
 
+// Synthetic payout fixtures based on guide section 3.5.
+const payoutsPath = "/api/v1/affiliate/payouts";
+const syntheticIban = "SA" + "0".repeat(22);
+const payoutInput = {
+  amount: "100.5", beneficiary_name: "Synthetic Beneficiary", iban: syntheticIban, save_bank_details: true,
+};
+const payoutRow = (status, id = 8) => ({
+  id, amount: "100.50", status, status_label: `Synthetic ${status}`,
+  beneficiary_name: "Synthetic Beneficiary", iban_masked: "•••• 0000", iban: syntheticIban,
+  transfer_reference: status === "paid" ? "SYNTH-REF" : null,
+  transferred_at: status === "paid" ? "2026-11-22T12:00:00+03:00" : null,
+  rejection_reason: status === "rejected" ? `Synthetic reason ${syntheticIban}` : null,
+  created_at: "2026-11-21T12:00:00+03:00",
+});
+const payoutsFixture = (patch = {}) => envelope({
+  available_balance: "250.00", min_payout: "100.00", can_request_payout: true,
+  bank_details: { beneficiary_name: "Synthetic Beneficiary", iban_masked: "•••• 0000", iban: syntheticIban },
+  payouts: [], ...patch,
+});
+
+function payoutHarness(locale = "en") {
+  const h = panelHarness(locale);
+  h.state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture() });
+  h.state.responses.set(`POST ${payoutsPath}`, { status: 201, payload: envelope(payoutRow("pending")) });
+  return { ...h, actions: h.load("src/features/affiliate-panel/actions/affiliate-payouts") };
+}
+
+test("payout contracts preserve signed precision, allowlist masked bank fields and reject unmasked IBAN", () => {
+  const { load } = payoutHarness();
+  const { parseAffiliatePayouts } = load("src/features/affiliate-panel/api/parse-affiliate-payouts");
+  const data = parseAffiliatePayouts(payoutsFixture({
+    available_balance: "-9007199254740993.01", payout_secret: "private",
+    payouts: [payoutRow("pending"), payoutRow("paid", 9), payoutRow("rejected", 10)],
+  }));
+  assert.equal(data.availableBalance, "-9007199254740993.01");
+  assert.equal(data.canRequestPayout, true);
+  assert.equal(data.bankDetails.ibanMasked, "•••• 0000");
+  assert.equal(data.payouts.map(({ status }) => status).join(","), "pending,paid,rejected");
+  assert.doesNotMatch(JSON.stringify(data), new RegExp(`${syntheticIban}|payout_secret`));
+  assert.equal(parseAffiliatePayouts(payoutsFixture({ bank_details: null })).bankDetails, null);
+  assert.throws(() => parseAffiliatePayouts(payoutsFixture({
+    bank_details: { beneficiary_name: "Synthetic", iban_masked: syntheticIban },
+  })), { name: "AffiliatePanelContractError" });
+});
+
+test("payout validation compares exact minor units and checks beneficiary and Saudi IBAN", () => {
+  const { load } = payoutHarness();
+  const { validateAffiliatePayout } = load("src/features/affiliate-panel/utils/affiliate-payout-validation");
+  const minimum = "9007199254740993.01", available = "9007199254740993.02";
+  for (const [amount, reason] of [
+    ["9007199254740993.00", "minimum"], ["9007199254740993.03", "available"],
+    ["0.00", "invalid"], ["1e3", "invalid"], ["100.001", "invalid"],
+    [minimum, undefined], [available, undefined],
+  ]) {
+    assert.equal(validateAffiliatePayout({ ...payoutInput, amount }, minimum, available).amount, reason);
+  }
+  for (const iban of ["SA123", "AE" + "0".repeat(22), syntheticIban + "0"]) {
+    assert.equal(validateAffiliatePayout({ ...payoutInput, iban }, "100.00", "250.00").iban, "invalid");
+  }
+  for (const beneficiary_name of ["AB", "A".repeat(101)]) {
+    assert.equal(validateAffiliatePayout({ ...payoutInput, beneficiary_name }, "100.00", "250.00").beneficiary_name, "invalid");
+  }
+});
+
+test("an authenticated payout POST sends only the approved fields and confirms only HTTP 201 pending", async () => {
+  const { state, actions } = payoutHarness();
+  const result = await actions.requestAffiliatePayout({ ...payoutInput, ignored: "private" }, "en", account.id);
+  assert.deepEqual(plain(result), { kind: "created" });
+  assert.deepEqual(state.calls.map(({ method }) => method), ["GET", "GET", "POST"]);
+  assert.ok(state.calls.every(({ cache }) => cache === "no-store"));
+  const post = state.calls.at(-1);
+  assert.equal(new URL(post.url).search, "");
+  assert.deepEqual(JSON.parse(post.body), { ...payoutInput, amount: "100.50" });
+  assert.equal(post.headers.get("Authorization"), "Bearer synthetic-panel-token");
+  assert.equal(state.customerToken, "synthetic-customer-session");
+  assert.equal(state.cookieWrites.length, 0);
+});
+
+test("authorization, onboarding, pending requests and eligibility prevent payout POST", async () => {
+  for (const [patch, expected] of [
+    [{ available_balance: "-0.01" }, "negative"],
+    [{ can_request_payout: false }, "ineligible"],
+    [{ payouts: [payoutRow("pending")] }, "pending"],
+  ]) {
+    const { state, actions } = payoutHarness();
+    state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture(patch) });
+    assert.equal((await actions.requestAffiliatePayout(payoutInput, "ar", account.id)).kind, expected);
+    assert.ok(state.calls.every(({ method }) => method === "GET"));
+  }
+  const { state, actions } = payoutHarness();
+  state.affiliateToken = null;
+  assert.equal((await actions.requestAffiliatePayout(payoutInput, "en", account.id)).kind, "signIn");
+  assert.equal(state.calls.length, 0);
+  state.affiliateToken = "synthetic-panel-token";
+  assert.equal((await actions.requestAffiliatePayout(payoutInput, "en", 99)).kind, "accountChanged");
+  state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("accept_terms") });
+  assert.deepEqual(plain(await actions.requestAffiliatePayout(payoutInput, "en", account.id)), { kind: "onboarding", nextStep: "accept_terms" });
+  assert.ok(state.calls.every(({ method }) => method === "GET"));
+});
+
+test("mutation 401, onboarding 403, 409 and 422 produce safe distinct outcomes", async () => {
+  for (const [status, errors, expected] of [
+    [401, {}, { kind: "signIn" }],
+    [403, { next_step: "change_password" }, { kind: "onboarding", nextStep: "change_password" }],
+    [403, {}, { kind: "restricted" }],
+    [409, {}, { kind: "conflict" }],
+    [422, { iban: [syntheticIban], beneficiary_name: ["private"], debug: ["private"] }, { kind: "validation", fields: { iban: "invalid", beneficiary_name: "invalid" } }],
+  ]) {
+    const { state, actions } = payoutHarness();
+    state.responses.set(`POST ${payoutsPath}`, { status, payload: { success: false, message: syntheticIban, errors } });
+    assert.deepEqual(plain(await actions.requestAffiliatePayout(payoutInput, "en", account.id)), expected);
+    assert.equal(state.calls.filter(({ method }) => method === "POST").length, 1);
+    assert.equal(state.cookieWrites.length, 0);
+  }
+  const { state, actions } = payoutHarness();
+  state.responses.set(`POST ${payoutsPath}`, () => {
+    state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture({ payouts: [payoutRow("pending")] }) });
+    return { status: 422, payload: { success: false, message: "Synthetic pending conflict" } };
+  });
+  assert.equal((await actions.requestAffiliatePayout(payoutInput, "en", account.id)).kind, "pending");
+});
+
+test("uncertain payout results never replay POST and reconcile against fresh history", async () => {
+  for (const response of [
+    () => { throw new Error("Synthetic network loss"); },
+    { status: 503, payload: { success: false } },
+    { status: 200, payload: envelope(payoutRow("pending")) },
+    { status: 201, payload: envelope(payoutRow("paid")) },
+  ]) {
+    const { state, actions } = payoutHarness();
+    state.responses.set(`POST ${payoutsPath}`, response);
+    const unknown = await actions.requestAffiliatePayout(payoutInput, "en", account.id);
+    assert.deepEqual(plain(unknown), { kind: "uncertain", knownIds: [] });
+    assert.equal((await actions.reconcileAffiliatePayout("en", account.id, unknown.knownIds)).kind, "reviewed");
+    state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture({ payouts: [payoutRow("paid")] }) });
+    assert.equal((await actions.reconcileAffiliatePayout("en", account.id, unknown.knownIds)).kind, "historyChanged");
+    state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture({ payouts: [payoutRow("pending")] }) });
+    assert.equal((await actions.reconcileAffiliatePayout("en", account.id, unknown.knownIds)).kind, "pending");
+    assert.equal(state.calls.filter(({ method }) => method === "POST").length, 1);
+  }
+});
+
+for (const locale of ["ar", "en"]) {
+  test(`${locale}: payout page renders empty and historical states with a blank full IBAN field`, async () => {
+    const { state, load, messages } = payoutHarness(locale);
+    const page = load(`${panelRoute}/payouts/page`).default;
+    const empty = await renderPanelPage(await page(pageProps({}, locale)));
+    assert.ok(empty.includes(messages.payouts.empty));
+    assert.match(empty, /name="amount"[^>]*value="250\.00"/);
+    assert.match(empty, /id="payout-iban"[^>]*>/);
+    const rows = [payoutRow("pending"), payoutRow("paid", 9), payoutRow("rejected", 10)];
+    state.responses.set(payoutsPath, { status: 200, payload: payoutsFixture({ payouts: rows }) });
+    state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope(null, { status: "suspended", programme_enabled: false }) });
+    const html = await renderPanelPage(await page(pageProps({}, locale)));
+    assert.match(html, /<fieldset disabled/);
+    for (const row of rows) assert.ok(html.includes(row.status_label));
+    assert.match(html, /SYNTH-REF/);
+    assert.match(html, /Synthetic reason/);
+    assert.match(html, /•••• 0000/);
+    assert.doesNotMatch(html, new RegExp(`${syntheticIban}|synthetic-panel-token`));
+  });
+}
+
+test("payout form synchronously blocks a second submit and refreshes after confirmation", async () => {
+  let posts = 0, refreshes = 0, complete;
+  const deferred = new Promise((resolve) => { complete = resolve; });
+  const fields = new Map(Object.entries(payoutInput));
+  const iban = { value: syntheticIban };
+  const { load } = panelHarness("en", {
+    react: { ...require("react"), useRef: (value) => ({ current: value === null ? iban : value }), useState: (value) => [value, () => {}] },
+    FormData: class { get(key) { return fields.get(key); } },
+    "@/i18n/navigation": { useRouter: () => ({ refresh: () => { refreshes++; } }) },
+    "../actions/affiliate-payouts": {
+      requestAffiliatePayout: async () => { posts++; return deferred; },
+    },
+  });
+  const { AffiliatePayoutForm } = load("src/features/affiliate-panel/components/affiliate-payout-form");
+  const tree = AffiliatePayoutForm({ affiliateId: account.id, available: "250.00", minimum: "100.00", beneficiary: "", knownIds: [], eligible: true });
+  const form = tree.props.children.find((child) => child?.type === "form");
+  const event = { preventDefault() {}, currentTarget: {} };
+  const first = form.props.onSubmit(event);
+  await form.props.onSubmit(event);
+  assert.equal(posts, 1);
+  assert.equal(iban.value, "");
+  complete({ kind: "created" });
+  await first;
+  assert.equal(refreshes, 1);
+});
+
+test("an inconclusive payout read-back preserves the lock across refreshed props and reports a pending payout", async () => {
+  const states = [];
+  const refs = [];
+  let stateIndex = 0, refIndex = 0, posts = 0, reviews = 0, refreshes = 0;
+  const controls = new Map(Object.entries(payoutInput));
+  const iban = { value: syntheticIban };
+  const { load } = panelHarness("en", {
+    react: {
+      ...require("react"),
+      useRef: (initial) => {
+        const index = refIndex++;
+        return refs[index] ??= { current: initial === null ? iban : initial };
+      },
+      useState: (initial) => {
+        const index = stateIndex++;
+        if (!(index in states)) states[index] = initial;
+        return [states[index], (value) => { states[index] = value; }];
+      },
+    },
+    FormData: class { get(key) { return controls.get(key); } },
+    "@/i18n/navigation": { useRouter: () => ({ refresh: () => { refreshes++; } }) },
+    "../actions/affiliate-payouts": {
+      requestAffiliatePayout: async () => { posts++; throw new Error("Synthetic lost action response"); },
+      reconcileAffiliatePayout: async (_locale, _id, ids) => {
+        assert.deepEqual(ids, [8]);
+        reviews++;
+        return { kind: reviews === 1 ? "reviewed" : "pending" };
+      },
+    },
+  });
+  const { AffiliatePayoutForm } = load("src/features/affiliate-panel/components/affiliate-payout-form");
+  const render = () => {
+    stateIndex = refIndex = 0;
+    return AffiliatePayoutForm({ affiliateId: account.id, available: "250.00", minimum: "100.00", beneficiary: "", knownIds: refreshes ? [8, 9] : [8], eligible: true }).props.children;
+  };
+  const event = { preventDefault() {}, currentTarget: {} };
+  const submit = () => render().find((element) => element?.type === "form").props.onSubmit(event);
+  await submit();
+  iban.value = syntheticIban;
+  await submit();
+  assert.equal(posts, 1);
+  async function review() {
+    const button = render().find((element) => element?.props.children === "Check latest payout history");
+    button.props.onClick();
+    await new Promise(setImmediate);
+  }
+  await review();
+  assert.equal(reviews, 1);
+  assert.equal(refreshes, 1);
+  await submit();
+  assert.equal(posts, 1);
+  const { messages } = panelHarness("en");
+  assert.ok(render().some((element) => element?.props.children === messages.payouts.feedback.reviewed));
+  await review();
+  assert.equal(reviews, 2);
+  assert.ok(render().some((element) => element?.props.children === messages.payouts.feedback.pending));
+  await submit();
+  assert.equal(posts, 1);
+});
+
+test("payout history keeps the same account form mounted during a failed route refresh", async () => {
+  const { load } = panelHarness("en");
+  const { AffiliatePayoutHistory } = load("src/features/affiliate-panel/components/affiliate-payout-history");
+  const { parseAffiliatePayouts } = load("src/features/affiliate-panel/api/parse-affiliate-payouts");
+  const data = parseAffiliatePayouts(payoutsFixture());
+  const props = { locale: "en", affiliateId: account.id };
+  const snapshots = [
+    await AffiliatePayoutHistory({ ...props, data }),
+    await AffiliatePayoutHistory({ ...props, error: "unavailable" }),
+    await AffiliatePayoutHistory({ ...props, data }),
+  ];
+  const formIndex = snapshots[0].props.children.findIndex((element) => element?.type.name === "AffiliatePayoutForm");
+  assert.notEqual(formIndex, -1);
+  const forms = snapshots.map((snapshot) => snapshot.props.children[formIndex]);
+  assert.ok(forms.every((form) => form.type === forms[0].type && form.key === String(account.id)));
+  assert.equal(forms[1].props.eligible, false);
+});
+
 test("client components and action results never expose the Affiliate token", () => {
   const clientFiles = [
     "affiliate-login-form.tsx",
     "change-password-form.tsx",
     "terms-consent-form.tsx",
     "affiliate-code-actions.tsx",
+    "affiliate-payout-form.tsx",
   ];
   for (const file of clientFiles) {
     const source = readFileSync(path.join(root, "src/features/affiliate-panel/components", file), "utf8");
