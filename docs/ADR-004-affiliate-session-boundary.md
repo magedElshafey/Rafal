@@ -14,7 +14,7 @@ The Affiliate Panel remains an independent route group inside the existing Next.
 
 - Server Actions mediate login, password change, terms acceptance, and logout.
 - Server Components read `/affiliate/me` directly through `serverApi` for authorization and onboarding state.
-- `next_step` is backend-authoritative and maps to Change Password, Terms, or the protected Dashboard placeholder.
+- `next_step` is backend-authoritative and maps to Change Password, Terms, or the protected Dashboard.
 - Authenticated Affiliate reads explicitly use `cache: "no-store"`; tokens and responses are never placed in shared or cross-user caches.
 - A 401 invalidates only the Affiliate session. Customer and Staff cookies are never read, changed, or forwarded by this feature.
 - Logout attempts backend token revocation, then always clears the local Affiliate cookie. The UI distinguishes confirmed logout from local-only cleanup.
@@ -42,4 +42,4 @@ Rejected for this phase. It adds deployment, localization, and design-system dup
 - Affiliate forms require narrow Client Components, while identity checks and token-bearing requests remain server-only.
 - Every protected page performs a fresh `/affiliate/me` authorization read. This favors correctness and isolation over speculative caching.
 - The login page treats an invalid session as anonymous. The next successful sign-in replaces the stale Affiliate cookie. The page schedules no cookie writes, so a delayed page mount cannot clear a newer session in another tab.
-- Phase 05B can reuse the same boundary and handle documented business-endpoint 403 responses through `errors.next_step` without changing the session architecture.
+- Dashboard, My Code, and Attributed Orders check `/me` before reading panel data. A 403 with a recognized onboarding step redirects there. A data-endpoint 401 opens Affiliate sign-in with an explicit recovery state, even if `/me` still accepts the cookie.

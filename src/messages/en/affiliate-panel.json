@@ -34,8 +34,71 @@
   },
   "dashboard": {
     "title": "Affiliate dashboard",
-    "welcome": "Welcome, {name}",
-    "placeholder": "Your affiliate account is ready. Performance, code, orders, and payouts will be added in the next approved delivery phase."
+    "period": "Reporting period",
+    "periods": {
+      "this_month": "This month",
+      "last_7_days": "Last 7 days",
+      "last_30_days": "Last 30 days",
+      "custom": "Apply custom dates"
+    },
+    "from": "From",
+    "to": "To",
+    "invalidPeriod": "Choose a reporting period or enter a valid date range with the end on or after the start.",
+    "performance": "Period performance",
+    "ordersCount": "Attributed orders",
+    "sales": "Sales",
+    "commission": "Commission",
+    "balances": "Overall balances",
+    "pending": "Pending balance",
+    "available": "Available balance",
+    "totalPaid": "Total paid",
+    "minPayout": "Minimum payout",
+    "payoutEligibility": "Payout eligibility",
+    "eligible": "Eligible",
+    "ineligible": "Currently ineligible"
+  },
+  "code": {
+    "title": "My code",
+    "label": "Affiliate code",
+    "discount": "Discount",
+    "percent": "{value}%",
+    "message": "Sharing message",
+    "active": "Active",
+    "inactive": "Inactive",
+    "copyCode": "Copy code",
+    "copyMessage": "Copy message",
+    "codeCopied": "Code copied.",
+    "messageCopied": "Message copied.",
+    "copyFailed": "Copy failed. You can select and copy the text manually.",
+    "whatsapp": "Share on WhatsApp",
+    "x": "Share on X"
+  },
+  "orders": {
+    "title": "Attributed orders",
+    "filter": "Filter by commission status",
+    "status": {
+      "all": "All",
+      "pending": "Pending",
+      "approved": "Approved",
+      "cancelled": "Cancelled"
+    },
+    "base": "Commission base",
+    "commission": "Commission",
+    "adjustment": "Refund adjustment",
+    "empty": "No orders have been attributed to your code yet.",
+    "emptyFiltered": "No orders match this status.",
+    "outOfRange": "This page is no longer available.",
+    "pagination": "Orders pagination",
+    "page": "Page {current, number} of {total, number}",
+    "first": "Back to first page",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "reads": {
+    "loading": "Loading Affiliate Panel…",
+    "unavailable": "We could not load this page. Please try again.",
+    "restricted": "This section is currently unavailable for your affiliate account.",
+    "retry": "Try again"
   },
   "errors": {
     "required": "This field is required.",

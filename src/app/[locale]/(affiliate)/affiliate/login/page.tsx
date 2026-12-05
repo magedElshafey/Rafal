@@ -26,15 +26,18 @@ export default async function AffiliateLoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
-  const session = await readAffiliateSession(locale);
-  if (session.state === "authenticated") {
-    redirect({ href: affiliateStepPath(session.affiliate.nextStep), locale });
+  const state = first(query.state);
+  // A panel endpoint can reject a token that /me still recognizes.
+  if (state !== "panel-session-rejected") {
+    const session = await readAffiliateSession(locale);
+    if (session.state === "authenticated") {
+      redirect({ href: affiliateStepPath(session.affiliate.nextStep), locale });
+    }
   }
 
   const t = await getTranslations("AffiliatePanel");
-  const state = first(query.state);
   const notice =
-    state === "session-expired" || state === "authentication-required"
+    state === "session-expired" || state === "authentication-required" || state === "panel-session-rejected"
       ? t("login.sessionRequired")
       : state === "local-logout"
         ? t("login.localLogout")

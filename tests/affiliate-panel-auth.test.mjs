@@ -6,6 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import ts from "typescript";
+import { createTranslator } from "next-intl";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -93,6 +94,7 @@ function harness(overrides = {}) {
       AbortSignal,
       DOMException,
       setTimeout,
+      navigator: overrides.navigator,
       process: { env: { NODE_ENV: "test" } },
       fetch: async (url, options = {}) => {
         state.calls.push({ url: String(url), ...options });
@@ -101,6 +103,7 @@ function harness(overrides = {}) {
       },
       require: (specifier) => {
         if (Object.hasOwn(overrides, specifier)) return overrides[specifier];
+        if (specifier === "@phosphor-icons/react/dist/ssr/CircleNotch") return { CircleNotchIcon: () => null };
         if (specifier === "server-only") return {};
         if (specifier === "next/headers") {
           return {
@@ -418,11 +421,223 @@ test("a delayed invalid-session login page leaves a newer Affiliate session inta
   assert.equal(state.customerToken, "synthetic-customer-session");
 });
 
+const panelRoute = "src/app/[locale]/(affiliate)/affiliate";
+const syntheticDashboard = {
+  period: { key: "this_month", from: "2026-11-01", to: "2026-11-30" },
+  tiles: { orders_count: 8, sales: "9007199254740993.01", commission: "320.00" },
+  balances: { pending: "45.00", available: "-60.00", total_paid: "40.00" },
+  can_request_payout: false, min_payout: "100.00", status: "suspended", banner: "Synthetic banner",
+};
+const syntheticCode = {
+  code: "SYNTH10", discount_percent: "10.50", message: "Use SYNTH10 & save #Rafal",
+  active: true, inactive_reason: null,
+};
+const syntheticOrder = {
+  date: "2026-11-20T10:15:00+03:00", order_number: "SYNTH-82", base: "450.00",
+  commission: "45.00", status: "approved", status_label: "Synthetic approved",
+  adjustment: "-9.00", adjustment_label: "Synthetic refund", customer: "PRIVATE-CUSTOMER",
+};
+const envelope = (data, meta) => ({ success: true, message: "Synthetic fixture", data, meta });
+const pageMeta = { current_page: 2, last_page: 3, per_page: 20, total: 42 };
+const pageProps = (query = {}, locale = "en") => ({
+  params: Promise.resolve({ locale }),
+  searchParams: Promise.resolve(query),
+});
+
+function panelHarness(locale = "en", overrides = {}) {
+  const messages = JSON.parse(readFileSync(path.join(root, `src/messages/${locale}/affiliate-panel.json`), "utf8"));
+  const { jsx } = require("react/jsx-runtime");
+  const h = harness({
+    "next-intl": {
+      hasLocale: (locales, value) => locales.includes(value),
+      useTranslations: (namespace) => createTranslator({ locale, messages: { AffiliatePanel: messages }, namespace }),
+    },
+    "next-intl/server": { getTranslations: async (options) => createTranslator({
+      locale, messages: { AffiliatePanel: messages }, namespace: typeof options === "string" ? options : options.namespace,
+    }) },
+    "@/i18n/navigation": {
+      redirect: (destination) => { throw Object.assign(new Error("Synthetic redirect"), { destination }); },
+      getPathname: ({ href }) => `/${locale}${href}`,
+      Link: ({ href, children, rel, className, "aria-current": current }) => {
+        const pathname = typeof href === "string" ? href : href.pathname;
+        const query = new URLSearchParams(Object.entries(href.query ?? {}).filter(([, value]) => value !== undefined));
+        return jsx("a", { rel, className, "aria-current": current, href: `/${locale}${pathname}${query.size ? `?${query}` : ""}`, children });
+      },
+    },
+    "@/features/affiliate-panel/components/affiliate-shell": { AffiliateShell: ({ children }) => children },
+    ...overrides,
+  });
+  h.state.affiliateToken = "synthetic-panel-token";
+  return { ...h, messages };
+}
+
+async function renderPanelPage(element) {
+  return require("react-dom/server").renderToStaticMarkup(await element.props.children.type(element.props.children.props));
+}
+
+test("dashboard periods send exact GET queries and preserve authoritative financial strings", async () => {
+  const { load, state } = panelHarness();
+  const { default: page } = load(`${panelRoute}/dashboard/page`);
+  const custom = { period: "custom", from: "2024-02-29", to: "2024-02-29" };
+  for (const query of [{}, { period: "this_month" }, { period: "last_7_days" }, { period: "last_30_days" }, custom]) {
+    const period = query.period ?? "this_month";
+    state.responses.set("/api/v1/affiliate/dashboard", { status: 200, payload: envelope({
+      ...syntheticDashboard, period: { ...syntheticDashboard.period, ...query, key: period },
+    }) });
+    const result = await page(pageProps(query));
+    const { data } = result.props.children.props;
+    assert.equal(data.tiles.sales, syntheticDashboard.tiles.sales);
+    assert.deepEqual(plain(data.balances), { pending: "45.00", available: "-60.00", totalPaid: "40.00" });
+    assert.equal(data.canRequestPayout, false);
+    assert.equal(result.props.banner, syntheticDashboard.banner);
+    assert.equal(new URL(state.calls.at(-1).url).search, `?period=${period}${period === "custom" ? "&from=2024-02-29&to=2024-02-29" : ""}`);
+    assert.equal(state.calls.at(-1).cache, "no-store");
+  }
+  const html = await renderPanelPage(await page(pageProps(custom)));
+  assert.match(html, /9,007,199,254,740,993\.01/);
+  assert.match(html, /Overall balances/);
+  assert.match(html, /Currently ineligible/);
+  const { parseAffiliateDashboard } = load("src/features/affiliate-panel/api/parse-affiliate-panel-data");
+  assert.throws(() => parseAffiliateDashboard(envelope({
+    ...syntheticDashboard, balances: { ...syntheticDashboard.balances, pending: 45 },
+  })), { name: "AffiliatePanelContractError" });
+});
+
+test("invalid, reversed, incomplete and repeated custom dates never reach dashboard API", async () => {
+  const { load, state } = panelHarness();
+  const { default: page } = load(`${panelRoute}/dashboard/page`);
+  for (const query of [
+    { period: "custom", from: "2026-02-29", to: "2026-03-01" },
+    { period: "custom", from: "2026-11-02", to: "2026-11-01" },
+    { period: "custom", from: "2026-11-01" },
+    { period: "custom", from: ["2026-11-01", "2026-11-02"], to: "2026-11-03" },
+    { period: "unknown" },
+  ]) {
+    const html = await renderPanelPage(await page(pageProps(query)));
+    assert.match(html, /role="alert"/);
+  }
+  assert.ok(state.calls.every((call) => new URL(call.url).pathname === "/api/v1/affiliate/me"));
+});
+
+for (const locale of ["ar", "en"]) {
+  test(`${locale}: code renders the exact backend message and only active codes offer sharing`, async () => {
+    const { load, state, messages } = panelHarness(locale);
+    const page = load(`${panelRoute}/code/page`).default;
+    for (const active of [true, false]) {
+      state.responses.set("/api/v1/affiliate/code", { status: 200, payload: envelope({
+        ...syntheticCode, active, inactive_reason: active ? null : "Synthetic pause",
+      }) });
+      const html = await renderPanelPage(await page(pageProps({}, locale)));
+      assert.ok(html.includes(messages.code.title));
+      assert.ok(html.includes("Use SYNTH10 &amp; save #Rafal"));
+      assert.equal(html.includes("https://wa.me/?text=Use%20SYNTH10%20%26%20save%20%23Rafal"), active);
+      assert.equal(html.includes("https://x.com/intent/tweet?text="), active);
+      assert.equal(html.includes("<button"), active);
+      assert.equal(html.includes("Synthetic pause"), !active);
+      assert.doesNotMatch(html, /synthetic-panel-token/);
+    }
+  });
+
+  test(`${locale}: orders use backend pagination, show signed adjustments, exclude customer data and render responsive cards`, async () => {
+    const { load, state, messages } = panelHarness(locale);
+    const page = load(`${panelRoute}/orders/page`).default;
+    state.responses.set("/api/v1/affiliate/orders", { status: 200, payload: envelope([syntheticOrder], pageMeta) });
+    const html = await renderPanelPage(await page(pageProps({ page: "2", status: "approved" }, locale)));
+    assert.equal(new URL(state.calls.at(-1).url).search, "?page=2&status=approved");
+    assert.equal(state.calls.at(-1).cache, "no-store");
+    assert.ok(html.includes(messages.orders.title));
+    assert.match(html, /<li class="[^"]*rounded-lg/);
+    assert.match(html, /md:grid-cols-2/);
+    assert.match(html, /Synthetic approved/);
+    assert.match(html, /Synthetic refund/);
+    assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format("-9.00")));
+    assert.match(html, /status=approved&amp;page=3/);
+    assert.match(html, /rel="prev"/);
+    assert.doesNotMatch(html, /PRIVATE-CUSTOMER|synthetic-panel-token/);
+    for (const status of ["pending", "approved", "cancelled", undefined]) {
+      state.responses.set("/api/v1/affiliate/orders", { status: 200, payload: envelope([], {
+        ...pageMeta, current_page: 1, last_page: 1, total: 0,
+      }) });
+      const empty = await renderPanelPage(await page(pageProps({ status }, locale)));
+      assert.ok(empty.includes(status ? messages.orders.emptyFiltered : messages.orders.empty));
+      assert.equal(new URL(state.calls.at(-1).url).searchParams.get("status"), status ?? null);
+      assert.doesNotMatch(empty, /rel="next"/);
+    }
+  });
+}
+
+test("clipboard actions write the original code and message and announce failures", async () => {
+  const copied = [];
+  const feedback = [];
+  const { load } = harness({
+    navigator: { clipboard: { writeText: async (value) => {
+      if (value === "") throw new Error("Synthetic clipboard failure");
+      copied.push(value);
+    } } },
+    react: { ...require("react"), useState: (initial) => [initial, (value) => feedback.push(value)] },
+    "next-intl": { useTranslations: () => (key) => key },
+  });
+  const { AffiliateCodeActions } = load("src/features/affiliate-panel/components/affiliate-code-actions");
+  const buttons = (props) => AffiliateCodeActions(props).props.children[0].props.children;
+  for (const button of buttons(syntheticCode)) {
+    button.props.onClick();
+    await new Promise(setImmediate);
+  }
+  buttons({ ...syntheticCode, code: "" })[0].props.onClick();
+  await new Promise(setImmediate);
+  assert.deepEqual(copied, [syntheticCode.code, syntheticCode.message]);
+  for (const key of ["codeCopied", "messageCopied", "copyFailed"]) assert.ok(feedback.includes(key));
+});
+
+test("each panel route gates unauthenticated and onboarding sessions before reading data", async () => {
+  for (const route of ["dashboard", "code", "orders"]) {
+    const { load, state } = panelHarness();
+    const page = load(`${panelRoute}/${route}/page`).default;
+    state.affiliateToken = null;
+    await assert.rejects(page(pageProps()), (error) => error.destination.href.pathname === "/affiliate/login");
+    assert.equal(state.calls.length, 0);
+    state.affiliateToken = "synthetic-panel-token";
+    state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("change_password") });
+    await assert.rejects(page(pageProps()), (error) => error.destination.href === "/affiliate/change-password");
+    assert.equal(state.calls.length, 1);
+  }
+});
+
+test("panel 401 opens sign-in, 403 redirects only for recognized onboarding steps", async () => {
+  const { load, state } = panelHarness("en", {
+    "@/components/shared/AppLogo": { __esModule: true, default: "span" },
+    "@/components/shell/auth/AuthCard": { AuthCard: "section" },
+    "@/features/affiliate-panel/components/affiliate-login-form": { AffiliateLoginForm: () => null },
+  });
+  const page = load(`${panelRoute}/code/page`).default;
+  const login = load(`${panelRoute}/login/page`).default;
+  const respond = (status, next_step) => state.responses.set("/api/v1/affiliate/code", {
+    status, payload: { success: false, message: "INTERNAL-ERROR", errors: { next_step } },
+  });
+  respond(401);
+  await assert.rejects(page(pageProps()), (error) => error.destination.href.query.state === "panel-session-rejected");
+  const loginHtml = require("react-dom/server").renderToStaticMarkup(await login(pageProps({ state: "panel-session-rejected" })));
+  assert.match(loginHtml, /Affiliate sign in/);
+  for (const [step, destination] of [["accept_terms", "/affiliate/terms"], ["change_password", "/affiliate/change-password"]]) {
+    respond(403, step);
+    await assert.rejects(page(pageProps()), (error) => error.destination.href === destination);
+  }
+  for (const step of [null, "unexpected"]) {
+    respond(403, step);
+    const html = await renderPanelPage(await page(pageProps()));
+    assert.match(html, /role="alert"/);
+    assert.doesNotMatch(html, /INTERNAL-ERROR/);
+  }
+  assert.equal(state.cookieWrites.length, 0);
+  assert.equal(state.customerToken, "synthetic-customer-session");
+});
+
 test("client components and action results never expose the Affiliate token", () => {
   const clientFiles = [
     "affiliate-login-form.tsx",
     "change-password-form.tsx",
     "terms-consent-form.tsx",
+    "affiliate-code-actions.tsx",
   ];
   for (const file of clientFiles) {
     const source = readFileSync(path.join(root, "src/features/affiliate-panel/components", file), "utf8");

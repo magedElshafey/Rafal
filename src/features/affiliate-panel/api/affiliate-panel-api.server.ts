@@ -14,9 +14,29 @@ import {
   parseAffiliateTermsResponse,
 } from "@/features/affiliate-panel/api/parse-affiliate-panel-dto";
 import { serverApi } from "@/lib/api/server-api";
+import { parseAffiliateCode, parseAffiliateDashboard, parseAffiliateOrders } from "./parse-affiliate-panel-data";
+import type { DashboardFilter, OrdersFilter } from "../utils/affiliate-panel-filters";
 
 function affiliateHeaders(accessToken?: string): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+export async function getAffiliateDashboard(locale: Locale, token: string, query: DashboardFilter) {
+  return parseAffiliateDashboard(await serverApi.request<unknown>({
+    locale, path: "/affiliate/dashboard", headers: affiliateHeaders(token), query, cache: "no-store",
+  }));
+}
+
+export async function getAffiliateCode(locale: Locale, token: string) {
+  return parseAffiliateCode(await serverApi.request<unknown>({
+    locale, path: "/affiliate/code", headers: affiliateHeaders(token), cache: "no-store",
+  }));
+}
+
+export async function getAffiliateOrders(locale: Locale, token: string, query: OrdersFilter) {
+  return parseAffiliateOrders(await serverApi.request<unknown>({
+    locale, path: "/affiliate/orders", headers: affiliateHeaders(token), query, cache: "no-store",
+  }));
 }
 
 export async function loginAffiliateDto(locale: Locale, body: AffiliateLoginDto) {
