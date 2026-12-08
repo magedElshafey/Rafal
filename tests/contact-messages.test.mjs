@@ -29,10 +29,12 @@ function loader(overrides = {}, globals = {}) {
     modules.set(filename, loaded);
     vm.runInNewContext(outputText, {
       AbortSignal, DOMException, FormData, Headers, Request, Response, URL, URLSearchParams,
-      console, setTimeout, fetch: globalThis.fetch, ...globals,
+      process: { env: {} }, console, setTimeout, fetch: globalThis.fetch, ...globals,
       exports: loaded.exports, module: loaded,
       require(specifier) {
         if (specifier in overrides) return overrides[specifier];
+        if (specifier === "@/features/location/api/store-directory") return { storeDirectoryEnabled: false };
+        if (specifier === "@/features/settings/server/public-settings-boundary") return { getPublicSettings: async () => ({}) };
         if (specifier === "server-only") return {};
         if (specifier === "@phosphor-icons/react/dist/ssr/CircleNotch") return spinner;
         if (specifier.startsWith("@/")) return load(`src/${specifier.slice(2)}`);
@@ -106,7 +108,7 @@ function transportHarness(upstream) {
   return { POST: source("src/app/api/contact-messages/route").POST, requests, logs };
 }
 
-function request(body = valid, locale = "ar") {
+function request(body = valid, locale = "ar-SA") {
   return new Request("https://store.test/api/contact-messages", {
     method: "POST", headers: { "Content-Type": "application/json", ...(locale ? { "Accept-Language": locale } : {}) },
     body: JSON.stringify(body),
@@ -116,7 +118,7 @@ function request(body = valid, locale = "ar") {
 test("public BFF uses one multipart Laravel POST, exact fields and locale, no identity", async () => {
   const h = transportHarness(() => Response.json({ success: true, message: "PRIVATE", data: { id: 12, ...valid } }));
   for (const locale of ["ar", "en"]) {
-    const response = await h.POST(request({ ...valid, phone: "0501234567" }, locale));
+    const response = await h.POST(request({ ...valid, phone: "0501234567" }, `${locale}-SA`));
     assert.deepEqual(await response.json(), { ok: true });
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     const [url, options] = h.requests.at(-1);
@@ -264,7 +266,9 @@ function formHarness(submit) {
     FormData: class { constructor(form) { this.values = form.values; } get(key) { return this.values[key]; } },
   });
   const { ContactForm } = source("src/features/content/components/ContactForm");
-  const render = () => { cursor = 0; return ContactForm({ copy: copyFor("en") }); };
+  const render = () => { cursor = 0; return ContactForm({ copy: copyFor("en"), countries: [{ code: "SA", label: "Saudi Arabia" }], countryLabel: "Country" }); };
+  const initial = render();
+  find(initial, node => node.props.id === "contact-phone").props.onChange({ target: { value: valid.phone } });
   return { render };
 }
 

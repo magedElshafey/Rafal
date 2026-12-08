@@ -76,7 +76,7 @@
       "validation": {
         "name": "Enter your name.",
         "email": "Enter a valid email address.",
-        "phone": "Enter a valid Saudi mobile number.",
+        "phone": "Enter a valid mobile number for the selected calling code.",
         "subject": "Enter a subject.",
         "message": "Enter your message."
       },

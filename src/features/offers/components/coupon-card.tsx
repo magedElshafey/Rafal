@@ -1,3 +1,4 @@
+import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
 import type { ReactNode } from "react";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -17,9 +18,11 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
     namespace: "Common.offersPage",
   });
 
+  const currency = storeDirectoryEnabled ? (await resolveStoreContext(locale)).store?.currency : "SAR";
+  if (!currency) throw new Error("Store currency is unavailable.");
   const moneyFormatter = new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "SAR",
+    currency,
     currencyDisplay: "narrowSymbol",
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,

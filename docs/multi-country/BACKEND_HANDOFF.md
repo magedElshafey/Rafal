@@ -34,7 +34,7 @@ Every row inherits common headers, envelope, errors and backend authority above.
 | GEO-01 / 110,113 | GET /countries | N; public directory | No body → array of Country below | Public rows must only advertise live shopper stores; main SA remains available. |
 | GEO-02 / 110,153 | GET /countries/:code/cities | N; scoped public | Path country, matching header → array of City below | Only active covered cities belonging to that country. |
 | GEO-03 / 110,154 | GET /regions | M; scoped public | No body → region/city hierarchy | Existing Saudi shape retained; no foreign city or coverage leakage. |
-| GEO-04 / 154 | POST /locations/resolve | M; scoped | JSON {city_id:number} → {city:{id,name},region:{id,name},in_coverage:boolean,warehouse_id:number|null,message:string|null} | Backend resolves warehouse/city within country; do not use geolocation as country preference. UAE address-map UI remains gated. |
+| GEO-04 / 154 | POST /locations/resolve | M; scoped | JSON {city_id:number} → {city:{id,name},region:{id,name},in_coverage:boolean,warehouse_id:number|null,message:string|null} | Backend resolves warehouse/city within country; do not use geolocation as country preference. UAE map uses the existing picker; provider labels never authorize delivery coverage. |
 | PUB-01 / 112,156 | GET /settings/public | M; scoped public | No body → existing public settings object | Country currency/VAT, published policies and configuration only; no integration secrets. |
 | PUB-02 / 110,111,156 | GET /home | M; scoped public | Optional city_id → Home response below | Country published banners/announcements/content and eligible products; shared category identity. |
 | CAT-01 / 112,114,157 | GET /products | M; scoped public | Existing pagination/search/category/filter/sort; optional city_id → product list + meta | Apply live country, availability, supported price, variant/city stock and sale rules before pagination. |
@@ -65,7 +65,7 @@ Every row inherits common headers, envelope, errors and backend authority above.
 | ORDER-04 / 154 | POST /orders/lookup | M; guest historical | Multipart order_number and contact fields → guest order DTO | Rate limit and verify contact, not merely RF number; no cross-account disclosure. |
 | CMS-01 / 156 | GET /pages/:slug | M; scoped public | terms/ privacy/returns/shipping registry slugs → existing page DTO | Published country-specific page only; sanitize rich content in existing boundary. No fallback to another country's legal text. |
 
-Saudi-only cancellation/returns/review mutations, recommendations, loyalty, affiliate flows and other existing endpoints retain their existing contracts; multi-country admission is intentionally not implied by this table. UAE order detail is historical read-only for unsupported operations, even if a permissive capability is returned. Shared blog and international Contact form admission remain gaps, not fabricated API contracts.
+The final feature completion extension below admits Blog, country content/Offers/Contact and matching-country cancellation/returns/review submission using existing contracts. Saudi loyalty/affiliate and unimplemented reorder remain restricted. Historical orders viewed from a different shopping country stay read-only for these actions.
 
 ## Public foundation schemas
 
@@ -931,4 +931,27 @@ CAT-01 optional query fields: category_id and city_id positive integers; min_pri
 
 ORDER-01 optional status[] values are processing, completed, cancelled; omission means all. country_code selects owned historical orders without changing the shopping store. WISH-01 and ADDR-01 use per_page=15. Reject malformed/foreign IDs and inconsistent pagination with the common safe errors. No pagination is used for country/city directories or method discovery.
 
-Pending storefront integration is deliberately not represented by invented endpoints: authenticated preference sync, GeoIP, shared consent, global deletion/analytics and missing AE public content remain approval items until their Laravel contracts are supplied.
+Pending storefront integration is deliberately not represented by invented endpoints: authenticated preference sync, GeoIP, shared consent, global deletion/analytics remain approval items until their contracts are supplied. Existing AE public content consumers are now admitted under the explicitly proposed extension below.
+
+## Final completion: proposed extensions to existing endpoints
+
+2026-12-08, based on `1dc8050`. **Proposed for Laravel integration, not a claim of deployed backend support.** Reuse the existing DTOs and authentication. No new gateway, token mechanism, dependency or frontend business-rule service.
+
+| Endpoint | Scope / request | Response and required enforcement |
+| --- | --- | --- |
+| GET `/blog`, `/blog/{slug}` | Shared; language only, no country header; existing pagination | Existing BlogListDto / BlogPostResponseDto (`features/blog/api/blog-dto.ts`). Shared publication/Arabic fallback, safe existing 404/service errors. |
+| GET `/about-us` | `X-Country-Code`, language, no-store | Existing AboutUsDto. Return published content of exactly that country; never substitute Saudi content for absent UAE content. |
+| GET `/offers` | Country, language, existing city/page query, optional authenticated personalization | Existing OffersDto: coupons and paginated discounted products. All coupon amounts are in the directory currency of this country; products keep authoritative currency. Filter country eligibility before pagination. |
+| POST `/contact-messages` | Country, language; existing public multipart `name,email,phone,subject,message`; no identity or retry | Existing success envelope. Phone accepts supported international +966/+971 E.164 without changing customer identity. Country controls receiving store; validate/rate-limit server-side. Existing safe 422/429/service UX retained. |
+| GET `/settings/public` | Existing country-scoped request | Optional `contact_email:string`, `contact_phone:string` in `data`; email syntax and E.164 phone checked before rendering links. Omission preserves existing page structure without fabricated details. BR-15 launch gate must require configured country contact details. |
+| GET `/notifications` | Shared authenticated account read, language; no country header | Existing verified paginated empty envelope; unverified populated items remain unavailable. No invented read/unread contract. Never expose another customer's inbox. |
+| POST `/orders/{RF-number}/cancel` | Country + existing server-held session; existing empty-body request, no retry | Existing OrderDetails DTO, exact requested order number, immutable historical currency. Verify account ownership, order country and cancellable state atomically; reject foreign-country/missing order using safe existing 403/404 and invalid-state response. |
+| GET/POST `/orders/{RF-number}/return-request` | Country + session; POST existing `{reason}` enum only; no retry | Existing OrderReturn DTO; exact order number, new request must be pending. Backend owns eligibility, return window, refunds and duplicate prevention. |
+| POST `/products/{id}/reviews` | Country + session; existing rating/comment request, no retry | Existing ProductReviewSubmission DTO. Country identifies purchase context; shared product/review identity must not fork. Backend verifies eligible purchase/duplicate review and rejects invalid ownership. |
+| GET `/regions`, `/countries/{code}/cities`; POST `/locations/resolve` | Existing scoped location contracts | Country directory city may optionally carry `region_name:string`; `/regions` supplies canonical region labels. LocationIQ `countrycodes=ae` and reverse `country_code=ae` provide only address suggestions. Backend retains delivery/warehouse authority. |
+
+Mutations still use the existing private server boundary; request country is untrusted, not authorization. The UI only shows order actions when historical country matches active store (legacy absent country means SA). Backend must independently reject mismatches and enforce ownership even for direct requests. Existing safe errors, cancellation and no automatic mutation retries remain unchanged. Cross-country historical viewing does not switch the shopping country.
+
+No reorder endpoint is proposed until target cart, partial-failure/configuration policy and idempotency are agreed. `can_reorder` alone does not define a safe mutation. Shared preference switches and populated notification actions still require frontend implementation as well as contracts. Consent UI/storage/account reconciliation are absent frontend work dependent on US-127, not backend-only. Required consent invariant: one versioned bilingual choice across stores, current-country privacy link, no reprompt solely for country/language change, necessary storage independent of tracking. Account deletion remains protected until global open-order checks and US-152 erasure are agreed.
+
+No mock fixtures were added for these extensions. Lack of mock coverage did not block valid frontend consumers; staging acceptance must validate these proposed contracts. Phone OTP, shared session and verified read-only profile phone remain unchanged.

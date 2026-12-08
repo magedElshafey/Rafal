@@ -1,4 +1,6 @@
 export type PublicSettings = {
+  contactEmail?: string;
+  contactPhone?: string;
   vatRate: number;
   freeShippingEnabled: boolean;
   freeShippingThreshold: number | null;

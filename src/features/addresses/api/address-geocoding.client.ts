@@ -1,3 +1,4 @@
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import type { Locale } from "next-intl";
 import type { AddressMapCity, AddressMapPoint, AddressMapSuggestion, CityViewport } from "@/features/addresses/types/address-map.types";
 import { createHttpClient } from "@/lib/api/http-client";
@@ -14,20 +15,20 @@ function text(value: unknown): string | undefined {
   return value.trim().replace(/\s+/g, " ") || undefined;
 }
 
-export function parseAddressSuggestion(value: unknown): AddressMapSuggestion {
+export function parseAddressSuggestion(value: unknown, selectedCountry: CountryCode = "SA"): AddressMapSuggestion {
   const response = record(value);
   if (response.address == null) return { countryStatus: "unknown" };
   const address = record(response.address);
   const country = text(address.country_code)?.toLowerCase();
   // Navigation bounds are not country evidence. Missing evidence fails closed.
   if (!country || !/^[a-z]{2}$/.test(country)) return { countryStatus: "unknown" };
-  if (country !== "sa") return { countryStatus: "outside" };
+  if (country !== selectedCountry.toLowerCase()) return { countryStatus: "outside" };
   const road = text(address.road) ?? text(address.pedestrian) ?? text(address.footway);
   const house = text(address.house_number);
   const street = road && house && !road.split(/[\s,،]+/).includes(house)
     ? `${house} ${road}` : road;
   return {
-    countryStatus: "saudi",
+    countryStatus: selectedCountry === "SA" ? "saudi" : "emirati",
     district: text(address.suburb) ?? text(address.neighbourhood) ?? text(address.quarter)
       ?? text(address.city_district) ?? text(address.residential),
     streetDetails: street && street.length <= 300 ? street : road,
@@ -43,9 +44,9 @@ export async function reverseGeocodeAddress(point: AddressMapPoint, locale: Loca
   // Neutral transport: deliberately no Laravel locale/auth/Cart adapters.
   const payload = await provider.request<unknown>({
     path: "reverse", retry: false, signal,
-    query: { key: publicToken, lat: point.lat, lon: point.lng, format: "json", addressdetails: 1, "accept-language": locale },
+    query: { key: publicToken, lat: point.lat, lon: point.lng, format: "json", addressdetails: 1, "accept-language": getStoreRoute(locale).language },
   });
-  return parseAddressSuggestion(payload);
+  return parseAddressSuggestion(payload, getStoreRoute(locale).country);
 }
 
 // Conservative same-language comparison, not a transliteration or City-ID resolver.
@@ -56,16 +57,17 @@ export function geographicName(value: string): string {
 }
 
 export function addressCityConflict(city: AddressMapCity | null, suggestion: AddressMapSuggestion): boolean {
-  if (!city || suggestion.countryStatus !== "saudi") return false;
+  if (!city || !["saudi", "emirati"].includes(suggestion.countryStatus)) return false;
   return Boolean(
     (suggestion.city && geographicName(city.name) !== geographicName(suggestion.city)) ||
     (city.regionName && suggestion.region && geographicName(city.regionName) !== geographicName(suggestion.region)),
   );
 }
 
-export function parseCityViewport(value: unknown, city: AddressMapCity): CityViewport | null {
+export function parseCityViewport(value: unknown, city: AddressMapCity, selectedCountry: CountryCode = "SA"): CityViewport | null {
   if (!Array.isArray(value)) throw new Error("Invalid city response.");
   if (!city.regionName || !city.name.trim() || value.length >= 5) return null;
+  const [minLat, minLng, maxLat, maxLng] = selectedCountry === "AE" ? [22, 51, 27, 57] : [16, 34, 33, 56];
   const matches: CityViewport[] = [];
   for (const item of value) {
     const candidate = record(item);
@@ -75,16 +77,16 @@ export function parseCityViewport(value: unknown, city: AddressMapCity): CityVie
     const region = text(address.state);
     const isCity = (candidate.class === "place" && ["city", "town", "municipality"].includes(String(candidate.type))) ||
       (candidate.class === "boundary" && candidate.type === "administrative");
-    if (!isCity || text(address.country_code)?.toLowerCase() !== "sa" || !name || !region ||
+    if (!isCity || text(address.country_code)?.toLowerCase() !== selectedCountry.toLowerCase() || !name || !region ||
       geographicName(name) !== geographicName(city.name) || geographicName(region) !== geographicName(city.regionName)) continue;
     const lat = typeof candidate.lat === "string" && candidate.lat.trim() ? Number(candidate.lat) : NaN;
     const lng = typeof candidate.lon === "string" && candidate.lon.trim() ? Number(candidate.lon) : NaN;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 16 || lat > 33 || lng < 34 || lng > 56) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < minLat || lat > maxLat || lng < minLng || lng > maxLng) continue;
     let bounds: CityViewport["bounds"];
     if (Array.isArray(candidate.boundingbox) && candidate.boundingbox.length === 4 &&
       candidate.boundingbox.every(v => typeof v === "string" && v.trim() && Number.isFinite(Number(v)))) {
       const [south, north, west, east] = candidate.boundingbox.map(Number);
-      if (south >= 16 && north <= 33 && west >= 34 && east <= 56 && south < north && west < east &&
+      if (south >= minLat && north <= maxLat && west >= minLng && east <= maxLng && south < north && west < east &&
         north - south <= 3 && east - west <= 3 && lat >= south && lat <= north && lng >= west && lng <= east) {
         bounds = [south, west, north, east];
       }
@@ -99,9 +101,9 @@ export async function resolveCityViewport(city: AddressMapCity, locale: Locale, 
   if (!city.regionName || !city.name.trim() || !publicToken) return null;
   const payload = await provider.request<unknown>({
     path: "search", retry: false, signal,
-    query: { key: publicToken, city: city.name, state: city.regionName, countrycodes: "sa", format: "json", addressdetails: 1, limit: 5, "accept-language": locale },
+    query: { key: publicToken, city: city.name, state: city.regionName, countrycodes: getStoreRoute(locale).country.toLowerCase(), format: "json", addressdetails: 1, limit: 5, "accept-language": getStoreRoute(locale).language },
   });
-  return parseCityViewport(payload, city);
+  return parseCityViewport(payload, city, getStoreRoute(locale).country);
 }
 
 // Component-owned request lifecycle; no global cache or stored coordinates.

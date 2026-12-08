@@ -1,5 +1,6 @@
 "use client";
 
+import { getStoreRoute } from "@/i18n/routing";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
@@ -147,7 +148,7 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
         {catalog.isError ? t("cityUnavailable") : focusPending ? t("cityLoading") : city && focus?.key === key && !focus.viewport ? t("cityUnresolved") : t("instructions")}
       </p>
       {token ? <MapLoadBoundary fallback={<p role="status">{t("unavailable")}</p>}>
-        <Canvas token={token} disabled={disabled || focusPending} label={t("mapLabel")} markerLabel={t("marker")}
+        <Canvas country={getStoreRoute(locale).country} token={token} disabled={disabled || focusPending} label={t("mapLabel")} markerLabel={t("marker")}
           zoomIn={t("zoomIn")} zoomOut={t("zoomOut")} failureLabel={t("tileError")}
           viewport={focus?.key === key ? focus.viewport : null} review={review} onMoveStart={moving} onCandidate={candidate} />
       </MapLoadBoundary> : <p role="status" className="rounded-md bg-gray-50 p-4 type-body-sm">{t("unavailable")}</p>}

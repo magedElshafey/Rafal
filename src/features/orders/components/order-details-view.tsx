@@ -48,7 +48,7 @@ export function OrderDetailsView({
   order,
   returnHistory,
 }: OrderDetailsViewProps) {
-  const supportsOrderActions = getStoreRoute(locale).country === "SA" && (!order.countryCode || order.countryCode === "SA");
+  const supportsOrderActions = (order.countryCode ?? "SA") === getStoreRoute(locale).country;
   const showReturnAction = supportsOrderActions && canCreateOrderReturn(order);
   const showReturnHistory =
     supportsOrderActions && isCompletedCustomerOrder(order) && !showReturnAction;

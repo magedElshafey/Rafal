@@ -52,7 +52,7 @@ export const getStoreCities = cache(async (locale: Locale, country: CountryCode)
       typeof row.id === "number" && Number.isSafeInteger(row.id) && row.id > 0 &&
       typeof row.region_id === "number" && Number.isSafeInteger(row.region_id) && row.region_id > 0 &&
       typeof row.name === "string" && row.name.trim()
-      ? [{ id: row.id, regionId: row.region_id, name: row.name }] : [];
+      ? [{ id: row.id, regionId: row.region_id, name: row.name, ...(typeof row.region_name === "string" && row.region_name.trim() ? { regionName: row.region_name } : {}) }] : [];
   });
 });
 

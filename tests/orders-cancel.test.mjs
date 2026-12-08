@@ -148,7 +148,7 @@ test("Order details renders cancellation only when can_cancel maps to true", () 
   for (const locale of ["en-SA", "en-AE"]) {
     const historical = { ...order(true), countryCode: "AE" };
     const markup = renderToStaticMarkup(React.createElement(OrderDetailsView, { copy, locale, order: historical }));
-    assert.ok(!markup.includes("cancel-action"));
+    assert.equal(markup.includes("cancel-action"), locale === "en-AE");
     assert.ok(!markup.includes("return-action"));
   }
 });

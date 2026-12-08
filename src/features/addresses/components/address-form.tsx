@@ -447,7 +447,7 @@ export function AddressForm({
                 error={fieldError("streetDetails")}
                 onChange={(event) => updateField("streetDetails", event.target.value)}
               />
-              {getStoreRoute(locale).country === "SA" && <AddressMapPicker cityId={draft.city?.id ?? null} disabled={mutation.isPending}
+              {<AddressMapPicker cityId={draft.city?.id ?? null} disabled={mutation.isPending}
                 onCityChange={(city) => {
                   setDraft(current => ({ ...current, city: { id: city.id, name: city.name } }));
                   setErrors(current => ({ ...current, cityId: undefined }));

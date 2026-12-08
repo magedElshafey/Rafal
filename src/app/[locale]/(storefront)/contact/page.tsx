@@ -1,3 +1,6 @@
+import { getStoreDirectory, storeDirectoryEnabled } from "@/features/location/api/store-directory";
+import { getStoreRoute } from "@/i18n/routing";
+import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -20,6 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage() {
   const locale = await getLocale();
   const t = await getTranslations({ locale, namespace: "ContentPages.contact" });
+  const picker = await getTranslations("Common.storePicker");
+  const settings = await getPublicSettings(locale);
+  const countries = storeDirectoryEnabled ? (await getStoreDirectory(locale)).map(store => ({ code: store.code, label: store.name[getStoreRoute(locale).language] })) : [{ code: "SA" as const, label: "+966" }];
   const formCopy: ContactFormCopy = {
     title: t("form.title"),
     required: t("form.required"),
@@ -47,7 +53,7 @@ export default async function ContactPage() {
     <Container size="default" className="main-content-spacing">
       <PageIntro title={t("title")} description={t("description")} />
       <div className="mt-9 grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] md:mt-12">
-        <ContactForm copy={formCopy} />
+        <ContactForm copy={formCopy} countries={countries} countryLabel={picker("country")} />
         <aside className="min-w-0 space-y-5">
           <section
             aria-labelledby="contact-info-title"
@@ -57,6 +63,8 @@ export default async function ContactPage() {
               {t("support.title")}
             </h2>
             <p className="mt-5 type-body-sm">{t("support.description")}</p>
+            {settings.contactEmail && <p className="mt-3 type-body-sm"><a className="underline" href={`mailto:${settings.contactEmail}`}><bdi>{settings.contactEmail}</bdi></a></p>}
+            {settings.contactPhone && <p className="mt-3 type-body-sm"><a className="underline" href={`tel:${settings.contactPhone}`}><bdi>{settings.contactPhone}</bdi></a></p>}
           </section>
           <section
             aria-labelledby="quick-help-title"

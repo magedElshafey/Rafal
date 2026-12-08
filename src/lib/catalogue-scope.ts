@@ -1,9 +1,10 @@
 export function isCatalogueRoute(path: string) {
+  if (/^\/(?:blog(?:\/[^/]+)?|about(?:-us)?|contact|offers|notifications|account\/settings)\/?$/.test(path)) return true;
   if (/^\/(?:cart|checkout(?:\/payment-result)?|account\/(?:profile|addresses|wishlist|orders(?:\/RF-[A-Za-z0-9-]+)?)|orders\/RF-[A-Za-z0-9-]+\/(?:confirmation|verify))\/?$/.test(path)) return true;
   return path === "" || /^\/(?:login(?:\/verify)?|register|auth\/cart-recovery)\/?$/.test(path) || /^\/(?:search\/?|(?:privacy|terms|returns|shipping)\/?|(?:products|categories)(?:\/[^/]+)?\/?)$/.test(path);
 }
 
 export function isCatalogueRead(path: string) {
-  return /^(?:pages\/(?:privacy-policy|terms-and-conditions|return-policy|shipping-policy)|home|settings\/public|categories(?:\/[^/]+)?|products(?:\/[^/]+(?:\/(?:related|complementary|reviews))?)?)$/.test(path) &&
+  return /^(?:about-us|offers|pages\/(?:privacy-policy|terms-and-conditions|return-policy|shipping-policy)|home|settings\/public|categories(?:\/[^/]+)?|products(?:\/[^/]+(?:\/(?:related|complementary|reviews))?)?)$/.test(path) &&
     path !== "products/quick-add";
 }

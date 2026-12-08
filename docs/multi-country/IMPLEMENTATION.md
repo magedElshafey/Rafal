@@ -47,9 +47,30 @@ Existing switches: RAFAL_MOCK_UAE_STATUS=live|draft|paused, RAFAL_MOCK_UAE_ZERO_
 - Build setup initially included the temporary baseline snapshot in TypeScript discovery. Snapshot moved outside workspace; dependency files disturbed through its junction were restored and byte-compared before final successful build. No package manifest/lockfile change.
 - See VERIFICATION.md for exact failure inventory and evidence. Manual QA remains deferred.
 
+## Final feature completion pass — 2026-12-08
+
+Continued local `dev` at `1dc8050`, verified equal to remote `refs/heads/dev`. No branch creation, reset, commit, push, merge or deployment. This section supersedes historical Sprint 04 gate descriptions above.
+
+- Admitted shared Blog and supported authenticated notification reads without a country header; restored existing desktop/mobile navigation for completed routes.
+- Admitted country About Us, Contact and Offers; public coupon formatting uses the existing live-store directory currency. Contact reuses StoreMobileField with live calling codes and E.164 validation. Optional country contact details render inside the existing support card.
+- Enabled shared settings shell in UAE; existing language/logout work remains. Disabled preference switches and protected deletion were not falsely enabled.
+- Existing order cancellation/return/review UI now accepts UAE orders whose historical country matches the active route. Capability flags, private credentials, return/order identity checks and mutation retry policy stay unchanged. Proposed backend country enforcement is explicit in BACKEND_HANDOFF.
+- Enabled the same map picker in address and checkout forms for UAE. Geocoding uses country restriction and base language, UAE navigation bounds and reverse-country evidence; backend city/coverage resolution remains authoritative. No new map provider, dependencies or mock business logic.
+- Saudi loyalty/affiliate restrictions remain. Reorder, full preferences, populated notification actions and tracking-consent UI remain clearly identified frontend gaps/dependencies in TRACEABILITY rather than being labelled backend-only.
+
+### Completion verification
+
+100/100 focused Node tests passed: `country-feature-completion`, `address-map`, `address-map-forms`, `contact-messages`, `notifications`, `orders-cancel`, `order-returns`, `product-review-submission`. Tests cover country/shared header separation, retained gates, AE geographic evidence, international Contact phone, existing form behavior and order ownership/identity failures. Contact test harnesses were migrated from legacy API locales to current regional locales and controlled phone input; historical cancellation expectations now permit matching-country UAE actions.
+
+Standalone TypeScript and affected-file ESLint passed. Production `next build --webpack` passed with multi-country enabled and mock mode disabled (95 generated pages). Logs: local ignored `test-results/completion-{regression,typecheck,lint,build}.log`. No broad audit or full-suite rerun; historical full-suite failures above were not reassessed. No live backend or manual acceptance claim.
+
+### Design Preservation — completion pass
+
+Existing pages, forms, dialogs, layouts, typography and tokens reused. Changes are route availability, country data/currency/calling codes, map geography and existing capability controls. Contact details occupy the existing support card. No replacement screenshots, global styling, page redesign, auth changes or state architecture changes.
+
 ## Backend and approval dependencies
 
-See the rewritten BACKEND_HANDOFF for endpoint-level consumer shapes, ownership, errors, examples and approval decisions. Outstanding: GeoIP/account preferences, shared consent/global deletion, country price/Odoo contracts, real merchant routing/idempotency/callbacks, exact worked-example money, CMS publishing and shared blog/contact admission. No new architectural decision was silently implemented. All 76 story criteria are classified in TRACEABILITY.
+See the rewritten BACKEND_HANDOFF for endpoint-level consumer shapes, ownership, errors, examples and approval decisions. Outstanding: GeoIP/account preferences, shared consent/global deletion, country price/Odoo contracts, real merchant routing/idempotency/callbacks, exact worked-example money, CMS publishing and integration of the now-enabled shared Blog/country Contact consumers. No new architectural decision was silently implemented. All 76 story criteria are classified in TRACEABILITY.
 
 ### Manual QA Needed
 

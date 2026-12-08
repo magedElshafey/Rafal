@@ -40,6 +40,8 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
   string(response.message, "response.message");
   const data = record(response.data, "response.data");
   return {
+    ...(typeof data.contact_email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact_email) ? { contactEmail: data.contact_email } : {}),
+    ...(typeof data.contact_phone === "string" && /^\+[1-9]\d{7,14}$/.test(data.contact_phone) ? { contactPhone: data.contact_phone } : {}),
     vatRate: nonNegativeNumber(data.vat_rate, "data.vat_rate"),
     freeShippingEnabled: boolean(data.free_shipping_enabled, "data.free_shipping_enabled"),
     freeShippingThreshold: nullableNonNegativeNumber(

@@ -8,6 +8,7 @@ import type { AddressMapPoint, CityViewport } from "@/features/addresses/types/a
 import { Button } from "@/components/ui/button";
 
 type Props = {
+  country: import("@/i18n/routing").CountryCode;
   token: string;
   disabled: boolean;
   label: string;
@@ -38,8 +39,8 @@ export const AddressMapCanvas = memo(function AddressMapCanvas(props: Props) {
     try {
       instance = L.map(container.current, {
         // Neutral Saudi overview until a catalog city resolves, never a guessed city.
-        center: [24, 45], zoom: 6, zoomControl: false, minZoom: 6, maxZoom: 18,
-        maxBounds: [[16, 34], [33, 56]], maxBoundsViscosity: 1,
+        center: props.country === "AE" ? [24.5, 54] : [24, 45], zoom: 6, zoomControl: false, minZoom: 6, maxZoom: 18,
+        maxBounds: props.country === "AE" ? [[22, 51], [27, 57]] : [[16, 34], [33, 56]], maxBoundsViscosity: 1,
         dragging: true, touchZoom: true, doubleClickZoom: true, keyboard: true,
         scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false,
         markerZoomAnimation: false, inertia: false,
@@ -77,7 +78,7 @@ export const AddressMapCanvas = memo(function AddressMapCanvas(props: Props) {
       instance?.remove();
       map.current = null;
     };
-  }, [props.token]);
+  }, [props.token, props.country]);
 
   useEffect(() => {
     const instance = map.current;

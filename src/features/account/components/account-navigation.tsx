@@ -24,7 +24,7 @@ export function AccountNavigation({ copy, locale }: AccountNavigationProps) {
   return (
     <nav aria-label={copy.label} className="border-t border-gray-200">
       <ul>
-        {accountNavigationItems.filter(item => getStoreRoute(locale).country === "SA" || (item.key !== "loyalty" && item.key !== "settings")).map((item) => {
+        {accountNavigationItems.filter(item => getStoreRoute(locale).country === "SA" || item.key !== "loyalty").map((item) => {
           const Icon = item.icon;
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);

@@ -1,3 +1,4 @@
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
 import NavigationLink from "@/components/shell/storefront/header/NavigationLink";
 import { primaryNavigationItems } from "@/components/shell/storefront/navigation-config";
 import { getTranslations } from "next-intl/server";
@@ -16,7 +17,7 @@ const PrimaryNavigation = async ({ categories: categoryData, catalogueOnly }: {
   return (
     <nav data-desktop-navigation aria-label={t("main_navigation")} className="hidden md:block">
       <ul className="flex items-center gap-1 lg:gap-5">
-        {primaryNavigationItems.filter((item) => !catalogueOnly || item.key === "home" || item.key === "categories").map((item) => (
+        {primaryNavigationItems.filter((item) => !catalogueOnly || item.href === "/" || isCatalogueRoute(item.href)).map((item) => (
           <li key={item.href}>
             {item.key === "categories" && categories.length > 0 ? (
               <DesktopCategoryNavigation

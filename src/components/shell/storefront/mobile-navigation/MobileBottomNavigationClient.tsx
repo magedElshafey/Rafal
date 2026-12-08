@@ -4,6 +4,7 @@ import { useLocale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
 import { useEffect, useRef, useState } from "react";
 
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
 import { isNavigationItemActive, mobileNavigationItems, moreNavigationItems } from "@/components/shell/storefront/navigation-config";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon, XIcon } from "@/components/ui/icons/interface-icons";
 import type { CategoryNavigationCopy, CategoryNavigationItem } from "@/features/categories/utils/category-navigation";
@@ -111,7 +112,7 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
 
   return (
     <nav aria-label={copy.navigation} className="fixed inset-x-0 bottom-0 z-40 box-border h-[calc(var(--mobile-bottom-navigation-height)+env(safe-area-inset-bottom))] border-t border-gray-200 bg-gray-0 pb-[env(safe-area-inset-bottom)] md:hidden">
-      <ul className={cn("grid h-full items-center", saudi ? "grid-cols-5" : "grid-cols-4")}>
+      <ul className={cn("grid h-full items-center", "grid-cols-5")}>
         {mobileNavigationItems.map((item) => {
           const Icon = item.icon;
           const active = isNavigationItemActive(pathname, item) || (item.key === "categories" && surface === "categories");
@@ -130,7 +131,7 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
             </li>
           );
         })}
-        {saudi && <li className="min-w-0">
+        {<li className="min-w-0">
           <button ref={moreTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "more"} aria-label={copy.more} className={cn(bottomItemClass, isMoreActive && "bg-gold-50 font-medium text-gold-500")} onClick={() => open("more")}>
             <MoreHorizontalIcon aria-hidden="true" className="size-[var(--mobile-bottom-navigation-icon-size)] shrink-0" />
             <span className="max-w-full truncate px-0.5">{copy.more}</span>
@@ -164,7 +165,7 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
           </div>
           {surface === "more" ? (
             <nav aria-label={copy.moreNavigation} className="pt-2"><ul className="space-y-1">
-              {moreNavigationItems.map((item) => (
+              {moreNavigationItems.filter(item => saudi || isCatalogueRoute(item.href)).map((item) => (
                 <li key={item.href}><Link href={item.href} aria-current={isNavigationItemActive(pathname, item) ? "page" : undefined} className={rowClass} onNavigate={close}>{copy[item.key]}</Link></li>
               ))}
             </ul></nav>

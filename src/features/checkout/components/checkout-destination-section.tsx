@@ -364,7 +364,7 @@ function OneTimeAddressForm({
           />
         </div>
       </div>
-      {getStoreRoute(locale).country === "SA" && <AddressMapPicker cityId={draft.city?.id ?? null} onCityChange={(city) => {
+      {<AddressMapPicker cityId={draft.city?.id ?? null} onCityChange={(city) => {
         if (committedAddress) onCommit(null);
         setDraft(current => ({ ...current, city: { id: city.id, name: city.name } }));
         setErrors(current => ({ ...current, city: undefined }));

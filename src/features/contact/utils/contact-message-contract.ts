@@ -3,7 +3,7 @@ import {
   type ContactFieldErrors,
   type ContactMessageInput,
 } from "@/features/contact/types/contact-message.types";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 // Same email convention as OTP and public guest lookup; no shared email helper exists.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,7 +29,7 @@ export function validateContactMessage(value: unknown):
   if (input.email.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(input.email)) {
     fieldErrors.email = "invalid";
   }
-  const phone = normalizeSaudiMobile(input.phone);
+  const phone = normalizeStoreMobile(input.phone);
   if (!phone) fieldErrors.phone = "invalid";
   else input.phone = phone;
 

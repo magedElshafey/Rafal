@@ -6,7 +6,8 @@ import { useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Field, FieldFeedback, FieldLabel } from "@/components/ui/field";
 import { InputField } from "@/components/ui/input";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField } from "@/components/ui/store-mobile-field";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { Textarea } from "@/components/ui/textarea";
 import { submitContactMessageFromBrowser } from "@/features/contact/api/contact-messages-api.client";
 import {
@@ -18,8 +19,10 @@ import {
 } from "@/features/contact/types/contact-message.types";
 import { validateContactMessage } from "@/features/contact/utils/contact-message-contract";
 
-export function ContactForm({ copy }: { copy: ContactFormCopy }) {
+export function ContactForm({ copy, countries, countryLabel }: { copy: ContactFormCopy; countries: readonly { code: CountryCode; label: string }[]; countryLabel: string }) {
   const locale = useLocale();
+  const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState(getStoreRoute(locale).country);
   const [state, setState] = useState<"idle" | "submitting" | "error" | "success">("idle");
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   const [formError, setFormError] = useState<ContactErrorCode | null>(null);
@@ -47,7 +50,7 @@ export function ContactForm({ copy }: { copy: ContactFormCopy }) {
     if (inFlight.current) return;
     const data = new FormData(event.currentTarget);
     const validation = validateContactMessage(Object.fromEntries(
-      contactFields.map((field) => [field, data.get(field)]),
+      contactFields.map((field) => [field, field === "phone" ? phone : data.get(field)]),
     ));
     setFormError(null);
     if (!validation.ok) {
@@ -80,6 +83,7 @@ export function ContactForm({ copy }: { copy: ContactFormCopy }) {
   function sendAnother() {
     setFieldErrors({});
     setFormError(null);
+    setPhone("");
     resetFocus.current = true;
     setState("idle");
   }
@@ -118,7 +122,8 @@ export function ContactForm({ copy }: { copy: ContactFormCopy }) {
               <div className="min-w-0 space-y-4">
                 <InputField
                   feedbackMessages={[copy.validation.email]} id="contact-email" name="email" type="email" label={copy.labels.email} autoComplete="email" dir="ltr" required error={fieldError("email")} />
-                <SaudiMobileField
+                <StoreMobileField country={country} countries={countries} countryLabel={countryLabel} value={phone}
+                  onChange={event => setPhone(event.target.value)} onCountryChange={code => { setCountry(code); setPhone(""); }}
                   feedbackMessages={[copy.validation.phone]} id="contact-phone" name="phone" label={copy.labels.phone} disabled={submitting} required error={fieldError("phone")} />
               </div>
               <InputField
