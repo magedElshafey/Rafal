@@ -9,6 +9,7 @@ import {
   overlayCurrentCart,
 } from "@/features/cart/api/cart-query";
 import type { CartSnapshot } from "@/features/cart/types/cart.types";
+import { useCartHydrated } from "./use-cart-hydrated";
 
 export function useCurrentCart(
   locale: Locale,
@@ -17,6 +18,7 @@ export function useCurrentCart(
   enabled = true,
 ) {
   const client = useQueryClient();
+  const hydrated = useCartHydrated();
   // Observe canonical mutations without issuing a second read. Persisted Gift
   // state, never an editor draft, owns the Cart's effective destination.
   const canonicalQuery = useQuery({
@@ -24,7 +26,7 @@ export function useCurrentCart(
     enabled: false,
     notifyOnChangeProps: "all",
   });
-  const canonicalCart = canonicalQuery.data ?? initialData;
+  const canonicalCart = (hydrated ? canonicalQuery.data : undefined) ?? initialData;
   const giftRecipient = canonicalCart?.gift.isGift
     ? canonicalCart.gift.recipient
     : null;
@@ -62,8 +64,9 @@ export function useCurrentCart(
     : serverFallback;
   return {
     ...query,
-    projectedCart,
-    data: serverFallback ? overlayCurrentCart(client, locale, serverFallback) :
+    projectedCart: hydrated ? projectedCart : initialData,
+    isError: hydrated && query.isError,
+    data: !hydrated ? initialData : serverFallback ? overlayCurrentCart(client, locale, serverFallback) :
       currentCartDisplayData(client, locale, fulfillmentCityId) ?? initialData,
     fulfillmentCityId,
     usesGiftFulfillment: giftRecipient !== null,

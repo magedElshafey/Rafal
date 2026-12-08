@@ -1,5 +1,5 @@
 import type { GuestOrderLookupInput } from "@/features/orders/types/guest-order-lookup.types";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_NUMBER_MAX_LENGTH = 100;
@@ -37,7 +37,7 @@ export function parseGuestOrderLookupInput(
   }
 
   if (value.method === "phone") {
-    const phone = normalizeSaudiMobile(identity);
+    const phone = normalizeStoreMobile(identity);
     return phone ? { orderNumber, method: "phone", identity: phone } : null;
   }
 

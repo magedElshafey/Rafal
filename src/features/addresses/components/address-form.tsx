@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { InputField } from "@/components/ui/input";
 import { RafalModal } from "@/components/ui/rafal-modal";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField } from "@/components/ui/store-mobile-field";
 import { Switch } from "@/components/ui/switch";
 import { createAddress, updateAddress } from "@/features/addresses/actions/address-actions";
 import { addressListQueryKey } from "@/features/addresses/api/address-query";
@@ -29,11 +29,8 @@ import type {
 } from "@/features/addresses/types/address.types";
 import { useRouter } from "@/i18n/navigation";
 import { useRafalToast } from "@/lib/rafal-toast";
-import {
-  formatSaudiMobileForInput,
-  isValidSaudiMobile,
-  normalizeSaudiMobile,
-} from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 import { AddressMapPicker } from "@/features/addresses/components/address-map-picker";
 import { createAddressSuggestionGuard } from "@/features/addresses/utils/merge-address-suggestion";
@@ -99,7 +96,7 @@ function initialDraft(address: Address | null): AddressDraft {
     label: address?.label ?? "",
     recipientName: address?.recipientName ?? "",
     recipientPhone: address
-      ? formatSaudiMobileForInput(address.recipientPhone)
+      ? address.recipientPhone
       : "",
     city: address ? { id: address.city.id, name: address.city.name } : null,
     district: address?.district ?? "",
@@ -108,12 +105,12 @@ function initialDraft(address: Address | null): AddressDraft {
   };
 }
 
-function validateDraft(draft: AddressDraft): AddressValidationErrors {
+function validateDraft(draft: AddressDraft, country: CountryCode): AddressValidationErrors {
   const errors: AddressValidationErrors = {};
   if (!draft.label.trim()) errors.label = "required";
   if (!draft.recipientName.trim()) errors.recipientName = "required";
   if (!draft.recipientPhone.trim()) errors.recipientPhone = "required";
-  else if (!isValidSaudiMobile(draft.recipientPhone)) {
+  else if (!normalizeStoreMobile(draft.recipientPhone, country)) {
     errors.recipientPhone = "rejected";
   }
   if (!draft.city) errors.cityId = "required";
@@ -122,11 +119,11 @@ function validateDraft(draft: AddressDraft): AddressValidationErrors {
   return errors;
 }
 
-function createInput(draft: AddressDraft): CreateAddressInput {
+function createInput(draft: AddressDraft, country: CountryCode): CreateAddressInput {
   return {
     label: draft.label.trim(),
     recipientName: draft.recipientName.trim(),
-    recipientPhone: normalizeSaudiMobile(draft.recipientPhone)!,
+    recipientPhone: normalizeStoreMobile(draft.recipientPhone, country)!,
     cityId: draft.city!.id,
     district: draft.district.trim(),
     streetDetails: draft.streetDetails.trim(),
@@ -283,14 +280,14 @@ export function AddressForm({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mutation.isPending) return;
-    const nextErrors = validateDraft(draft);
+    const nextErrors = validateDraft(draft, getStoreRoute(locale).country);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setFormError("validationError");
       return;
     }
 
-    const input = createInput(draft);
+    const input = createInput(draft, getStoreRoute(locale).country);
     if (address) {
       const changed = changedInput(address, input);
       if (!changed) {
@@ -341,7 +338,7 @@ export function AddressForm({
                 error={fieldError("recipientName")}
                 onChange={(event) => updateField("recipientName", event.target.value)}
               />
-              <SaudiMobileField
+              <StoreMobileField country={getStoreRoute(locale).country}
                 feedbackMessages={[copy.required, copy.rejected]}
                 id={phoneId}
                 name="recipientPhone"
@@ -450,7 +447,7 @@ export function AddressForm({
                 error={fieldError("streetDetails")}
                 onChange={(event) => updateField("streetDetails", event.target.value)}
               />
-              <AddressMapPicker cityId={draft.city?.id ?? null} disabled={mutation.isPending}
+              {getStoreRoute(locale).country === "SA" && <AddressMapPicker cityId={draft.city?.id ?? null} disabled={mutation.isPending}
                 onCityChange={(city) => {
                   setDraft(current => ({ ...current, city: { id: city.id, name: city.name } }));
                   setErrors(current => ({ ...current, cityId: undefined }));
@@ -463,7 +460,7 @@ export function AddressForm({
                   setDraft({ ...draft, ...patch });
                   setErrors(current => ({ ...current, ...(patch.district !== undefined ? { district: undefined } : {}), ...(patch.streetDetails !== undefined ? { streetDetails: undefined } : {}) }));
                   if (Object.keys(patch).length) setFormError(null);
-                }} />
+                }} />}
               <div className="flex min-h-20 items-center justify-between gap-5 sm:col-span-2">
                 <div className="min-w-0 py-3">
                   <label

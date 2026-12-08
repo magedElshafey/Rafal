@@ -24,17 +24,19 @@ export function backendRequest<TBody>(
   const headers = new Headers(request.headers);
   const path = request.path.replace(/^\/+/, "");
   const read = !request.method || request.method === "GET";
-  const foundation = read && (/^countries(?:\/[A-Z]{2}\/cities)?$/.test(path) || isCatalogueRead(path));
-  const sharedIdentity = read && path === "auth/me";
+  const foundation = read && (/^(?:regions|countries(?:\/[A-Z]{2}\/cities)?)$/.test(path) || isCatalogueRead(path));
+  const sharedIdentity = (read && path === "auth/me") || (request.method === "POST" &&
+    /^(?:auth\/phone\/otp\/(?:request|verify)|auth\/complete-profile)$/.test(path));
+  const commerce = /^(?:cart(?:\/(?:items(?:\/\d+)?|gift|coupon|merge))?|addresses(?:\/\d+)?|wishlist(?:\/(?:\d+|count))?|locations\/resolve|checkout\/(?:quote|place|payment-methods|orders\/[^/]+\/verify)|orders(?:\/(?:countries|lookup|RF-[A-Za-z0-9-]+))?)$/.test(path);
   if (country && (country !== store.country || !foundation)) throw new Error("Invalid store request context.");
   if (store.country !== mainStoreCode &&
-    ((!foundation && !sharedIdentity) || (catalogueEnabled === false && isCatalogueRead(path)))) {
+    ((!foundation && !sharedIdentity && !(commerce && catalogueEnabled)) || (catalogueEnabled === false && isCatalogueRead(path)))) {
     throw new ApiError({ status: 403, code: "store-feature-unavailable", message: "This feature is unavailable in the selected store." });
   }
   headers.set("Accept-Language", store.language);
   headers.set("X-Locale", store.language);
   headers.delete("X-Country-Code");
-  if (country || (read && isCatalogueRead(path) && (catalogueEnabled || store.country !== mainStoreCode))) {
+  if (country || (commerce && catalogueEnabled) || (read && (isCatalogueRead(path) || path === "regions") && (catalogueEnabled || store.country !== mainStoreCode))) {
     headers.set("X-Country-Code", country ?? store.country);
   }
   return { ...request, headers, ...(headers.has("X-Country-Code") && { cache: "no-store" }) };

@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 type OrdersPaginationProps = {
+  country?: string;
   activeFilter: OrderFilter;
   currentPage: number;
   lastPage: number;
@@ -15,6 +16,7 @@ type OrdersPaginationProps = {
 };
 
 export function OrdersPagination({
+  country,
   activeFilter,
   currentPage,
   lastPage,
@@ -37,7 +39,7 @@ export function OrdersPagination({
       {currentPage > 1 ? (
         <Link
           href={buildOrdersListHref({
-            filter: activeFilter,
+            filter: activeFilter, country,
             page: currentPage - 1,
           })}
           className={linkClassName}
@@ -55,7 +57,7 @@ export function OrdersPagination({
       {currentPage < lastPage ? (
         <Link
           href={buildOrdersListHref({
-            filter: activeFilter,
+            filter: activeFilter, country,
             page: currentPage + 1,
           })}
           className={linkClassName}

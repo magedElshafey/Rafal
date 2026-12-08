@@ -9,7 +9,7 @@ import { requestOtpDto } from "@/features/auth/api/auth-api.server";
 import { setPendingOtpPhone } from "@/features/auth/server/auth-session";
 import type { RequestOtpResult } from "@/features/auth/types/auth.types";
 
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 export async function requestOtp(
   input: unknown,
@@ -18,7 +18,7 @@ export async function requestOtp(
   const locale = parseAuthLocale(localeValue);
   const phone =
     isPlainRecord(input) && typeof input.phone === "string"
-      ? normalizeSaudiMobile(input.phone)
+      ? normalizeStoreMobile(input.phone)
       : "";
   if (!locale || !phone) {
     return { ok: false, error: { code: "invalid-input" } };

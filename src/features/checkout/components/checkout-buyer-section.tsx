@@ -1,11 +1,13 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { useLocale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { InputField } from "@/components/ui/input";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField as BaseStoreMobileField } from "@/components/ui/store-mobile-field";
 import { CheckoutStepSection } from "@/features/checkout/components/checkout-step-section";
 import type { CheckoutBuyer } from "@/features/checkout/types/checkout.types";
 import {
@@ -13,7 +15,7 @@ import {
   isValidCheckoutEmail,
   type CheckoutGuestBuyerDraft,
 } from "@/features/checkout/utils/checkout-buyer";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 export type CheckoutBuyerCopy = {
   title: string;
@@ -56,7 +58,7 @@ export function CheckoutBuyerSection({
     committedBuyer !== null &&
     draft.name.trim() === committedBuyer.name &&
     draft.email.trim() === committedBuyer.email &&
-    normalizeSaudiMobile(draft.phone) === committedBuyer.phone;
+    normalizeStoreMobile(draft.phone) === committedBuyer.phone;
 
   const update = (field: keyof CheckoutGuestBuyerDraft, value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -74,7 +76,7 @@ export function CheckoutBuyerSection({
       nextErrors.email = "invalidEmail";
     }
     if (!draft.phone.trim()) nextErrors.phone = "required";
-    else if (!normalizeSaudiMobile(draft.phone)) {
+    else if (!normalizeStoreMobile(draft.phone)) {
       nextErrors.phone = "invalidPhone";
     }
     setErrors(nextErrors);
@@ -117,7 +119,7 @@ export function CheckoutBuyerSection({
             onChange={(event) => update("email", event.target.value)}
           />
           <div className="sm:col-span-2">
-            <SaudiMobileField
+            <StoreMobileField
               feedbackMessages={[copy.required, copy.invalidPhone]}
               id="checkout-buyer-phone"
               name="buyerPhone"
@@ -143,4 +145,9 @@ export function CheckoutBuyerSection({
       </form>
     </CheckoutStepSection>
   );
+}
+
+function StoreMobileField(props: React.ComponentProps<typeof BaseStoreMobileField>) {
+  const locale = useLocale();
+  return <BaseStoreMobileField {...props} country={getStoreRoute(locale).country} />;
 }

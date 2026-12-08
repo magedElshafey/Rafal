@@ -26,10 +26,11 @@ const query = load("src/features/cart/api/cart-query.ts", {
 const snapshot = quantity => ({ lines: [{ id: "line", quantity }], summary: { totalQuantity: quantity, lineCount: 1 } });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 
-function render(queryClient, locale, mobile = false, pathname = "/") {
+function render(queryClient, locale, mobile = false, pathname = "/", hydrated = true) {
   const copy = JSON.parse(readFileSync(new URL(`../src/messages/${locale}/common.json`, import.meta.url), "utf8")).nav;
   const { CartNavigationLink } = load("src/features/cart/components/cart-navigation-link.tsx", {
     "@tanstack/react-query": reactQuery,
+    "@/features/cart/hooks/use-cart-hydrated": { useCartHydrated: () => hydrated },
     "@/features/cart/api/cart-query": query,
     "@/components/ui/icons/interface-icons": { ShoppingBagIcon: props => React.createElement("svg", props) },
     "@/i18n/navigation": { Link: props => React.createElement("a", props), usePathname: () => pathname },
@@ -104,4 +105,12 @@ test("desktop and mobile observers deduplicate the existing Cart read and reuse 
   } finally {
     stopDesktop(); stopMobile(); cache.clear(); globalThis.fetch = originalFetch;
   }
+});
+
+test("hydration uses the unknown server count even when another island populated the cache", () => {
+  const cache = client();
+  cache.setQueryData(query.currentCartQueryKey("ar", null), snapshot(3));
+  assert.equal(render(cache, "ar", false, "/", false).includes("<bdi"), false);
+  assert.equal(render(cache, "ar", false, "/", true).includes("<bdi"), true);
+  cache.clear();
 });

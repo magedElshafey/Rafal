@@ -1,6 +1,7 @@
 export const ADDRESS_PAGE_SIZE = 15;
 
 export type Address = {
+  countryCode?: string;
   id: string;
   label: string;
   recipientName: string;

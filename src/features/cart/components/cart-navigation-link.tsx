@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ShoppingBagIcon } from "@/components/ui/icons/interface-icons";
 import { currentCartQueryOptions } from "@/features/cart/api/cart-query";
 import type { CartSnapshot } from "@/features/cart/types/cart.types";
+import { useCartHydrated } from "@/features/cart/hooks/use-cart-hydrated";
 import { Link, usePathname } from "@/i18n/navigation";
 
 const selectQuantity = (cart: CartSnapshot) => cart.summary.totalQuantity;
@@ -22,10 +23,12 @@ export function CartNavigationLink({
   const pathname = usePathname();
   // Both shell variants share the existing canonical query and mutation writes.
   // No city projection is needed to count quantities already in the Cart.
-  const { data: count } = useQuery({
+  const hydrated = useCartHydrated();
+  const { data: cachedCount } = useQuery({
     ...currentCartQueryOptions(locale, null),
     select: selectQuantity,
   });
+  const count = hydrated ? cachedCount : undefined;
   const formatter = new Intl.NumberFormat(locale);
 
   return (

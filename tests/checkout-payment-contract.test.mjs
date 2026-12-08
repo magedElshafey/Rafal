@@ -30,7 +30,7 @@ function harness() {
       fetch: forbidden,
       require: (name) => name === "server-only" ? {} : name === "next-intl" ? {
         hasLocale: (locales, locale) => locales.includes(locale),
-      } : name === "@/i18n/routing" ? { routing: { locales: ["ar", "en"] } } : name === "@/features/cart/server/cart-auth-context" ? {
+      } : name === "@/i18n/routing" ? load("src/i18n/routing") : name === "@/features/cart/server/cart-auth-context" ? {
         resolveCartTransportIdentity: async () => state.identity ?? ({ kind: "guest", token: "synthetic-guest" }),
       } : name === "@/features/cart/server/guest-cart-session" ? {
         deleteGuestCartToken: async () => { state.deleted += 1; },
@@ -112,7 +112,7 @@ for (const method of ["apple_pay", "tap", "tabby"]) {
     assert.throws(() => legacy(parse(hosted), undefined, { buyer: { kind: "guest" }, paymentMethod: method }));
   });
 }
-const hostedRequest = (method = "card") => new Request("https://store.example.invalid/api/checkout/place?locale=en", {
+const hostedRequest = (method = "card") => new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
   method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" }, paymentMethod: method }),
 });
@@ -139,7 +139,7 @@ for (const method of ["card", "apple_pay", "tap", "tabby"]) {
     const server = harness();
     server.state.payload = JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-guest-otp.json"), "utf8"));
     server.state.payload.data.payment.method = method;
-    const response = await server.load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=en", {
+    const response = await server.load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } },
         shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" }, paymentMethod: method,
@@ -236,20 +236,20 @@ test("server discovery uses existing identity headers, locale and cancellation w
   const { getCheckoutPaymentMethods } = server.load("src/features/checkout/api/checkout-api.server");
   const signal = new AbortController().signal;
   for (const identity of [{ kind: "guest", token: "synthetic-guest" }, { kind: "authenticated", bearerToken: "synthetic-account" }]) {
-    const result = await getCheckoutPaymentMethods(identity, "ar", signal);
+    const result = await getCheckoutPaymentMethods(identity, "ar-SA", signal);
     const call = server.calls.at(-1);
     assert.equal(call.path, "/checkout/payment-methods");
     assert.equal(call.method, "GET");
-    assert.equal(call.locale, "ar");
+    assert.equal(call.locale, "ar-SA");
     assert.equal(call.signal, signal);
     assert.equal(Object.keys(call.headers).join(), identity.kind === "guest" ? "X-Cart-Token" : "Authorization");
     assert.equal(result.map((method) => method.code).join(), "card,apple_pay,bank_transfer,tap");
     assert.equal(JSON.stringify(result).includes("synthetic-"), false);
   }
   server.state.payload.success = false;
-  await assert.rejects(getCheckoutPaymentMethods({ kind: "guest", token: "synthetic" }, "en"), /unavailable/);
+  await assert.rejects(getCheckoutPaymentMethods({ kind: "guest", token: "synthetic" }, "en-SA"), /unavailable/);
   server.state.payload = { success: true, message: "", data: {} };
-  assert.equal((await getCheckoutPaymentMethods({ kind: "guest", token: "synthetic" }, "en")).length, 0);
+  assert.equal((await getCheckoutPaymentMethods({ kind: "guest", token: "synthetic" }, "en-SA")).length, 0);
 });
 
 test("supplied immediate paid shape preserves missing verification and legacy VAT without invention", () => {
@@ -385,16 +385,16 @@ test("actual server Place compatibility boundary rejects pending and returns est
   const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" } };
   const identity = { kind: "authenticated", bearerToken: "synthetic" };
   server.state.payload = fixture("pending");
-  await assert.rejects(placeCheckout(identity, "en", request), /submitted payment method/);
+  await assert.rejects(placeCheckout(identity, "en-SA", request), /submitted payment method/);
   server.state.payload = oldOrder("pending_verification", true);
-  assert.equal((await placeCheckout(identity, "en", request)).kind, "verification-required");
+  assert.equal((await placeCheckout(identity, "en-SA", request)).kind, "verification-required");
   assert.equal(server.calls.at(-1).body.get("payment_method"), "card");
 });
 
 test("private route does not expose a new pending branch or delete the Guest cookie; established OTP still cleans up", async () => {
   const server = harness();
   const route = server.load("src/app/api/checkout/place/route");
-  const request = () => new Request("https://store.example.invalid/api/checkout/place?locale=en", {
+  const request = () => new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "0501234567", cityId: 1, district: "Test", streetDetails: "Test" } },

@@ -3,12 +3,15 @@ import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 import { CartNavigationLink } from "@/features/cart/components/cart-navigation-link";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
-import { getTranslations } from "next-intl/server";
+import { getStoreRoute } from "@/i18n/routing";
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
+import { getLocale, getTranslations } from "next-intl/server";
 
 const actionLinkClassName =
   "inline-flex size-8 md:size-11 items-center justify-center rounded-full text-foreground transition-colors hover:text-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 const HeaderActions = async () => {
+  const country = getStoreRoute(await getLocale()).country;
   const [t, currentUser] = await Promise.all([
     getTranslations("Common.nav"),
     getCurrentUser(),
@@ -34,7 +37,7 @@ const HeaderActions = async () => {
   return (
     <nav aria-label={t("user_navigation")}>
       <ul className="flex items-center gap-1 sm:gap-2">
-        {headerActionItems.map((item) => {
+        {headerActionItems.filter(item => country === "SA" || isCatalogueRoute(item.href)).map((item) => {
           const Icon = item.icon;
           const movesToMobileNavigation =
             item.key === "cart" || item.key === "wishlist";

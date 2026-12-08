@@ -30,7 +30,7 @@ export default async function StoreFontLayout({
   ]);
   const route = getStoreRoute(locale);
   const foundationOnly = route.country !== mainStoreCode;
-  if (!foundationOnly) await requireProfileCompletion(locale);
+  await requireProfileCompletion(locale);
   const context = storeDirectoryEnabled ? await resolveStoreContext(locale) : null;
   const categoriesPagePromise = getCategoriesPage(locale);
   const categoriesPromise = categoriesPagePromise.then(
@@ -115,7 +115,7 @@ export default async function StoreFontLayout({
         <StorefrontSyncVeil />
       </main>
       <Footer shoppingLinks={footerShoppingLinksPromise} catalogueOnly={foundationOnly} />
-      {!foundationOnly && <Suspense fallback={<MobileBottomNavigation categories={[]} />}>
+      {<Suspense fallback={<MobileBottomNavigation categories={[]} />}>
         <MobileBottomNavigation categories={categoriesPromise} />
       </Suspense>}
       </div>

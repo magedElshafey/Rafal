@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 
 import {
   placeCheckout,
@@ -24,7 +25,7 @@ import type { CheckoutPlaceDiagnostics } from "./checkout-place-diagnostics";
 // Laravel remains authoritative for final eligibility when Place is submitted.
 export async function readCurrentCheckoutPaymentMethods(locale: Locale): Promise<CheckoutPaymentDiscovery> {
   try {
-    const identity = await resolveCartTransportIdentity();
+    const identity = await resolveCartTransportIdentity(getStoreRoute(locale).country);
     if (identity.kind === "guest" && !identity.token) return { kind: "unavailable" };
     const methods = await getCheckoutPaymentMethods(
       identity.kind === "authenticated" ? identity : { kind: "guest", token: identity.token! },
@@ -56,7 +57,7 @@ export async function quoteCurrentCheckout(
   request: CheckoutQuoteRequest,
   signal?: AbortSignal,
 ): Promise<CheckoutQuote> {
-  const identity = await resolveCartTransportIdentity();
+  const identity = await resolveCartTransportIdentity(getStoreRoute(locale).country);
 
   if (identity.kind === "authenticated") {
     return quoteCheckout(identity, locale, request, signal);
@@ -81,7 +82,7 @@ export async function placeCurrentCheckout(
   diagnostics?: CheckoutPlaceDiagnostics,
 ): Promise<CheckoutPlaceResult> {
   diagnostics?.stage("identity-resolution");
-  const identity = await resolveCartTransportIdentity();
+  const identity = await resolveCartTransportIdentity(getStoreRoute(locale).country);
 
   if (identity.kind === "authenticated") {
     if (request.buyer.kind !== "authenticated") {

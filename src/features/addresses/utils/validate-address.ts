@@ -4,7 +4,7 @@ import type {
   CreateAddressInput,
   UpdateAddressInput,
 } from "@/features/addresses/types/address.types";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 const inputFields = [
   "label",
@@ -70,7 +70,7 @@ function parseFields(
       if (typeof raw !== "string" || !raw.trim()) {
         errors.recipientPhone = "required";
       } else {
-        const normalized = normalizeSaudiMobile(raw);
+        const normalized = normalizeStoreMobile(raw);
         if (normalized) input.recipientPhone = normalized;
         else errors.recipientPhone = "rejected";
       }

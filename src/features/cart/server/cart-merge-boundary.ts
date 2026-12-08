@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 
 import { getAccessToken } from "@/features/auth/server/auth-session";
 import { mergeGuestCartDto } from "@/features/cart/api/cart-api.server";
@@ -15,9 +16,10 @@ import { ApiError } from "@/lib/api/api-error";
 export async function mergeGuestCartIntoAuthenticatedCart(
   locale: Locale,
 ): Promise<CartMergeResult> {
+  const { country } = getStoreRoute(locale);
   const [accessToken, guestCartToken] = await Promise.all([
     getAccessToken(),
-    getGuestCartToken(),
+    getGuestCartToken(country),
   ]);
 
   if (!guestCartToken) return { ok: true, merged: false };
@@ -34,7 +36,7 @@ export async function mergeGuestCartIntoAuthenticatedCart(
     }
 
     const cart = mapCartData(response.data);
-    await deleteGuestCartToken();
+    await deleteGuestCartToken(country);
     return { ok: true, merged: true, cart };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {

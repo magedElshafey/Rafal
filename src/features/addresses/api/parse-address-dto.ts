@@ -39,6 +39,7 @@ function parseAddress(value: unknown, path: string): AddressDto {
   const region = parseRecord(city.region, `${path}.city.region`);
 
   return {
+    ...(source.country_code === undefined ? {} : { country_code: parseString(source.country_code, `${path}.country_code`) }),
     id: positiveInteger(source.id, `${path}.id`),
     label: parseString(source.label, `${path}.label`),
     recipient_name: parseString(source.recipient_name, `${path}.recipient_name`),

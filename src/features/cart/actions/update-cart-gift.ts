@@ -11,7 +11,7 @@ import type {
 } from "@/features/cart/types/cart.types";
 import { routing } from "@/i18n/routing";
 import { ApiError } from "@/lib/api/api-error";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -45,7 +45,7 @@ function parseInput(value: unknown): UpdateCartGiftInput | null {
     typeof streetDetails !== "string" || !streetDetails.trim() ||
     typeof cityId !== "number" || !Number.isSafeInteger(cityId) || cityId <= 0
   ) return null;
-  const normalizedPhone = normalizeSaudiMobile(phone);
+  const normalizedPhone = normalizeStoreMobile(phone);
   if (!normalizedPhone) return null;
   return {
     kind: "recipient",

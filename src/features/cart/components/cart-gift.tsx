@@ -32,7 +32,7 @@ import type {
   CartSnapshot,
   UpdateCartGiftInput,
 } from "@/features/cart/types/cart.types";
-import { formatSaudiMobileForDisplay } from "@/lib/phone/saudi-mobile";
+import { formatStoreMobileForDisplay } from "@/lib/phone/store-mobile";
 
 type GiftDraft = GiftRecipientDraft & {
   message: string;
@@ -103,7 +103,7 @@ function GiftSummary({
                 <dt className="type-caption text-gray-500">{t("phone")}</dt>
                 <dd className="mt-0.5 text-gray-1000">
                   <bdi dir="ltr">
-                    {formatSaudiMobileForDisplay(recipient.phone)}
+                    {formatStoreMobileForDisplay(recipient.phone)}
                   </bdi>
                 </dd>
               </div>

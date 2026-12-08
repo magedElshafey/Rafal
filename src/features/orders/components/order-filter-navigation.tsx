@@ -8,12 +8,14 @@ import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 type OrderFilterNavigationProps = {
+  country?: string;
   activeFilter: OrderFilter;
   label: string;
   labels: Record<OrderFilter, string>;
 };
 
 export function OrderFilterNavigation({
+  country,
   activeFilter,
   label,
   labels,
@@ -23,7 +25,7 @@ export function OrderFilterNavigation({
       <ul className="flex flex-wrap gap-2 pb-1">
         {orderFilterValues.map((filter) => {
           const active = activeFilter === filter;
-          const href = buildOrdersListHref({ filter });
+          const href = buildOrdersListHref({ filter, country });
 
           return (
             <li key={filter}>

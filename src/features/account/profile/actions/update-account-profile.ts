@@ -19,7 +19,7 @@ import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 import { getAccessToken } from "@/features/auth/server/auth-session";
 import { routing } from "@/i18n/routing";
 import { ApiError } from "@/lib/api/api-error";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 const updateProfileFieldMap = {
   first_name: "firstName",
@@ -86,7 +86,7 @@ export async function updateAccountProfile(
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: { code: "invalid-input", fields: errors } };
   }
-  const phone = normalizeSaudiMobile(profile.phone);
+  const phone = normalizeStoreMobile(profile.phone);
   if (!phone) {
     return {
       ok: false,
@@ -101,7 +101,7 @@ export async function updateAccountProfile(
 
   try {
     const identity = await getCurrentUser(locale);
-    const verifiedPhone = identity ? normalizeSaudiMobile(identity.phone) : null;
+    const verifiedPhone = identity ? normalizeStoreMobile(identity.phone) : null;
     if (!verifiedPhone) {
       return { ok: false, error: { code: "unauthorized" } };
     }
@@ -120,7 +120,7 @@ export async function updateAccountProfile(
 
     const user = mapAuthUser(response.data);
     const confirmedPhone = user.phone
-      ? normalizeSaudiMobile(user.phone)
+      ? normalizeStoreMobile(user.phone)
       : null;
     if (
       user.firstName !== profile.firstName ||

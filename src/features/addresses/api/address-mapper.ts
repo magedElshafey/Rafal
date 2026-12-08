@@ -49,6 +49,7 @@ export function mapUpdateAddressInput(
 
 export function mapAddress(dto: AddressDto): Address {
   return {
+    ...(dto.country_code === undefined ? {} : { countryCode: dto.country_code }),
     id: String(dto.id),
     label: dto.label,
     recipientName: dto.recipient_name,

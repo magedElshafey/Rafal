@@ -31,6 +31,7 @@ function harness() {
     vm.runInNewContext(code, {
       module: loaded, exports: loaded.exports,
       require: (name) => {
+        if (name === "next-intl") return { useLocale: () => "en-SA" };
         if (name === "server-only") return {};
         if (name === "@/features/cart/server/cart-auth-context") return { resolveCartTransportIdentity: async () => state.identity };
         if (name === "@/features/checkout/api/checkout-api.server") return { getCheckoutPaymentMethods: async (identity, locale) => {
@@ -181,7 +182,7 @@ test("real React Suspense streams unrelated checkout content and loading before 
 test("submission checks selection consistency and accepts only implemented methods", () => {
   const page = source("src/features/checkout/components/checkout-page.tsx");
   const place = page.slice(page.indexOf("const placeRequest:"), page.indexOf("  return (", page.indexOf("const placeRequest:")));
-  assert.match(place, /const paymentReady = canSubmitCheckoutPayment\(selectedPaymentCode, selectedPaymentDiscovery\?\.discovery === paymentDiscovery, selectedPaymentDiscovery\?\.bnplAvailable === true\)/);
+  assert.match(place, /canSubmitCheckoutPayment\(selectedPaymentCode, selectedPaymentDiscovery\?\.discovery === paymentDiscovery, selectedPaymentDiscovery\?\.bnplAvailable === true\)/);
   assert.match(place, /!cityTransitionLocked &&\s*paymentReady &&/);
   assert.match(page, /if \(canSelectCheckoutPayment\(code, true, bnplAvailable\)\)/);
   const { serializeCheckoutPlaceRequest } = h.load("src/features/checkout/api/checkout-place-serializer");
@@ -194,5 +195,5 @@ test("submission checks selection consistency and accepts only implemented metho
   assert.match(route, /const paymentDiscovery = readCurrentCheckoutPaymentMethods\(locale\)/);
   assert.doesNotMatch(route, /await readCurrentCheckoutPaymentMethods/);
   assert.match(page, /<Suspense fallback={<CheckoutPaymentLoading/);
-  assert.match(page, /dir={locale === "ar" \? "rtl" : "ltr"}/);
+  assert.match(page, /dir={locale.startsWith\("ar"\) \? "rtl" : "ltr"}/);
 });

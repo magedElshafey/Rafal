@@ -1,6 +1,6 @@
 import "server-only";
 
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 import { cookies } from "next/headers";
 
@@ -36,7 +36,7 @@ export async function clearAccessToken(): Promise<void> {
 
 export async function getPendingOtpPhone(): Promise<string | null> {
   const value = (await cookies()).get(PENDING_PHONE_COOKIE_NAME)?.value;
-  return value ? normalizeSaudiMobile(value) : null;
+  return value ? normalizeStoreMobile(value) : null;
 }
 
 export async function setPendingOtpPhone(phone: string): Promise<void> {

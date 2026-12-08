@@ -11,6 +11,7 @@ import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
 import { isCatalogueRoute } from "@/lib/catalogue-scope";
 import { resolveStoreContext, storeDirectoryEnabled, unavailableStoreDestination } from "@/features/location/api/store-directory";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 import { RafalToaster } from "@/components/ui/rafal-toaster";
 import { serverEnv } from "@/config/server-env";
 import "../globals.css";
@@ -92,12 +93,13 @@ export default async function LocaleLayout({
   }
   const direction = route.language === "ar" ? "rtl" : "ltr";
   const feedback = await getTranslations({ locale, namespace: "Common.feedback" });
+  const user = await getCurrentUser(locale);
 
   return (
     <html className="overflow-x-hidden" lang={locale} dir={direction}>
       <body className={tajawal.variable}>
         <NextIntlClientProvider>
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider key={`${route.country}:${user?.id ?? "guest"}`}>{children}</QueryProvider>
         </NextIntlClientProvider>
         <RafalToaster direction={direction} label={feedback("notifications")} dismissLabel={feedback("dismiss")} />
       </body>

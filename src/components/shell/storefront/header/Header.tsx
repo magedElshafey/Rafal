@@ -5,7 +5,6 @@ import ListLinks from "@/components/shell/storefront/header/PrimaryNavigation";
 import { Container } from "@/components/ui/container";
 import type { CategoryNavigationItem } from "@/features/categories/utils/category-navigation";
 import { Suspense } from "react";
-import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 
@@ -24,7 +23,7 @@ const Header = async ({ categories, catalogueOnly = false }: { categories: Promi
         </Suspense>
 
         <div className="shrink-0">
-          {catalogueOnly ? <LocaleSwitcher /> : <HeaderActions />}
+          <HeaderActions />
         </div>
       </Container>
     </header>

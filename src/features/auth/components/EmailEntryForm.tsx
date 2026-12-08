@@ -5,8 +5,9 @@ import type { Locale } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { StoreMobileField } from "@/components/ui/store-mobile-field";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { requestOtp } from "@/features/auth/actions/request-otp";
 import { useRouter } from "@/i18n/navigation";
 
@@ -24,11 +25,14 @@ type EmailEntryFormProps = {
   copy: EmailEntryFormCopy;
   locale: Locale;
   returnTo: string;
+  countries: readonly { code: CountryCode; label: string }[];
+  countryLabel: string;
 };
 
-export function EmailEntryForm({ copy, locale, returnTo }: EmailEntryFormProps) {
+export function EmailEntryForm({ copy, locale, returnTo, countries, countryLabel }: EmailEntryFormProps) {
   const router = useRouter();
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState(getStoreRoute(locale).country);
   const inFlight = useRef(false);
   const [formErrorKey, setFormError] = useState<keyof Pick<EmailEntryFormCopy, "rateLimited" | "unavailable">>();
   const formError = formErrorKey ? copy[formErrorKey] : undefined;
@@ -39,7 +43,7 @@ export function EmailEntryForm({ copy, locale, returnTo }: EmailEntryFormProps) 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (inFlight.current) return;
-    const normalizedPhone = normalizeSaudiMobile(phone);
+    const normalizedPhone = normalizeStoreMobile(phone, country);
     if (!normalizedPhone) {
       setError("invalidPhone");
       return;
@@ -74,7 +78,11 @@ export function EmailEntryForm({ copy, locale, returnTo }: EmailEntryFormProps) 
   return (
     <form className="flex flex-col gap-5" noValidate onSubmit={handleSubmit}>
       <fieldset disabled={pending} className="contents">
-        <SaudiMobileField
+        <StoreMobileField
+          country={country}
+          countries={countries}
+          countryLabel={countryLabel}
+          onCountryChange={(next) => { setCountry(next); setPhone(""); }}
           feedbackMessages={[copy.invalidPhone]}
           id="auth-phone"
           name="phone"

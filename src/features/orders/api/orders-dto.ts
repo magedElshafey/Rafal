@@ -12,6 +12,7 @@ export type OrderLoyaltyDto = {
 };
 
 export type OrderListItemDto = {
+  country_code?: string;
   order_number: string;
   display_number: string;
   placed_at: string;
@@ -41,6 +42,7 @@ export type OrderDetailsDto<
   TProductId extends number | null = number,
 > = {
   id: number;
+  country_code?: string;
   order_number: string;
   loyalty?: OrderLoyaltyDto | null;
   display_number: string;

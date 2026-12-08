@@ -16,7 +16,7 @@ import type {
   CompleteProfileField,
 } from "@/features/auth/types/auth.types";
 import { ApiError } from "@/lib/api/api-error";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 const completeProfileFieldMap = {
   first_name: "firstName",
@@ -64,7 +64,7 @@ export async function completeProfile(
   let stage: "identity" | "request" | "confirmation" = "identity";
   try {
     const identity = await getCurrentUser(locale);
-    const phone = identity ? normalizeSaudiMobile(identity.phone) : null;
+    const phone = identity ? normalizeStoreMobile(identity.phone) : null;
     if (!phone) {
       console.info("[auth:complete-profile]", { stage, category: "missing-or-invalid-identity" });
       return { ok: false, error: { code: "unauthorized" } };
@@ -82,7 +82,7 @@ export async function completeProfile(
       return { ok: false, error: { code: "service-unavailable" } };
     }
     const user = mapAuthUser(response.data);
-    if (!user.profileComplete || normalizeSaudiMobile(user.phone) !== phone) {
+    if (!user.profileComplete || normalizeStoreMobile(user.phone) !== phone) {
       console.info("[auth:complete-profile]", {
         stage,
         category: !user.profileComplete ? "profile-incomplete" : "identity-mismatch",

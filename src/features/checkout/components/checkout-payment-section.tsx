@@ -1,6 +1,8 @@
 "use client";
 
 import { use, useId } from "react";
+import { useLocale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 import { TabbyIcon, ApplePayIcon, BankIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckoutStepSection } from "@/features/checkout/components/checkout-step-section";
@@ -43,6 +45,7 @@ export function CheckoutPaymentLoading({ copy, step }: Pick<Props, "copy" | "ste
 }
 
 export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, onSelect }: Props & { discovery: CheckoutPaymentDiscovery }) {
+  const locale = useLocale();
   const id = useId();
   const methods = discovery.kind === "ready"
     ? discovery.methods.filter((method) => isCheckoutPaymentCode(method.code) && method.code !== "bank_transfer")
@@ -63,7 +66,7 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
               const code = method.code;
               const enabled = canSelectCheckoutPayment(code, true, method.bnpl?.available === true);
               const selected = enabled && selectedCode === code;
-              const Icon = icons[code];
+              const Icon = code === "card" && getStoreRoute(locale).country !== "SA" ? VisaIcon : icons[code];
               const descriptionId = `${id}-${code}-description`;
               return (
                 <label key={code} className={cn(
@@ -79,7 +82,7 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
                     onChange={() => { if (enabled) onSelect(code, method.bnpl?.available === true, method.label); }}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block type-body font-medium text-gray-1000">{code === "tabby" ? method.label : copy.methods[code].label}</span>
+                    <span className="block type-body font-medium text-gray-1000">{code === "tabby" || getStoreRoute(locale).country !== "SA" ? method.label : copy.methods[code].label}</span>
                     <span id={descriptionId} className="mt-1 block type-caption text-gray-600">
                       {code === "tabby" && !enabled ? copy.bnplUnavailable : copy.methods[code].description}
                       {code !== "tabby" && !enabled ? ` — ${copy.disabled}` : ""}

@@ -1,6 +1,14 @@
 import "server-only";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
+import { AddressContractError } from "./parse-address-dto";
+import type { AddressDto } from "./address-dto";
+
+function assertCountry(address: AddressDto, locale: Locale) {
+  if ((process.env.RAFAL_MULTI_COUNTRY === "1" || address.country_code !== undefined) &&
+    address.country_code !== getStoreRoute(locale).country) throw new AddressContractError("country_code", "the current country");
+}
 
 import {
   parseAddressListResponse,
@@ -39,7 +47,9 @@ export async function getAddressPageDto(
     headers: authHeaders(locale, accessToken),
     query: { page, per_page: ADDRESS_PAGE_SIZE },
   });
-  return parseAddressListResponse(payload);
+  const response = parseAddressListResponse(payload);
+  response.data.forEach(address => assertCountry(address, locale));
+  return response;
 }
 
 export async function createAddressDto(
@@ -51,9 +61,11 @@ export async function createAddressDto(
     path: "/addresses",
     method: "POST",
     headers: authHeaders(locale, accessToken),
-    body: mapCreateAddressInput(input),
+    body: { ...mapCreateAddressInput(input), ...(process.env.RAFAL_MULTI_COUNTRY === "1" ? { country_code: getStoreRoute(locale).country } : {}) },
   });
-  return parseAddressResponse(payload);
+  const response = parseAddressResponse(payload);
+  assertCountry(response.data, locale);
+  return response;
 }
 
 export async function updateAddressDto(
@@ -66,9 +78,11 @@ export async function updateAddressDto(
     path: `/addresses/${addressId}`,
     method: "PUT",
     headers: authHeaders(locale, accessToken),
-    body: mapUpdateAddressInput(input),
+    body: { ...mapUpdateAddressInput(input), ...(process.env.RAFAL_MULTI_COUNTRY === "1" ? { country_code: getStoreRoute(locale).country } : {}) },
   });
-  return parseAddressResponse(payload);
+  const response = parseAddressResponse(payload);
+  assertCountry(response.data, locale);
+  return response;
 }
 
 export async function deleteAddressDto(

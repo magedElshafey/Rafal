@@ -35,7 +35,18 @@ export function parseWishlistPageResponse(
       String(WISHLIST_PAGE_SIZE),
     );
   }
-  return response;
+  const source = parseRecord(value, "response");
+  const meta = parseRecord(source.meta, "response.meta");
+  if (meta.unavailable === undefined) return response;
+  if (!Array.isArray(meta.unavailable)) throw new WishlistContractError("meta.unavailable", "an array");
+  const unavailable = meta.unavailable.map((value, index) => {
+    const item = parseRecord(value, `meta.unavailable[${index}]`);
+    const id = nonNegativeInteger(item.id, "unavailable.id");
+    if (!id) throw new WishlistContractError("unavailable.id", "a positive id");
+    return { id, slug: parseString(item.slug, "unavailable.slug"), name: parseString(item.name, "unavailable.name"),
+      imageUrl: item.image_url === null ? null : parseString(item.image_url, "unavailable.image_url") };
+  });
+  return { ...response, unavailable };
 }
 
 export function parseWishlistMutationResponse(

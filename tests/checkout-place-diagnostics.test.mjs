@@ -60,7 +60,7 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
       require: name => {
         if (name === "server-only") return {};
         if (name === "next-intl") return { hasLocale: (locales, value) => locales.includes(value) };
-        if (name === "@/i18n/routing") return { routing: { locales: ["ar", "en"] } };
+        if (name === "@/i18n/routing") return load("src/i18n/routing");
         if (name === "@/config/server-env") return { serverEnv: { apiBaseUrl: new URL("https://backend.example.invalid/api/") } };
         if (name === "@/features/cart/server/cart-auth-context") return { resolveCartTransportIdentity: async () => {
           if (scenario === "identity") throw new Error(secret);
@@ -80,7 +80,7 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
     return loaded.exports;
   }
   async function run() {
-    const response = await load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=ar", {
+    const response = await load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=ar-SA", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 2,
         buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" },
@@ -89,7 +89,7 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
     return { status: response.status, body: await response.json(), cache: response.headers.get("Cache-Control") };
   }
   async function runVerify() {
-    const response = await load("src/app/api/checkout/orders/[orderNumber]/verify/route").POST(new Request("https://store.example.invalid/api/checkout/orders/test/verify?locale=ar", {
+    const response = await load("src/app/api/checkout/orders/[orderNumber]/verify/route").POST(new Request("https://store.example.invalid/api/checkout/orders/test/verify?locale=ar-SA", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone: "0501234567", otp: "123456" }),
     }), { params: Promise.resolve({ orderNumber: secret }) });

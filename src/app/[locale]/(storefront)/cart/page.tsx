@@ -1,3 +1,4 @@
+import { getStoreRoute } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function CartRoute() {
   const locale = await getLocale();
-  const selectedCityId = await readGuestCityId();
+  const selectedCityId = await readGuestCityId(getStoreRoute(locale).country);
   const userPromise = getCurrentUser();
   const couponDiscoveryPromise = userPromise.then(async (user) => {
     if (!user) return { coupons: [], failed: false } as const;

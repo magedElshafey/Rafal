@@ -7,6 +7,7 @@ export type AddressCityDto = {
 };
 
 export type AddressDto = {
+  country_code?: string;
   id: number;
   label: string;
   recipient_name: string;
@@ -20,6 +21,7 @@ export type AddressDto = {
 };
 
 export type CreateAddressDto = {
+  country_code?: string;
   label: string;
   recipient_name: string;
   recipient_phone: string;
@@ -33,7 +35,7 @@ type AtLeastOne<T> = {
   [Field in keyof T]: Required<Pick<T, Field>> & Partial<Omit<T, Field>>;
 }[keyof T];
 
-export type UpdateAddressDto = AtLeastOne<CreateAddressDto>;
+export type UpdateAddressDto = AtLeastOne<Omit<CreateAddressDto, "country_code">> & { country_code?: string };
 
 export type AddressListResponseDto = {
   success: boolean;

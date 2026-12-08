@@ -6,7 +6,9 @@ import { ErrorState } from "@/components/ui/error-state";
 import { OrderFilterNavigation } from "@/features/orders/components/order-filter-navigation";
 import { OrderListItem } from "@/features/orders/components/order-list-item";
 import { OrdersPagination } from "@/features/orders/components/orders-pagination";
-import { getCurrentUserOrdersPage } from "@/features/orders/server/orders-boundary";
+import { getCurrentUserOrdersPage, getCurrentUserOrderCountries } from "@/features/orders/server/orders-boundary";
+import { getStoreRoute } from "@/i18n/routing";
+import { buildOrdersListHref } from "@/features/orders/utils/orders-search-params";
 import type { OrdersPage as OrdersPageData } from "@/features/orders/types/order.types";
 import { getOrderCustomerStatuses } from "@/features/orders/utils/order-filters";
 import {
@@ -26,8 +28,11 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const filter = parseOrderFilter(params.filter);
   const page = parseOrdersPage(params.page);
   const customerStatuses = getOrderCustomerStatuses(filter);
+  const countries = process.env.RAFAL_MULTI_COUNTRY === "1" ? await getCurrentUserOrderCountries(locale).catch(() => []) : [];
+  const country = countries.some(row => row.code === params.country) ? String(params.country) : getStoreRoute(locale).country;
+  const countryLabel = await getTranslations("Common.storePicker");
   const [ordersPage, t] = await Promise.all([
-    getCurrentUserOrdersPage(locale, page, customerStatuses).catch(
+    getCurrentUserOrdersPage(locale, page, customerStatuses, process.env.RAFAL_MULTI_COUNTRY === "1" ? country : undefined).catch(
       (): OrdersPageData | null => null,
     ),
     getTranslations("Account.orders"),
@@ -36,8 +41,16 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   return (
     <div>
       <h1 className="text-h2 font-bold text-gray-1000">{t("title")}</h1>
+      {countries.length > 0 && <nav aria-label={countryLabel("country")} className="mt-5 flex flex-wrap gap-2">
+        {countries.map(row => <Link key={row.code} href={buildOrdersListHref({ filter, country: row.code })}
+          aria-current={row.code === country ? "page" : undefined}
+          className={buttonVariants({ size: "sm", variant: row.code === country ? "secondary" : "outline" })}>
+          {row.name} ({new Intl.NumberFormat(locale).format(row.count)})
+        </Link>)}
+      </nav>}
       <div className="mt-5">
         <OrderFilterNavigation
+          country={countries.length ? country : undefined}
           activeFilter={filter}
           label={t("filters.label")}
           labels={{
@@ -86,6 +99,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
               ))}
             </ul>
             <OrdersPagination
+              country={countries.length ? country : undefined}
               activeFilter={filter}
               currentPage={ordersPage.pagination.currentPage}
               lastPage={ordersPage.pagination.lastPage}

@@ -1,6 +1,8 @@
 import type { ProductListResponseDto } from "@/features/products/api/product-dto";
 
-export type WishlistPageResponseDto = ProductListResponseDto;
+export type WishlistPageResponseDto = ProductListResponseDto & {
+  unavailable?: readonly { id: number; slug: string; name: string; imageUrl: string | null }[];
+};
 
 export type WishlistMutationResponseDto = {
   success: boolean;

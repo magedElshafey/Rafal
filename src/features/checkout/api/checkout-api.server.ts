@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 
 import { checkoutContractEndpoints } from "@/features/checkout/api/checkout-dto";
 import { mapCheckoutPlaceResult } from "@/features/checkout/api/checkout-place-mapper";
@@ -65,7 +66,7 @@ export async function quoteCheckout(
   input: CheckoutQuoteRequest,
   signal?: AbortSignal,
 ): Promise<CheckoutQuote> {
-  if (identity.kind === "guest" && input.usePoints === 1) {
+  if ((identity.kind === "guest" || getStoreRoute(locale).country !== "SA") && input.usePoints === 1) {
     throw new CheckoutContractError("request.usePoints", "an authenticated customer");
   }
   const serialized = serializeCheckoutQuoteRequest({ ...input, usePoints: input.usePoints ?? 0 });
@@ -86,7 +87,7 @@ export async function quoteCheckout(
     signal,
   });
   const response = parseCheckoutQuoteResponse(payload);
-  if (identity.kind === "authenticated" && !response.data.totals.loyalty) {
+  if (identity.kind === "authenticated" && getStoreRoute(locale).country === "SA" && !response.data.totals.loyalty) {
     throw new CheckoutContractError("response.data.totals.loyalty", "a Loyalty quote");
   }
 
@@ -104,6 +105,7 @@ export async function placeCheckout(
   signal?: AbortSignal,
   diagnostics?: CheckoutPlaceDiagnostics,
 ): Promise<CheckoutPlaceResult> {
+  if (getStoreRoute(locale).country !== "SA" && input.usePoints === 1) throw new CheckoutContractError("request.usePoints", "a Saudi checkout");
   diagnostics?.stage("upstream-request");
   const serialized = serializeCheckoutPlaceRequest(input);
   const body = new FormData();

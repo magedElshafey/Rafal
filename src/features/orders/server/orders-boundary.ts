@@ -6,6 +6,7 @@ import {
   cancelOrderDto,
   getOrderDetailsDto,
   getOrdersPageDto,
+  getOrderCountriesDto,
 } from "@/features/orders/api/orders-api.server";
 import {
   mapOrderDetails,
@@ -36,13 +37,20 @@ export async function getCurrentUserOrdersPage(
   locale: Locale,
   page: number,
   customerStatuses?: readonly OrderCustomerStatus[],
+  country?: string,
 ): Promise<OrdersPage> {
   const accessToken = await getAccessToken();
   if (!accessToken) throw new OrdersAuthenticationError();
 
   return mapOrdersPage(
-    await getOrdersPageDto(locale, accessToken, page, customerStatuses),
+    await getOrdersPageDto(locale, accessToken, page, customerStatuses, country),
   );
+}
+
+export async function getCurrentUserOrderCountries(locale: Locale) {
+  const accessToken = await getAccessToken();
+  if (!accessToken) throw new OrdersAuthenticationError();
+  return getOrderCountriesDto(locale, accessToken);
 }
 
 export type OrderDetailsReadResult =

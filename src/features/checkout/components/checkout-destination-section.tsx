@@ -1,14 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { Locale } from "next-intl";
+import { useLocale, type Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 import { type FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldFeedback, FieldLabel } from "@/components/ui/field";
 import { InputField } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField as BaseStoreMobileField } from "@/components/ui/store-mobile-field";
 import type { Address } from "@/features/addresses/types/address.types";
 import type { CartSnapshot } from "@/features/cart/types/cart.types";
 import {
@@ -23,10 +24,10 @@ import type {
 import { cityCatalogQueryOptions } from "@/features/location/api/city-query";
 import type { City } from "@/features/location/types";
 import {
-  formatSaudiMobileForDisplay,
-  formatSaudiMobileForInput,
-  normalizeSaudiMobile,
-} from "@/lib/phone/saudi-mobile";
+  formatStoreMobileForDisplay,
+  formatStoreMobileForInput,
+  normalizeStoreMobile,
+} from "@/lib/phone/store-mobile";
 import { cn } from "@/lib/utils";
 import { AddressMapPicker } from "@/features/addresses/components/address-map-picker";
 import { createAddressSuggestionGuard } from "@/features/addresses/utils/merge-address-suggestion";
@@ -111,7 +112,7 @@ function draftFromCommittedAddress(
 
   return {
     recipientName: committedAddress.recipientName,
-    recipientPhone: formatSaudiMobileForInput(
+    recipientPhone: formatStoreMobileForInput(
       committedAddress.recipientPhone,
     ),
     city: { id: committedAddress.cityId, name: "" },
@@ -154,7 +155,7 @@ function DestinationAddress({
         {name}
       </strong>
       <bdi dir="ltr" className="mt-1 block type-body-sm text-gray-600">
-        {formatSaudiMobileForDisplay(phone)}
+        {formatStoreMobileForDisplay(phone)}
       </bdi>
       <span className="mt-2 block type-body-sm text-gray-600">
         {city}، {district}، {streetDetails}
@@ -193,7 +194,7 @@ function OneTimeAddressForm({
   const draftMatchesCommitted =
     committedAddress !== null &&
     draft.recipientName.trim() === committedAddress.recipientName &&
-    normalizeSaudiMobile(draft.recipientPhone) ===
+    normalizeStoreMobile(draft.recipientPhone) ===
       committedAddress.recipientPhone &&
     draft.city?.id === committedAddress.cityId &&
     draft.district.trim() === committedAddress.district &&
@@ -217,7 +218,7 @@ function OneTimeAddressForm({
       nextErrors.recipientName = "required";
     }
 
-    const normalizedPhone = normalizeSaudiMobile(draft.recipientPhone);
+    const normalizedPhone = normalizeStoreMobile(draft.recipientPhone);
     if (!draft.recipientPhone.trim()) {
       nextErrors.recipientPhone = "required";
     } else if (!normalizedPhone) {
@@ -270,7 +271,7 @@ function OneTimeAddressForm({
             updateField("recipientName", event.target.value)
           }
         />
-        <SaudiMobileField
+        <StoreMobileField
           feedbackMessages={[copy.errors.required, copy.errors.invalidPhone]}
           id="checkout-recipient-phone"
           name="recipientPhone"
@@ -363,7 +364,7 @@ function OneTimeAddressForm({
           />
         </div>
       </div>
-      <AddressMapPicker cityId={draft.city?.id ?? null} onCityChange={(city) => {
+      {getStoreRoute(locale).country === "SA" && <AddressMapPicker cityId={draft.city?.id ?? null} onCityChange={(city) => {
         if (committedAddress) onCommit(null);
         setDraft(current => ({ ...current, city: { id: city.id, name: city.name } }));
         setErrors(current => ({ ...current, city: undefined }));
@@ -376,7 +377,7 @@ function OneTimeAddressForm({
           setFormError(null);
           if (committedAddress) onCommit(null);
         }
-      }} />
+      }} />}
       <FieldFeedback role="alert" className="mt-4" reserve={[copy.errors.validation]}>
           {formError}
         </FieldFeedback>
@@ -546,4 +547,9 @@ export function CheckoutDestinationSection({
       </div>
     </CheckoutStepSection>
   );
+}
+
+function StoreMobileField(props: React.ComponentProps<typeof BaseStoreMobileField>) {
+  const locale = useLocale();
+  return <BaseStoreMobileField {...props} country={getStoreRoute(locale).country} />;
 }

@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { useLocale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 import { useEffect, useRef, useState } from "react";
 
 import { isNavigationItemActive, mobileNavigationItems, moreNavigationItems } from "@/components/shell/storefront/navigation-config";
@@ -36,6 +38,7 @@ export default function MobileBottomNavigationClient(props: Props) {
 }
 
 function MobileNavigation({ copy, categories, pathname }: Props & { pathname: string }) {
+  const saudi = getStoreRoute(useLocale()).country === "SA";
   const [surface, setSurface] = useState<Surface>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = categories.find((category) => category.id === selectedId);
@@ -108,7 +111,7 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
 
   return (
     <nav aria-label={copy.navigation} className="fixed inset-x-0 bottom-0 z-40 box-border h-[calc(var(--mobile-bottom-navigation-height)+env(safe-area-inset-bottom))] border-t border-gray-200 bg-gray-0 pb-[env(safe-area-inset-bottom)] md:hidden">
-      <ul className="grid h-full grid-cols-5 items-center">
+      <ul className={cn("grid h-full items-center", saudi ? "grid-cols-5" : "grid-cols-4")}>
         {mobileNavigationItems.map((item) => {
           const Icon = item.icon;
           const active = isNavigationItemActive(pathname, item) || (item.key === "categories" && surface === "categories");
@@ -127,12 +130,12 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
             </li>
           );
         })}
-        <li className="min-w-0">
+        {saudi && <li className="min-w-0">
           <button ref={moreTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "more"} aria-label={copy.more} className={cn(bottomItemClass, isMoreActive && "bg-gold-50 font-medium text-gold-500")} onClick={() => open("more")}>
             <MoreHorizontalIcon aria-hidden="true" className="size-[var(--mobile-bottom-navigation-icon-size)] shrink-0" />
             <span className="max-w-full truncate px-0.5">{copy.more}</span>
           </button>
-        </li>
+        </li>}
       </ul>
       <dialog
         id="mobile-navigation-sheet"

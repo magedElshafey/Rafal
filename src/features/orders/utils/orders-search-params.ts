@@ -21,15 +21,18 @@ export function parseOrdersPage(
 }
 
 type BuildOrdersListHrefOptions = {
+  country?: string;
   filter: OrderFilter;
   page?: number;
 };
 
 export function buildOrdersListHref({
+  country,
   filter,
   page = 1,
 }: BuildOrdersListHrefOptions): string {
   const params = new URLSearchParams();
+  if (country) params.set("country", country);
   if (filter !== "all") params.set("filter", filter);
   if (page > 1) params.set("page", String(page));
 

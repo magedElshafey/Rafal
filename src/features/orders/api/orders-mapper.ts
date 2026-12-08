@@ -10,7 +10,8 @@ import type {
 export function mapOrdersPage(response: OrdersPageResponseDto): OrdersPage {
   return {
     orders: response.data.map((order) => ({
-      orderNumber: order.order_number,
+      ...(order.country_code ? { countryCode: order.country_code } : {}),
+    orderNumber: order.order_number,
       displayNumber: order.display_number,
       placedAt: order.placed_at,
       customerStatus: order.customer_status,
@@ -48,6 +49,7 @@ export function mapOrderDetails(
       amountDue: order.loyalty.amount_due,
       pointsReturned: order.loyalty.points_returned,
     } : null,
+    ...(order.country_code ? { countryCode: order.country_code } : {}),
     orderNumber: order.order_number,
     displayNumber: order.display_number,
     status: order.status,

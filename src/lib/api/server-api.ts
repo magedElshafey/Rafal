@@ -13,8 +13,8 @@ export const serverApi = {
     const config = backendRequest(locale, request, country, process.env.RAFAL_MULTI_COUNTRY === "1");
     if (process.env.RAFAL_MULTI_COUNTRY_MOCK === "1") {
       const headers = new Headers(config.headers);
-      headers.delete("Authorization");
-      headers.delete("X-Cart-Token");
+      if (!/^Bearer rafal-local-customer-(901|902)$/.test(headers.get("Authorization") ?? "")) headers.delete("Authorization");
+      if (!/^rafal-local-cart-(SA|AE)-\d+$/.test(headers.get("X-Cart-Token") ?? "")) headers.delete("X-Cart-Token");
       return transport.request<TResponse, TBody>({ ...config, headers });
     }
     return transport.request<TResponse, TBody>(config);

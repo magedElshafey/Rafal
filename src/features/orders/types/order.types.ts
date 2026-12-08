@@ -68,6 +68,7 @@ export type Order = {
 };
 
 export type OrderListItem = Readonly<{
+  countryCode?: string;
   orderNumber: string;
   displayNumber: string;
   placedAt: string;
@@ -93,6 +94,7 @@ export type OrdersPage = Readonly<{
 }>;
 
 export type OrderDetails = Readonly<{
+  countryCode?: string;
   loyalty?: Readonly<{
     pointsEarned: number | null;
     earnedStatus: string | null;

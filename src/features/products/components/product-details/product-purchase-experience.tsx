@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { addCartLine } from "@/features/cart/actions/add-cart-line";
+import { useCartHydrated } from "@/features/cart/hooks/use-cart-hydrated";
 import { updateCartLine } from "@/features/cart/actions/update-cart-line";
 import { removeCartLine } from "@/features/cart/actions/remove-cart-line";
 import { currentCartQueryKey, currentCartQueryKeyRoot, currentCartQueryOptions, setCurrentCartQueryData } from "@/features/cart/api/cart-query";
@@ -190,7 +191,9 @@ export function ProductPurchaseExperience({
   const router = useRouter();
   const tCart = useTranslations("Common.productListing.quickAdd");
   const { committedCity, isChanging: cityTransitionLocked } = useBrowsingCity();
-  const canonical = useQuery({ ...currentCartQueryOptions(locale, null), enabled: !purchaseRestriction, select: (cart) => cart.maxCartItemQuantity });
+  const hydrated = useCartHydrated();
+  const canonicalQuery = useQuery({ ...currentCartQueryOptions(locale, null), enabled: !purchaseRestriction, select: (cart) => cart.maxCartItemQuantity });
+  const canonical = { data: hydrated ? canonicalQuery.data : undefined, isError: hydrated && canonicalQuery.isError };
   const cartQuery = useCurrentCart(locale, committedCity?.id ?? null, undefined, !purchaseRestriction);
   const currentCart = cartQuery.data;
   const activationLockedRef = useRef(false);

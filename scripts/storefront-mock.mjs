@@ -1,5 +1,9 @@
 import { createServer } from "node:http";
-import { mockHomeContent, mockEmptySaudiCart } from "./mock-home.mjs";
+import { mockCustomerRequest } from "./mock-customer.mjs";
+import { mockHomeContent } from "./mock-home.mjs";
+import { mockCommerceRequest } from "./mock-commerce.mjs";
+import { mockAccountRequest, mockWishlistIds } from "./mock-account.mjs";
+import { mockCheckoutRequest, mockOrdersRequest } from "./mock-checkout.mjs";
 import { createMockCatalogue, listMockProducts, mockMarketProduct, mockProductAvailability,
   setMockProductAvailability, mockCountryPrices, setMockSale, mockDashboardProducts, mockDashboardProductDetail } from "./mock-catalogue.mjs";
 
@@ -238,8 +242,10 @@ const server = createServer(async (request, response) => {
     try { return await dashboard(request, url, language, ok, fail); }
     catch { return fail(400, "invalid-fixture-request"); }
   }
-  if (request.method !== "GET") return fail(405, "method-not-supported");
-  if (url.pathname === "/countries") return ok(countries.filter((item) => item.status === "live"));
+  try {
+    if (await mockCustomerRequest(request, url, readBody, ok, fail)) return;
+  } catch { return fail(400, "invalid-fixture-request"); }
+  if (url.pathname === "/countries" && request.method === "GET") return ok(countries.filter((item) => item.status === "live"));
   const cityRoute = /^\/countries\/([A-Z]{2})\/cities$/.exec(url.pathname);
   const header = request.headers["x-country-code"];
   const code = cityRoute?.[1] ?? header ?? "SA";
@@ -254,7 +260,34 @@ const server = createServer(async (request, response) => {
   const city = cityRows.find((item) => String(item.id) === url.searchParams.get("city_id"));
   if (!city && url.searchParams.has("city_id")) return fail(422, "city-country-mismatch");
   const catalogue = createMockCatalogue(countries, country, language, city?.id);
-  if (url.pathname === "/cart") return code === "SA" ? ok(mockEmptySaudiCart(city)) : fail(403, "store-feature-unavailable");
+  const memberships = mockWishlistIds(request);
+  catalogue.products.forEach(product => { product.is_wishlist = memberships.has(product.id); });
+  try {
+    if (await mockCommerceRequest(request, url, { countries, country, catalogue, cityRows, city, language }, readBody, ok, fail)) return;
+    if (await mockAccountRequest(request, url, { countries, country, catalogue, cityRows, language }, readBody, ok, fail)) return;
+    if (await mockCheckoutRequest(request, url, { countries, country, catalogue, cityRows, language }, readBody, ok, fail)) return;
+    if (await mockOrdersRequest(request, url, { country, language }, ok, fail, readBody)) return;
+    if (url.pathname === "/locations/resolve" && request.method === "POST") {
+      const body = await readBody(request, "application/json");
+      const selected = cityRows.find(city => city.id === body.city_id);
+      return selected ? ok({ city: selected, region: { id: selected.region_id, name: selected.name }, warehouse_id: selected.id, in_coverage: true, message: null }) : fail(422, "city-country-mismatch");
+    }
+  } catch { return fail(400, "invalid-fixture-request"); }
+  if (request.method !== "GET") return fail(405, "method-not-supported");
+  if (url.pathname === "/regions") return ok(cityRows.map(city => ({ id: city.region_id, name: city.name, cities: [city] })));
+  const legalPages = ["privacy-policy", "terms-and-conditions", "return-policy", "shipping-policy"];
+  if (url.pathname.startsWith("/pages/")) {
+    const slug = url.pathname.slice(7);
+    const index = legalPages.indexOf(slug);
+    if (index < 0) return fail(404, "page-not-found");
+    const labels = language === "en"
+      ? ["Privacy policy", "Terms and conditions", "Returns", "Shipping"]
+      : ["سياسة الخصوصية", "الشروط والأحكام", "الاسترجاع", "الشحن"];
+    return ok({ id: index + 1, slug, title: `${labels[index]} — ${country.name[language]}`,
+      content: language === "en"
+        ? `<p>Illustrative ${country.name.en} store content for local development. This is not a published legal policy.</p>`
+        : `<p>محتوى تجريبي لمتجر ${country.name.ar} للتطوير المحلي فقط، وليس سياسة قانونية منشورة.</p>` });
+  }
   if (url.pathname === "/products") {
     const list = listMockProducts(catalogue.products, url.searchParams);
     return ok(list.rows, list.meta);

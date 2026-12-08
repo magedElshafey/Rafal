@@ -6,7 +6,6 @@ import { ProductCard } from "@/features/products/components/product-card/product
 import { ProductQuickAddControl } from "@/features/products/components/product-card/product-quick-add-control";
 import type { HomeProduct } from "@/features/home/types/home-product.types";
 import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
-import { getStoreRoute, mainStoreCode } from "@/i18n/routing";
 
 type HomeProductCardLabels = {
   discount: string;
@@ -30,7 +29,7 @@ export function HomeProductCard({
   product,
 }: HomeProductCardProps) {
   const currency = catalogueMoneyFormatter(locale, product.currency);
-  const commerce = getStoreRoute(locale).country === mainStoreCode;
+  const commerce = true;
   const badge = product.badges?.[0]
     ? {
         variant: "primary" as const,

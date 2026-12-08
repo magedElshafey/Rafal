@@ -1,8 +1,9 @@
 export function isCatalogueRoute(path: string) {
-  return path === "" || /^\/(?:search\/?|(?:products|categories)(?:\/[^/]+)?\/?)$/.test(path);
+  if (/^\/(?:cart|checkout(?:\/payment-result)?|account\/(?:profile|addresses|wishlist|orders(?:\/RF-[A-Za-z0-9-]+)?)|orders\/RF-[A-Za-z0-9-]+\/(?:confirmation|verify))\/?$/.test(path)) return true;
+  return path === "" || /^\/(?:login(?:\/verify)?|register|auth\/cart-recovery)\/?$/.test(path) || /^\/(?:search\/?|(?:privacy|terms|returns|shipping)\/?|(?:products|categories)(?:\/[^/]+)?\/?)$/.test(path);
 }
 
 export function isCatalogueRead(path: string) {
-  return /^(?:home|settings\/public|categories(?:\/[^/]+)?|products(?:\/[^/]+(?:\/(?:related|complementary|reviews))?)?)$/.test(path) &&
+  return /^(?:pages\/(?:privacy-policy|terms-and-conditions|return-policy|shipping-policy)|home|settings\/public|categories(?:\/[^/]+)?|products(?:\/[^/]+(?:\/(?:related|complementary|reviews))?)?)$/.test(path) &&
     path !== "products/quick-add";
 }

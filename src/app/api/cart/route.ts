@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
     );
   }
-  if (getStoreRoute(locale).country !== mainStoreCode) {
+  if (getStoreRoute(locale).country !== mainStoreCode && process.env.RAFAL_MULTI_COUNTRY !== "1") {
     return Response.json({ code: "store-feature-unavailable" }, { status: 403, headers: PRIVATE_NO_STORE_HEADERS });
   }
 
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   try {
     const reconcile = request.headers.get("X-Recommendation-Reconcile") === "1";
     const guest = reconcile && request.headers.get("X-Rafal-Cart-Mode") === "guest";
-    const identity = guest ? await resolveCartTransportIdentity() : null;
+    const identity = guest ? await resolveCartTransportIdentity(getStoreRoute(locale).country) : null;
     const user = reconcile && !guest ? await getCurrentUser(locale) : null;
     if (reconcile && (guest ? identity?.kind !== "guest" || !identity.token : !user)) {
       return Response.json({ code: "account-unconfirmed" }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });

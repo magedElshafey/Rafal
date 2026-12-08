@@ -34,13 +34,13 @@ test("representative Home fixtures preserve shared sections across stores and la
   }
 });
 
-test("Saudi mock cart is read-only and product language switching preserves scope", async ({ page, request }, info) => {
+test("Country mock carts are isolated and product language switching preserves scope", async ({ page, request }, info) => {
   for (const locale of ["ar-SA", "en-SA"]) {
     expect((await request.get(`/api/cart?locale=${locale}`)).status()).toBe(200);
     expect((await request.get(`/api/cart?locale=${locale}&cityId=1`)).status()).toBe(200);
   }
-  expect((await request.get("/api/cart?locale=en-AE")).status()).toBe(403);
-  expect((await request.post("http://127.0.0.1:3101/cart/items", { data: {} })).status()).toBe(405);
+  expect((await request.get("/api/cart?locale=en-AE")).status()).toBe(200);
+  expect((await request.post("http://127.0.0.1:3101/cart/items", { data: {} })).status()).toBe(422);
   const warnings: string[] = [];
   page.on("console", (message) => { if (/hydrat/i.test(message.text())) warnings.push(message.text()); });
   await page.goto("/ae-en/products/silver-name-necklace");
@@ -55,7 +55,7 @@ test("Saudi mock cart is read-only and product language switching preserves scop
   expect(warnings).toEqual([]);
 });
 
-test("shared PDP prices, localized sale, and UAE purchase restriction", async ({ page }) => {
+test("shared PDP prices, localized sale, and UAE purchase controls", async ({ page }) => {
   await page.goto("/sa-en/products/silver-name-necklace");
   await expect(page.getByRole("heading", { name: "Silver name necklace", exact: true })).toBeVisible();
   await expect(page.getByText(/SAR\s+161\.00/).first()).toBeVisible();
@@ -64,7 +64,7 @@ test("shared PDP prices, localized sale, and UAE purchase restriction", async ({
   await expect(page.getByText("Price includes value-added tax", { exact: true })).toHaveCount(
     process.env.RAFAL_MOCK_UAE_ZERO_VAT === "1" ? 0 : 1,
   );
-  await expect(page.getByText("Online purchasing is not available in this store yet.")).toBeVisible();
+  await expect(page.getByText("Online purchasing is not available in this store yet.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add to cart", exact: true }).first()).toBeDisabled();
   await expect(page.getByText(/SAR\s+161\.00/)).toHaveCount(0);
   await page.goto("/ae-en/products/heart-necklace");

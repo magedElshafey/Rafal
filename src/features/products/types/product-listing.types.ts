@@ -44,6 +44,7 @@ export type ListingQuickAdd =
   | { kind: "customize" };
 
 export type ListingProduct = {
+  countryUnavailable?: boolean;
   currency?: string;
   isWishlisted: boolean;
   badge?: "discount" | "new" | "personalization";

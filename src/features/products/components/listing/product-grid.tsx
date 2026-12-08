@@ -10,7 +10,6 @@ import {
 import { ProductQuickAddControl } from "@/features/products/components/product-card/product-quick-add-control";
 import type { ListingProduct } from "@/features/products/types/product-listing.types";
 import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
-import { getStoreRoute, mainStoreCode } from "@/i18n/routing";
 import { WishlistHeart } from "@/features/wishlist/components/wishlist-heart";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +43,7 @@ export function ListingProductCard({
   quickAddControl?: ReactNode;
 }) {
   const currency = catalogueMoneyFormatter(locale, product.currency);
-  const commerce = getStoreRoute(locale).country === mainStoreCode;
+  const commerce = true;
   const name = product.name;
   const cardProps = {
     badge: product.badges?.[0]
@@ -60,7 +59,7 @@ export function ListingProductCard({
     originalPrice: product.originalPrice
       ? currency.format(product.originalPrice)
       : undefined,
-    price: currency.format(product.price),
+    price: product.countryUnavailable ? null : currency.format(product.price),
     rating: {
       value: product.ratingAverage,
       label: ratingLabel(product.ratingAverage.toFixed(1)),

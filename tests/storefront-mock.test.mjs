@@ -11,7 +11,7 @@ test("production cannot launch the standalone mock", async () => {
   assert.equal(code, 1);
 });
 
-test("visual fixtures exercise Home sections and Saudi cart reads without enabling mutations", async (t) => {
+test("visual fixtures exercise Home sections and scoped empty cart reads", async (t) => {
   const request = await startMock(t, "live");
   for (const code of ["SA", "AE"]) {
     const headers = { "X-Country-Code": code, "X-Locale": "en" };
@@ -35,13 +35,53 @@ test("visual fixtures exercise Home sections and Saudi cart reads without enabli
     assert.equal(data.city.id, 1);
     assert.equal(data.token, undefined);
   }
-  assert.equal((await request("/cart", { headers: { "X-Country-Code": "AE" } })).status, 403);
-  assert.equal((await request("/cart/items", { method: "POST" })).status, 405);
+  assert.equal((await request("/cart", { headers: { "X-Country-Code": "AE" } })).status, 200);
+  assert.equal((await request("/cart/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 422);
 });
 
-async function startMock(t, status) {
+test("synthetic identity is shared while guest and customer carts remain country-owned", async (t) => {
+  const request = await startMock(t, "live");
+  const json = async (path, country, body, extra = {}, method = body ? "POST" : "GET") => {
+    const response = await request(path, { method, headers: { "X-Country-Code": country, "Content-Type": "application/json", ...extra }, ...(body && { body: JSON.stringify(body) }) });
+    assert.equal(response.status, 200, path);
+    return (await response.json()).data;
+  };
+  const tokens = {};
+  for (const country of ["SA", "AE"]) {
+    const product = await json("/products/silver-name-necklace", country);
+    const cart = await json("/cart/items", country, { city_id: country === "SA" ? 1 : 101, product_variant_id: product.variants[0].id, quantity: 1, personalization_text: "Demo", personalization_language: "en" });
+    tokens[country] = cart.token;
+    assert.equal(cart.items_count, 1);
+    assert.equal(cart.totals.currency, country === "SA" ? "SAR" : "AED");
+  }
+  assert.notEqual(tokens.SA, tokens.AE);
+  assert.equal((await request("/cart", { headers: { "X-Country-Code": "AE", "X-Cart-Token": tokens.SA } })).status, 422);
+  const session = await json("/auth/phone/otp/verify", "SA", { phone: "+966501234567", otp: "123456" });
+  const auth = { Authorization: `Bearer ${session.token}` };
+  for (const country of ["SA", "AE"]) {
+    assert.equal((await json("/auth/me", country, undefined, auth)).id, session.user.id);
+    assert.equal((await json("/cart", country, undefined, auth)).items_count, 0);
+    assert.equal((await json("/cart", country, undefined, { "X-Cart-Token": tokens[country] })).items_count, 1);
+  }
+  await json("/cart/merge", "AE", {}, { ...auth, "X-Cart-Token": tokens.AE });
+  assert.equal((await json("/cart", "AE", undefined, auth)).items_count, 1);
+  assert.equal((await json("/cart", "SA", undefined, auth)).items_count, 0);
+});
+
+test("legal fixture content belongs to the requested country", async (t) => {
+  const request = await startMock(t, "live");
+  for (const country of ["SA", "AE"]) for (const locale of ["ar", "en"]) {
+    const response = await request("/pages/shipping-policy", { headers: { "X-Country-Code": country, "X-Locale": locale } });
+    assert.equal(response.status, 200);
+    const { data } = await response.json();
+    assert.equal(data.slug, "shipping-policy");
+    assert.ok(data.content.includes(locale === "ar" ? (country === "SA" ? "السعودية" : "الإمارات") : (country === "SA" ? "Saudi Arabia" : "United Arab Emirates")));
+  }
+});
+
+async function startMock(t, status, extraEnv = {}) {
   const child = spawn(process.execPath, ["scripts/storefront-mock.mjs"], {
-    env: { ...process.env, NODE_ENV: "development", RAFAL_MOCK_PORT: "0", RAFAL_MOCK_UAE_STATUS: status },
+    env: { ...process.env, NODE_ENV: "development", RAFAL_MOCK_PORT: "0", RAFAL_MOCK_UAE_STATUS: status, ...extraEnv },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(async () => {
@@ -173,4 +213,62 @@ test("paused shopper directory and dashboard assignments, orders and staff write
   assert.equal(cors.status, 204);
   assert.match(cors.headers.get("access-control-allow-headers"), /Authorization/);
   assert.equal((await request("/countries", { headers: { Origin: "https://example.invalid" } })).status, 403);
+});
+
+test("shared wishlist, scoped addresses, checkout totals and historical order snapshots", async t => {
+  const request = await startMock(t, "live");
+  const headers = { Authorization: "Bearer rafal-local-customer-901", "X-Country-Code": "AE", "X-Locale": "en" };
+  const read = async (path, options = {}) => {
+    const response = await request(path, { headers, ...options });
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    return body;
+  };
+  const ae = (await read("/wishlist")).data;
+  assert.ok(ae.every(product => product.currency === "AED"));
+  assert.equal((await read("/wishlist")).meta.unavailable[0].id, 102);
+  await read("/wishlist/102", { method: "DELETE" });
+  const sa = await read("/wishlist", { headers: { ...headers, "X-Country-Code": "SA" } });
+  assert.ok(!sa.data.some(product => product.id === 102));
+  const address = (await read("/addresses")).data[0];
+  assert.equal(address.country_code, "AE");
+  const foreign = await read("/addresses", { headers: { ...headers, "X-Country-Code": "SA" } });
+  assert.notEqual(foreign.data[0].id, address.id);
+  const json = body => ({ method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  await read("/cart/items", json({ city_id: 101, product_variant_id: 1010, quantity: 1, personalization_text: "Demo", personalization_language: "en" }));
+  assert.equal((await request("/cart/items", json({ city_id: 102, product_variant_id: 1040, quantity: 1 }))).status, 422);
+  const form = new FormData();
+  form.set("city_id", "101"); form.set("address_id", String(address.id)); form.set("use_points", "0");
+  const quote = (await read("/checkout/quote", { method: "POST", body: form })).data;
+  assert.equal(quote.totals.currency, "AED");
+  assert.equal(quote.totals.total, "207.50"); // 157.50 + existing Sprint 02 fee 25 + shipping 25
+  assert.equal(quote.totals.loyalty, undefined);
+  const methods = (await read("/checkout/payment-methods")).data;
+  assert.deepEqual(Object.keys(methods), ["card", "apple_pay"]);
+  form.set("use_points", "1");
+  assert.equal((await request("/checkout/quote", { headers, method: "POST", body: form })).status, 422);
+  form.set("use_points", "0"); form.set("shipping_method_id", "101"); form.set("payment_method", "card");
+  const order = (await read("/checkout/place", { method: "POST", body: form })).data;
+  assert.equal(order.money.currency, "AED"); assert.equal(order.country_code, "AE");
+  assert.equal((await read("/cart")).data.items_count, 0);
+  const history = (await read("/orders?country_code=SA")).data;
+  assert.ok(history.every(order => order.currency === "SAR" && order.country_code === "SA"));
+  assert.equal((await read(`/orders/${order.order_number}`, { headers: { ...headers, "X-Country-Code": "SA" } })).data.money.total, "207.50");
+  assert.equal((await request(`/orders/${order.order_number}`, { headers: { ...headers, Authorization: "Bearer rafal-local-customer-902" } })).status, 404);
+});
+
+for (const outcome of ["failed", "cancelled"]) test(`synthetic ${outcome} payment retains cart and creates no order`, async t => {
+  const request = await startMock(t, "live", { RAFAL_MOCK_CHECKOUT_RESULT: outcome });
+  const headers = { Authorization: "Bearer rafal-local-customer-901", "X-Country-Code": "AE" };
+  await request("/cart/items", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ city_id: 101, product_variant_id: 1010, quantity: 1, personalization_text: "Demo" }) });
+  const address = (await (await request("/addresses", { headers })).json()).data[0];
+  const form = new FormData();
+  form.set("city_id", "101"); form.set("address_id", String(address.id)); form.set("shipping_method_id", "101"); form.set("payment_method", "card");
+  const response = await request("/checkout/place", { headers, method: "POST", body: form });
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).code, `synthetic-payment-${outcome}`);
+  assert.equal((await (await request("/cart", { headers })).json()).data.items_count, 1);
+  assert.equal((await (await request("/orders", { headers })).json()).data.length, 1);
+  await request("/dashboard/countries/AE/pause", { method: "POST", headers: { Authorization: "Bearer rafal-local-staff-2", "Content-Type": "application/json" }, body: JSON.stringify({ reason: "Planned fixture maintenance" }) });
+  assert.equal((await (await request("/checkout/place", { headers, method: "POST", body: form })).json()).code, "store-paused");
 });

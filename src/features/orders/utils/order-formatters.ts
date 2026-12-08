@@ -13,7 +13,7 @@ export function formatOrderMoney(
       style: "currency",
       currency,
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits,
     }).format(numericAmount);
   } catch {
     return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(numericAmount)} ${currency}`;

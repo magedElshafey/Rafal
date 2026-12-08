@@ -5,7 +5,7 @@ import type {
   CheckoutHostedPaymentResult,
   CheckoutPlaceRequest,
 } from "@/features/checkout/types/checkout.types";
-import { isValidSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { isValidStoreMobile } from "@/lib/phone/store-mobile";
 import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-checkout-verify-result";
 
 const VERIFICATION_KEY_PREFIX = "rafal:checkout:verification:";
@@ -67,7 +67,7 @@ export function storeCheckoutVerificationHandoff(
   result: Extract<CheckoutPlaceResult, { kind: "verification-required" }>,
   phone: string,
 ): boolean {
-  if (!isValidSaudiMobile(phone)) return false;
+  if (!isValidStoreMobile(phone)) return false;
   return write(storageKey(VERIFICATION_KEY_PREFIX, result.orderNumber), {
     orderNumber: result.orderNumber,
     displayNumber: result.displayNumber,
@@ -89,7 +89,7 @@ export function readCheckoutVerificationHandoff(
     (context.paymentMethod === undefined || context.paymentMethod === "card" ||
       context.paymentMethod === "apple_pay" || context.paymentMethod === "tap" || context.paymentMethod === "tabby") &&
     typeof context.displayNumber === "string" &&
-    typeof context.phone === "string" && isValidSaudiMobile(context.phone) &&
+    typeof context.phone === "string" && isValidStoreMobile(context.phone) &&
     (context.verificationExpiresAt === null ||
       typeof context.verificationExpiresAt === "string")
     ? (context as CheckoutVerificationHandoff)

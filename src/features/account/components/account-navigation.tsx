@@ -1,6 +1,7 @@
 "use client";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { accountNavigationItems } from "@/features/account/navigation/account-navigation-config";
@@ -23,7 +24,7 @@ export function AccountNavigation({ copy, locale }: AccountNavigationProps) {
   return (
     <nav aria-label={copy.label} className="border-t border-gray-200">
       <ul>
-        {accountNavigationItems.map((item) => {
+        {accountNavigationItems.filter(item => getStoreRoute(locale).country === "SA" || (item.key !== "loyalty" && item.key !== "settings")).map((item) => {
           const Icon = item.icon;
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);

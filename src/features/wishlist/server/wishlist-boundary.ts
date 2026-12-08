@@ -41,7 +41,12 @@ export async function getWishlistPage(
   const accessToken = await requireAccessToken();
   const response = await getWishlistPageDto(accessToken, locale, page);
   assertSuccessfulResponse(response);
-  return mapProductListResponse(response);
+  const result = mapProductListResponse(response);
+  return { ...result, items: [...result.items, ...(response.unavailable ?? []).map(item => ({
+    id: String(item.id), slug: item.slug, name: item.name, imageUrl: item.imageUrl, secondaryImageUrl: null,
+    isWishlisted: true, countryUnavailable: true, inStock: false, categoryId: 0, personalizable: false,
+    price: 0, quickAdd: { kind: "select-options" as const }, ratingAverage: 0, reviewsCount: 0, salesCount: 0, subcategory: "",
+  }))] };
 }
 
 export async function setWishlistProductState(

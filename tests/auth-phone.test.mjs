@@ -203,7 +203,7 @@ test("confirmed Complete Profile result continues Cart merge without setting gen
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/checkbox": { Checkbox: "checkbox" },
     "@/components/ui/input": { InputField: "input-field" },
-    "@/components/ui/saudi-mobile-field": { SaudiMobileField: "phone-field" },
+    "@/components/ui/store-mobile-field": { StoreMobileField: "phone-field" },
     "@/features/auth/actions/complete-profile": { completeProfile: async () => ({ ok: true, profileComplete: true }) },
     "@/features/auth/hooks/use-post-auth-cart-merge": { usePostAuthCartMerge: () => ({ mergeAndContinue: async () => { merged++; } }) },
     "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
@@ -331,7 +331,7 @@ function formHarness(file, exportName, value, actionName, result) {
   const load = createLoader({
     react: { useState: (initial) => [stateIndex++ === 0 ? value : initial, () => {}], useRef: (value) => ({ current: value }), useTransition: () => [false, (task) => tasks.push(task())] },
     "@/components/ui/button": { Button: "button" },
-    "@/components/ui/saudi-mobile-field": { SaudiMobileField: "saudi-field" },
+    "@/components/ui/store-mobile-field": { StoreMobileField: "saudi-field" },
     "./OtpInput": { OtpInput: "otp-field" },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/features/cart/api/cart-recommendation-lifecycle": { beginRecommendationTransition: () => {
@@ -346,7 +346,7 @@ function formHarness(file, exportName, value, actionName, result) {
   return { tree, tasks, calls, routes, merges, transitions };
 }
 
-test("Login reuses Saudi field and synchronous double submit produces one request", async () => {
+test("Login reuses the phone field and synchronous double submit produces one request", async () => {
   const h = formHarness("src/features/auth/components/EmailEntryForm", "EmailEntryForm", "0501234567", "request-otp", { ok: true });
   assert.equal(h.tree.props.children.props.children[0].type, "saudi-field");
   h.tree.props.onSubmit({ preventDefault() {} }); h.tree.props.onSubmit({ preventDefault() {} });
@@ -589,3 +589,16 @@ for (const locale of ["ar", "en"]) {
   });
 }
 
+
+test("international phone normalization retains explicit verified identity across stores", () => {
+  const { normalizeStoreMobile, mobileCountry } = createLoader()("src/lib/phone/store-mobile.ts");
+  for (const phone of ["0501234567", "501234567", "+971 50 123 4567", "00971501234567"]) {
+    assert.equal(normalizeStoreMobile(phone, "AE"), "+971501234567");
+  }
+  assert.equal(normalizeStoreMobile("+966501234567", "AE"), "+966501234567");
+  assert.equal(normalizeStoreMobile("+971501234567", "SA"), "+971501234567");
+  assert.equal(mobileCountry("+971501234567"), "AE");
+  for (const phone of ["+971511234567", "+97150123456", "+9715012345678", "+12025550123", "abc", "+966+971501234567"]) {
+    assert.equal(normalizeStoreMobile(phone, "AE"), null, phone);
+  }
+});

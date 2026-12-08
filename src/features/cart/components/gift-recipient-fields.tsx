@@ -1,14 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { Locale } from "next-intl";
+import { useLocale, type Locale } from "next-intl";
+import { getStoreRoute } from "@/i18n/routing";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { CityPickerDialog } from "@/components/ui/city-picker-dialog";
 import { InputField } from "@/components/ui/input";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField as BaseStoreMobileField } from "@/components/ui/store-mobile-field";
 import type { CartGiftRecipient } from "@/features/cart/types/cart.types";
 import { cityCatalogQueryOptions } from "@/features/location/api/city-query";
 import type { City } from "@/features/location/types";
@@ -16,9 +17,9 @@ import { AddressMapPicker } from "@/features/addresses/components/address-map-pi
 import { createAddressSuggestionGuard } from "@/features/addresses/utils/merge-address-suggestion";
 import { cityOptionLabel } from "@/features/location/city-option-label";
 import {
-  formatSaudiMobileForInput,
-  normalizeSaudiMobile,
-} from "@/lib/phone/saudi-mobile";
+  formatStoreMobileForInput,
+  normalizeStoreMobile,
+} from "@/lib/phone/store-mobile";
 
 export type GiftRecipientDraft = {
   name: string;
@@ -68,7 +69,7 @@ export function giftRecipientDraft(
 ): GiftRecipientDraft {
   return {
     name: recipient.name,
-    phone: formatSaudiMobileForInput(recipient.phone),
+    phone: formatStoreMobileForInput(recipient.phone),
     city: recipient.city,
     district: recipient.district,
     streetDetails: recipient.streetDetails,
@@ -83,7 +84,7 @@ export function validateGiftRecipientDraft<ErrorKey extends string>(
   const errors: Partial<Record<GiftRecipientDraftField, ErrorKey>> = {};
   if (!draft.name.trim()) errors.name = requiredMessage;
   if (!draft.phone.trim()) errors.phone = requiredMessage;
-  else if (!normalizeSaudiMobile(draft.phone)) {
+  else if (!normalizeStoreMobile(draft.phone)) {
     errors.phone = invalidPhoneMessage;
   }
   if (!draft.city) errors.city = requiredMessage;
@@ -95,7 +96,7 @@ export function validateGiftRecipientDraft<ErrorKey extends string>(
 export function canonicalGiftRecipientDraft(
   draft: GiftRecipientDraft,
 ): GiftRecipientDraft | null {
-  const phone = normalizeSaudiMobile(draft.phone);
+  const phone = normalizeStoreMobile(draft.phone);
   if (!phone || !draft.city) return null;
 
   return {
@@ -150,7 +151,7 @@ export function GiftRecipientFields({
         error={errors.name}
         onChange={(event) => onChange("name", event.target.value)}
       />
-      <SaudiMobileField
+      <StoreMobileField
         feedbackMessages={phoneFeedbackMessages}
         id={`${id}-phone`}
         name="phone"
@@ -238,4 +239,9 @@ export function GiftRecipientFields({
       ) : null}
     </div>
   );
+}
+
+function StoreMobileField(props: React.ComponentProps<typeof BaseStoreMobileField>) {
+  const locale = useLocale();
+  return <BaseStoreMobileField {...props} country={getStoreRoute(locale).country} />;
 }

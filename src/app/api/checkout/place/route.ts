@@ -10,7 +10,7 @@ import {
 import { parseCheckoutPlaceRequest } from "@/features/checkout/server/parse-checkout-place-request";
 import type { CheckoutUnavailableLine } from "@/features/checkout/types/checkout.types";
 import { deleteGuestCartToken } from "@/features/cart/server/guest-cart-session";
-import { routing } from "@/i18n/routing";
+import { getStoreRoute, routing } from "@/i18n/routing";
 import { ApiError } from "@/lib/api/api-error";
 import { createCheckoutPlaceDiagnostics } from "@/features/checkout/server/checkout-place-diagnostics";
 
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     if (placeRequest.buyer.kind === "guest") {
       diagnostics.stage("guest-cookie-cleanup");
       try {
-        await deleteGuestCartToken();
+        await deleteGuestCartToken(getStoreRoute(locale).country);
       } catch (error) {
         diagnostics.failure(error);
         // The order already exists; cookie cleanup must not turn success into a retryable failure.

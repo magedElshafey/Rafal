@@ -13,7 +13,7 @@ import {
   setAccessToken,
 } from "@/features/auth/server/auth-session";
 import type { AuthenticatedActionResult } from "@/features/auth/types/auth.types";
-import { normalizeSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 export async function verifyOtp(
   input: unknown,
@@ -35,7 +35,7 @@ export async function verifyOtp(
 
   try {
     const response = await verifyOtpDto(locale, { phone, otp: code });
-    if (!response.success || normalizeSaudiMobile(response.data.user.phone) !== phone) {
+    if (!response.success || normalizeStoreMobile(response.data.user.phone) !== phone) {
       return { ok: false, error: { code: "service-unavailable" } };
     }
     try {

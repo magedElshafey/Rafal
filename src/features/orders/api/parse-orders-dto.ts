@@ -176,6 +176,7 @@ function parseDetails(
   return {
     id: positiveInteger(source.id, `${path}.id`),
     loyalty: parseOrderLoyalty(source.loyalty, `${path}.loyalty`),
+    ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(
       source.order_number,
       `${path}.order_number`,
@@ -398,6 +399,7 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {
+    ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(
       source.order_number,
       `${path}.order_number`,

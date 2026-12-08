@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputField } from "@/components/ui/input";
-import { SaudiMobileField } from "@/components/ui/saudi-mobile-field";
+import { StoreMobileField } from "@/components/ui/store-mobile-field";
 import { completeProfile } from "@/features/auth/actions/complete-profile";
 import { usePostAuthCartMerge } from "@/features/auth/hooks/use-post-auth-cart-merge";
 import { useRouter } from "@/i18n/navigation";
-import { formatSaudiMobileForInput, isValidSaudiMobile } from "@/lib/phone/saudi-mobile";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 
 export type CompleteProfileFormCopy = {
@@ -54,7 +54,7 @@ export function CompleteProfileForm({
   const [values, setValues] = useState<ProfileValues>({
     firstName: "",
     lastName: "",
-    phone: formatSaudiMobileForInput(phone),
+    phone: phone,
   });
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errorKeys, setErrors] = useState<ProfileErrors>({});
@@ -81,7 +81,7 @@ export function CompleteProfileForm({
     if (!values.firstName.trim()) nextErrors.firstName = "required";
     if (!values.lastName.trim()) nextErrors.lastName = "required";
     if (!values.phone.trim()) nextErrors.phone = "required";
-    else if (!isValidSaudiMobile(values.phone)) {
+    else if (!normalizeStoreMobile(values.phone)) {
       nextErrors.phone = "invalidPhone";
     }
     if (!termsAccepted) nextErrors.termsAccepted = "termsRequired";
@@ -162,7 +162,7 @@ export function CompleteProfileForm({
           error={errors.lastName}
           onChange={(event) => updateValue("lastName", event.target.value)}
         />
-        <SaudiMobileField
+        <StoreMobileField
           feedbackMessages={[copy.required, copy.invalidField, copy.invalidPhone]}
           id="mobile-number"
           name="phone"

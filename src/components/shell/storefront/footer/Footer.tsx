@@ -72,6 +72,11 @@ export default async function Footer({ shoppingLinks, catalogueOnly = false }: F
         />}>
           <AffiliateFooterLinks title={t("quickLinks.title")} links={translatedQuickLinks} />
         </Suspense>}
+        {catalogueOnly && <FooterLinksColumn
+          id="footer-quick-links"
+          title={t("quickLinks.title")}
+          links={translatedQuickLinks.filter(({ href }) => ["/returns", "/shipping", "/terms", "/privacy"].includes(href))}
+        />}
 
         <FooterLinksColumn
           id="footer-shopping-links"

@@ -147,7 +147,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         locale,
         namespace: "Common.headerUtility",
       }),
-      catalogueOnly ? null : getCurrentUser(),
+      getCurrentUser(),
     ]);
   if (!product) notFound();
   if ("unavailable" in product) {
@@ -226,7 +226,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product,
     canonicalProductUrl,
     serverEnv.siteUrl,
-    !catalogueOnly,
+    true,
   );
   return (
     <Container data-product-page className="main-content-spacing lg:px-15">
@@ -251,7 +251,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
       <ProductPurchaseExperience
         key={`${locale}:${product.id}:${cityId ?? "no-city"}`}
-        purchaseRestriction={catalogueOnly ? t("countryCatalogue.purchaseRestriction") : undefined}
+
         availabilityByVariantId={availabilityByVariantId}
         bnplInformation={!catalogueOnly &&
           <ProductBnplInformation
@@ -288,7 +288,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         renderedAt={renderedAt}
         shareActions={
           <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-            {!catalogueOnly && <WishlistHeart
+            {<WishlistHeart
               accountId={user?.id ?? null}
               productId={product.id}
               isWishlisted={product.isWishlisted}

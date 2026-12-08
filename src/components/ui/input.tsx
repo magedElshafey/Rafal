@@ -81,6 +81,7 @@ export interface PhoneInputFieldProps extends Omit<
   label: ReactNode;
   countryCode: ReactNode;
   countryFlag: ReactNode;
+  countryControl?: ReactNode;
   error?: ReactNode;
   descriptionId?: string;
   feedbackMessages?: readonly string[];
@@ -95,6 +96,7 @@ export const PhoneInputField = forwardRef<
       className,
       countryCode,
       countryFlag,
+      countryControl,
       descriptionId,
       disabled,
       error,
@@ -129,7 +131,7 @@ export const PhoneInputField = forwardRef<
             disabled && "cursor-not-allowed bg-gray-100 text-gray-400",
           )}
         >
-          <span className="flex h-full w-[var(--phone-input-prefix-width)] shrink-0 items-center gap-1 px-2.5 ps-3">
+          {countryControl ?? <span className="flex h-full w-[var(--phone-input-prefix-width)] shrink-0 items-center gap-1 px-2.5 ps-3">
             <span
               aria-hidden="true"
               className="flex h-[var(--phone-input-flag-height)] w-[var(--phone-input-flag-width)] shrink-0"
@@ -139,7 +141,7 @@ export const PhoneInputField = forwardRef<
             <bdi className="type-body font-normal text-gray-1000">
               {countryCode}
             </bdi>
-          </span>
+          </span>}
           <span
             aria-hidden="true"
             className="h-[var(--phone-input-divider-height)] w-px shrink-0 bg-gray-200"

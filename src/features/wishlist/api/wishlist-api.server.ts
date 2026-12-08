@@ -14,6 +14,8 @@ import type {
 } from "@/features/wishlist/api/wishlist-dto";
 import { WISHLIST_PAGE_SIZE } from "@/features/wishlist/types/wishlist.types";
 import { serverApi } from "@/lib/api/server-api";
+import { getStoreRoute } from "@/i18n/routing";
+import { resolveStoreContext } from "@/features/location/api/store-directory";
 
 const wishlistEndpoint = "/wishlist";
 
@@ -37,7 +39,14 @@ export async function getWishlistPageDto(
     headers: authenticatedHeaders(accessToken, locale),
     query: { page, per_page: WISHLIST_PAGE_SIZE },
   });
-  return parseWishlistPageResponse(payload);
+  const response = parseWishlistPageResponse(payload);
+  if (process.env.RAFAL_MULTI_COUNTRY === "1") {
+    const { store } = await resolveStoreContext(locale);
+    if (!store || response.data.some(product => product.country_code !== getStoreRoute(locale).country || product.currency !== store.currency)) {
+      throw new Error("Wishlist country projection is unavailable.");
+    }
+  }
+  return response;
 }
 
 export async function addWishlistProductDto(

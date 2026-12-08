@@ -48,6 +48,7 @@ function harness(initial = snapshot(), personalizable = false) {
         useQuery: options => { const s = client.getQueryState(options.queryKey); return { data: options.select(s.data), isError: s.status === "error" }; },
         useMutation: options => { const observer = slot(() => new MutationObserver(client, options)); observer.setOptions(options);
           return { ...observer.getCurrentResult(), mutate: value => { void observer.mutate(value).catch(() => {}); } }; } };
+      if (name === "@/features/cart/hooks/use-cart-hydrated") return { useCartHydrated: () => true };
       if (name === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => {
         const canonical = client.getQueryData(key());
         const city = canonical.gift.isGift ? canonical.gift.recipient.city.id : state.city;

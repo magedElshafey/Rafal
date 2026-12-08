@@ -4,6 +4,8 @@ import AppLogo from "@/components/shared/AppLogo";
 import type { Locale } from "next-intl";
 
 import { EmailEntryForm } from "./EmailEntryForm";
+import { getStoreDirectory, storeDirectoryEnabled } from "@/features/location/api/store-directory";
+import { getStoreRoute } from "@/i18n/routing";
 
 type EmailEntryScreenProps = {
   locale: Locale;
@@ -17,6 +19,11 @@ export async function EmailEntryScreen({
   returnTo,
 }: EmailEntryScreenProps) {
   const t = await getTranslations("Common.auth");
+  const picker = await getTranslations("Common.storePicker");
+  const { language } = getStoreRoute(locale);
+  const countries = storeDirectoryEnabled
+    ? (await getStoreDirectory(locale)).map((store) => ({ code: store.code, label: store.name[language] }))
+    : [{ code: "SA" as const, label: "+966" }];
 
   return (
     <div className="flex flex-col pt-10">
@@ -39,6 +46,8 @@ export async function EmailEntryScreen({
         </p>
       ) : null}
       <EmailEntryForm
+        countries={countries}
+        countryLabel={picker("country")}
         locale={locale}
         returnTo={returnTo}
         copy={{

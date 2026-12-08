@@ -1,3 +1,4 @@
+import { getStoreRoute } from "@/i18n/routing";
 import { vatInclusiveAmount } from "@/lib/vat-presentation";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -117,16 +118,16 @@ export default async function CheckoutRoute() {
     title: t("title"),
     payment: {
       title: t("payment.title"),
-      notice: t("payment.notice"),
+      notice: t(getStoreRoute(locale).country === "SA" ? "payment.notice" : "payment.internationalNotice"),
       submissionNotice: t("payment.submissionNotice", { method: "{method}" }),
-      selectionUnavailable: t("payment.selectionUnavailable"),
+      selectionUnavailable: t(getStoreRoute(locale).country === "SA" ? "payment.selectionUnavailable" : "payment.internationalSelection"),
       loading: t("payment.loading"),
-      unavailable: t("payment.unavailable"),
-      empty: t("payment.empty"),
+      unavailable: t(getStoreRoute(locale).country === "SA" ? "payment.unavailable" : "payment.internationalUnavailable"),
+      empty: t(getStoreRoute(locale).country === "SA" ? "payment.empty" : "payment.internationalEmpty"),
       disabled: t("payment.disabled"),
       bnplUnavailable: t("payment.bnplUnavailable"),
       methods: {
-        card: { label: t("payment.methods.card.label"), description: t("payment.methods.card.description") },
+        card: { label: t(getStoreRoute(locale).country === "SA" ? "payment.methods.card.label" : "payment.internationalCardLabel"), description: t("payment.methods.card.description") },
         apple_pay: { label: t("payment.methods.apple_pay.label"), description: t("payment.methods.apple_pay.description") },
         bank_transfer: { label: t("payment.methods.bank_transfer.label"), description: t("payment.methods.bank_transfer.description") },
         tap: { label: t("payment.methods.tap.label"), description: t("payment.methods.tap.description") },
