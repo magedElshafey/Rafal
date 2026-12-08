@@ -13,14 +13,14 @@ type Props = Omit<PhoneInputFieldProps, "countryCode" | "countryFlag"> & {
 
 export function StoreMobileField({ country, countries, onCountryChange, countryLabel, ...props }: Props) {
   const phone = String(props.value ?? "");
-  const code = normalizeStoreMobile(phone) ? mobileCountry(phone) : country ?? "SA";
+  const code = mobileCountry(phone, country ?? "SA");
   const value = props.readOnly ? normalizeStoreMobile(String(props.value ?? "")) : null;
   const displayed = value ?? String(props.value ?? "");
   return <PhoneInputField {...props}
-    value={displayed.replace(/^\+(?:966|971)/, "")}
+    value={displayed.replace(/^(?:\+|00)(?:966|971)/, "")}
     onChange={props.onChange ? event => {
       const raw = event.target.value;
-      const phone = !raw || /^(?:\+|00)/.test(raw) ? raw : `${mobileCallingCodes[code]}${raw.replace(/^0/, "")}`;
+      const phone = normalizeStoreMobile(raw, code) ?? (!raw || /^(?:\+|00)/.test(raw) ? raw : `${mobileCallingCodes[code]}${raw.replace(/^0/, "")}`);
       props.onChange?.({ ...event, target: { ...event.target, value: phone } });
     } : undefined}
     autoComplete={props.readOnly ? "tel" : "tel-national"}

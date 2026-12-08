@@ -720,10 +720,10 @@ export function CartPage({
         {cart.summary.affiliateDiscount && isNonZero(cart.summary.affiliateDiscount) ? (
           <SummaryRow label={copy.affiliateDiscount} value={`\u2212${formatMoney(locale, cart.summary.affiliateDiscount, cart.summary.vat.rate)}`} discount />
         ) : null}
-        <SummaryRow
+        {Number(cart.summary.vat.rate) > 0 ? <SummaryRow
           label={copy.vatIncluded}
           value={formatMoney(locale, cart.summary.vat.includedAmount)}
-        />
+        /> : null}
         {rounding ? <SummaryRow label={copy.rounding} value={formatMoney(locale, { amount: rounding, currency: cart.summary.total.currency })} /> : null}
       </dl>
 

@@ -49,22 +49,22 @@ function transportHarness(customer = false) {
   const state = { token: "synthetic-cart", customer: customer ? "synthetic-customer" : null, writes: [], calls: [], payload: fixture(), status: 200 };
   const load = loader({
     "@/config/server-env": { serverEnv: { apiBaseUrl: new URL("https://synthetic.invalid/api/v1") } },
-    "next/headers": { cookies: async () => ({ get: key => { const value = key === "rafal_auth_access_token" ? state.customer : key === "rafal_cart_token" ? state.token : undefined; return value ? { value } : undefined; }, set: (...args) => { state.writes.push(args); if (args[0] === "rafal_cart_token") state.token = args[1]; if (args[0] === "rafal_auth_access_token") state.customer = args[1] || null; }, delete: key => { if (key === "rafal_auth_access_token") state.customer = null; } }) },
+    "next/headers": { cookies: async () => ({ get: key => { const value = key === "rafal_auth_access_token" ? state.customer : key === "rafal_cart_token_SA" ? state.token : undefined; return value ? { value } : undefined; }, set: (...args) => { state.writes.push(args); if (args[0] === "rafal_cart_token_SA") state.token = args[1]; if (args[0] === "rafal_auth_access_token") state.customer = args[1] || null; }, delete: key => { if (key === "rafal_auth_access_token") state.customer = null; } }) },
   }, { fetch: async (url, options) => { state.calls.push({ url: String(url), ...options }); return Response.json(state.payload, { status: state.status }); } });
   return { state, load, ...load("src/features/cart/actions/cart-coupons") };
 }
 for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} apply, GET persistence and removal use exclusive server identity and JSON`, async () => {
   const { state, load, applyCartCoupon, removeCartCoupon } = transportHarness(customer);
-  const applied = await applyCartCoupon(" RAFALTESTA26 ", "ar"); assert.equal(applied.ok, true);
+  const applied = await applyCartCoupon(" RAFALTESTA26 ", "ar-SA"); assert.equal(applied.ok, true);
   assert.equal(applied.cart.coupon.type, "affiliate");
   assert.equal(state.calls[0].method, "POST"); assert.deepEqual(JSON.parse(state.calls[0].body), { code: "RAFALTESTA26" });
   assert.match(state.calls[0].headers.get("Content-Type"), /application\/json/);
   const boundary = load("src/features/cart/server/cart-boundary");
-  assert.deepEqual(plain(await boundary.getCurrentCart("ar")), plain(applied.cart));
+  assert.deepEqual(plain(await boundary.getCurrentCart("ar-SA")), plain(applied.cart));
   state.payload = fixture(false);
-  const removed = await removeCartCoupon("ar"); assert.equal(removed.ok, true); assert.equal(removed.cart.coupon, null); assert.equal(removed.cart.summary.amountDue.amount, "736.00");
+  const removed = await removeCartCoupon("ar-SA"); assert.equal(removed.ok, true); assert.equal(removed.cart.coupon, null); assert.equal(removed.cart.summary.amountDue.amount, "736.00");
   assert.equal(state.calls[2].method, "DELETE"); assert.equal(state.calls[2].body, undefined);
-  assert.equal((await boundary.getCurrentCart("ar")).coupon, null);
+  assert.equal((await boundary.getCurrentCart("ar-SA")).coupon, null);
   for (const call of state.calls) {
     assert.equal(call.headers.get("Authorization"), customer ? "Bearer synthetic-customer" : null);
     assert.equal(call.headers.get("X-Cart-Token"), customer ? null : "synthetic-cart");
@@ -76,26 +76,26 @@ for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} a
 test("returned guest token uses established secure cookie persistence; customer never overwrites guest cookie", async () => {
   for (const customer of [false, true]) for (const remove of [false, true]) {
     const { state, applyCartCoupon, removeCartCoupon } = transportHarness(customer); state.payload.data.token = "new-synthetic-cart";
-    assert.equal((await (remove ? removeCartCoupon("en") : applyCartCoupon("CODE", "en"))).ok, true);
+    assert.equal((await (remove ? removeCartCoupon("en-SA") : applyCartCoupon("CODE", "en-SA"))).ok, true);
     assert.equal(state.writes.length, customer ? 0 : 1);
-    if (!customer) assert.deepEqual(plain(state.writes[0]), ["rafal_cart_token", "new-synthetic-cart", { httpOnly: true, path: "/", sameSite: "lax", secure: true }]);
+    if (!customer) assert.deepEqual(plain(state.writes[0]), ["rafal_cart_token_SA", "new-synthetic-cart", { httpOnly: true, path: "/", sameSite: "lax", secure: true }]);
   }
 });
 test("safe code errors are retained, HTML/internal errors excluded, 403 is not expired authentication", async () => {
   const { state, applyCartCoupon } = transportHarness(true);
   for (const status of [400, 403, 409, 422]) {
     state.status = status; state.payload = { success: false, message: "private", errors: { code: ["Only one code can be used"] } };
-    const result = await applyCartCoupon("OTHER", "en"); assert.equal(result.error.message, "Only one code can be used"); assert.equal(result.error.code, "rejected"); assert.equal(state.customer, "synthetic-customer");
+    const result = await applyCartCoupon("OTHER", "en-SA"); assert.equal(result.error.message, "Only one code can be used"); assert.equal(result.error.code, "rejected"); assert.equal(state.customer, "synthetic-customer");
   }
   for (const message of ["<b>Internal</b>", "SQLSTATE private", "Exception private"]) {
-    state.payload.errors.code = [message]; assert.equal((await applyCartCoupon("OTHER", "en")).error.message, undefined);
+    state.payload.errors.code = [message]; assert.equal((await applyCartCoupon("OTHER", "en-SA")).error.message, undefined);
   }
-  state.status = 401; assert.equal((await applyCartCoupon("OTHER", "en")).error.code, "unauthorized"); assert.equal(state.customer, null);
+  state.status = 401; assert.equal((await applyCartCoupon("OTHER", "en-SA")).error.code, "unauthorized"); assert.equal(state.customer, null);
 });
 test("malformed success and server failure do not retry or leak private response data", async () => {
   for (const status of [200, 503]) {
     const { state, applyCartCoupon } = transportHarness(); state.status = status; state.payload = { success: true, data: { private: "PRIVATE" } };
-    const result = await applyCartCoupon("CODE", "en"); assert.equal(result.error.code, "service-unavailable"); assert.equal(state.calls.length, 1); assert.ok(!JSON.stringify(result).includes("PRIVATE"));
+    const result = await applyCartCoupon("CODE", "en-SA"); assert.equal(result.error.code, "service-unavailable"); assert.equal(state.calls.length, 1); assert.ok(!JSON.stringify(result).includes("PRIVATE"));
   }
 });
 test("verified financial strings, VAT amount and legacy VAT remain exact; optional malformed fields fail", () => {

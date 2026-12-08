@@ -261,10 +261,10 @@ export function CheckoutSummary({
             {quote.totals.affiliateDiscount !== undefined && isNonZero(quote.totals.affiliateDiscount) ? (
               <SummaryRow label={copy.affiliateDiscount} value={`\u2212${formatMoney(locale, quote.totals.affiliateDiscount, quote.totals.currency, quote.totals.vat.rate)}`} discount />
             ) : null}
-            <SummaryRow
+            {isNonZero(quote.totals.vat.rate) ? <SummaryRow
               label={copy.vat.replace("{rate}", quote.totals.vat.rate)}
               value={formatMoney(locale, quote.totals.vat.amount, quote.totals.currency)}
-            />
+            /> : null}
             {rounding ? <SummaryRow label={copy.rounding} value={formatMoney(locale, rounding, quote.totals.currency)} /> : null}
             {loyaltyLabels && quote.totals.loyalty ? <SummaryRow label={loyaltyLabels.applied} value={formatMoney(locale, quote.totals.loyalty.amountApplied, quote.totals.currency)} /> : null}
           </dl>

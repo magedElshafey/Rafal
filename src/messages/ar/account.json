@@ -322,6 +322,8 @@
     "rating": "التقييم {value} من 5",
     "reviews": "{count} تقييم",
     "unavailable": "غير متوفر",
+    "unavailableInSA": "غير متوفر في السعودية",
+    "unavailableInAE": "غير متوفر في الإمارات",
     "badges": {
       "discount": "خصم",
       "new": "جديد",

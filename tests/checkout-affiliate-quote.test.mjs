@@ -86,6 +86,20 @@ const ui = loader({
 });
 const { CheckoutSummary } = ui("src/features/checkout/components/checkout-summary");
 const copy = locale => JSON.parse(readFileSync(`src/messages/${locale}/common.json`, "utf8")).checkoutPage.summary;
+test("zero-VAT summary omits tax row and preserves three-decimal backend currency amounts", () => {
+  const quote = map(fixture(false));
+  quote.totals.currency = "KWD";
+  quote.totals.vat = { rate: "0", amount: "0.000" };
+  quote.totals.total = "12.345";
+  quote.totals.amountDue = "12.345";
+  const text = copy("en");
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, {
+    copy: text, hasDestination: true, isLoading: false, items: [], locale: "en-AE", quote,
+  }));
+  assert.ok(!html.includes(text.vat.replace("{rate}", "0")));
+  assert.ok(html.includes(new Intl.NumberFormat("en-AE", { style: "currency", currency: "KWD" }).format(12.345)));
+  assert.equal(quote.totals.total, "12.345");
+});
 for (const locale of ["ar", "en"]) test(`${locale} summary uses one inclusive Affiliate discount, authoritative total/due and Loyalty tender`, () => {
   for (const loyalty of [false, true]) {
     const quote = map(fixture(true, loyalty)); const before = JSON.stringify(quote); const text = copy(locale);
@@ -112,7 +126,7 @@ function boundaryHarness(customer) {
 }
 for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} real Quote route/transport preserves identity and multipart serialization`, async () => {
   const { state, POST } = boundaryHarness(customer);
-  const result = await POST(new Request("https://store.invalid/api/checkout/quote?locale=ar", { method: "POST", body: JSON.stringify(request) }));
+  const result = await POST(new Request("https://store.invalid/api/checkout/quote?locale=ar-SA", { method: "POST", body: JSON.stringify(request) }));
   assert.equal(result.status, 200); const quote = await result.json(); assert.equal(quote.totals.affiliateDiscount, "64.00"); assert.ok(!JSON.stringify(quote).includes("synthetic-guest"));
   const wire = state.calls[0]; assert.equal(wire.method, "POST"); assert.equal(wire.headers.get("Authorization"), customer ? "Bearer synthetic-customer" : null); assert.equal(wire.headers.get("X-Cart-Token"), customer ? null : "synthetic-guest");
   assert.equal(wire.headers.get("Accept-Language"), "ar"); assert.equal(wire.headers.get("Content-Type"), null); assert.equal(wire.body.get("shipping_method_id"), "1"); assert.equal(wire.body.get("use_points"), "0"); assert.equal(state.calls.length, 1);
@@ -120,12 +134,12 @@ for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} r
 test("upstream 409 crosses private route and browser boundary without leaking internal errors or retrying", async () => {
   const h = boundaryHarness(false); h.state.status = 409; h.state.payload = { success: false, message: "SQLSTATE PRIVATE", errors: { totals: { affiliate_commission_base: "PRIVATE" } } };
   let browserCalls = 0;
-  const browser = loader({}, { fetch: async (_url, options) => { browserCalls++; return h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en", options)); } });
+  const browser = loader({}, { fetch: async (_url, options) => { browserCalls++; return h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en-SA", options)); } });
   const { checkoutQuoteQueryOptions } = browser("src/features/checkout/api/checkout-query");
-  const options = checkoutQuoteQueryOptions("en", request);
+  const options = checkoutQuoteQueryOptions("en-SA", request);
   await assert.rejects(options.queryFn({ signal: new AbortController().signal }), error => error.status === 409 && error.code === "checkout-changed" && !JSON.stringify(error).includes("PRIVATE"));
   assert.equal(browserCalls, 1); assert.equal(h.state.calls.length, 1); assert.equal(options.retry, false);
-  const response = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en", { method: "POST", body: JSON.stringify(request) }));
+  const response = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en-SA", { method: "POST", body: JSON.stringify(request) }));
   assert.equal(response.headers.get("Cache-Control"), "private, no-store"); assert.deepEqual(await response.json(), { code: "checkout-changed" });
 });
 test("returning from Cart/coupon changes refetches; conflict rejects stale data and explicit retry preserves request", async () => {
@@ -133,7 +147,7 @@ test("returning from Cart/coupon changes refetches; conflict rejects stale data 
   const load = loader({}, { fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return replies.shift(); } });
   const { checkoutQuoteQueryOptions } = load("src/features/checkout/api/checkout-query");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const options = checkoutQuoteQueryOptions("en", request);
+  const options = checkoutQuoteQueryOptions("en-SA", request);
   replies.push(Response.json(map(fixture()))); await client.fetchQuery(options);
   replies.push(Response.json({ code: "checkout-changed" }, { status: 409 }));
   const observer = new QueryObserver(client, options); const stop = observer.subscribe(() => {});

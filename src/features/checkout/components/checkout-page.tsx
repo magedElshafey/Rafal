@@ -528,7 +528,7 @@ export function CheckoutPage({
                 setUsePoints(next);
                 placeMutation.reset();
               }}
-            /> : null}
+            /> : isAuthenticated ? <p role="status" className="rounded-lg bg-gray-50 p-3 type-body-sm text-gray-700">{loyaltyT("saudiOnly")}</p> : null}
             copy={copy.summary}
             hasDestination={hasDestination}
             isLoading={quoteLoading}

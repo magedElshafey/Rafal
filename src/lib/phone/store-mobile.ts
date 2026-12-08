@@ -18,8 +18,12 @@ export function normalizeStoreMobile(value: string, country: CountryCode = "SA")
   return /^5[024568]\d{7}$/.test(national) ? `+971${national}` : null;
 }
 
-export function mobileCountry(value: string): CountryCode {
-  return normalizeStoreMobile(value)?.startsWith("+971") ? "AE" : "SA";
+export function mobileCountry(value: string, fallback: CountryCode = "SA"): CountryCode {
+  // Preserve the explicit calling code while the national number is being edited.
+  const compact = value.trim().replace(/[\s().-]/g, "").replace(/^00/, "+");
+  if (/^\+?971/.test(compact)) return "AE";
+  if (/^\+?966/.test(compact)) return "SA";
+  return fallback;
 }
 
 export const isValidStoreMobile = (value: string) => normalizeStoreMobile(value) !== null;

@@ -86,6 +86,17 @@ function nodes(tree) {
 }
 const checkout = (tree) => nodes(tree).filter((node) => node.type === "button" && node.props.children === copy.checkout);
 
+test("zero-VAT cart omits the VAT row without changing backend totals", () => {
+  const snapshot = structuredClone(cart);
+  snapshot.summary.vat.rate = "0";
+  snapshot.summary.vat.includedAmount = { ...money, amount: "0.00" };
+  const before = JSON.stringify(snapshot.summary.total);
+  const label = "Included tax fixture label";
+  const tree = nodes(harness({ cart: snapshot }).render({ copy: { ...copy, vatIncluded: label } }));
+  assert.equal(tree.some(node => node.props.children === label), false);
+  assert.equal(JSON.stringify(snapshot.summary.total), before);
+});
+
 test("free shipping uses backend remaining and eligibility, independent of inclusive subtotal", () => {
   for (const locale of ["ar", "en"]) {
     for (const qualifies of [false, true]) {

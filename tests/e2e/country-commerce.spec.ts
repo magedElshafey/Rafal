@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.STORE_FOUNDATION_E2E !== "1", "Shared multi-country fixture required");
 test.setTimeout(120_000);
 
-test("shared verified phone, country addresses and historical orders", async ({ page, context }, info) => {
+test("shared verified phone, country addresses and historical orders", async ({ page, context, request }, info) => {
   await context.addCookies([
     { name: "rafal_auth_access_token", value: "rafal-local-customer-901", url: "http://localhost:3100", httpOnly: true },
     { name: "rafal_guest_city_id_SA", value: "1", url: "http://localhost:3100" },
@@ -21,6 +21,14 @@ test("shared verified phone, country addresses and historical orders", async ({ 
   await expect(page).toHaveURL(/\/ae-en\/account\/orders\?.*country=SA/);
   await expect(page.getByText(/SAR/).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("ae-en-sa-history.png"), fullPage: true, caret: "initial" });
+  await page.goto("/ae-en/account/wishlist");
+  await expect(page.getByText("Unavailable in the UAE", { exact: true }).first()).toBeVisible();
+  const headers = { Authorization: "Bearer rafal-local-customer-901", "X-Country-Code": "AE" };
+  expect((await request.post("http://127.0.0.1:3101/cart/items", { headers,
+    data: { city_id: 101, product_variant_id: 1010, quantity: 1, personalization_text: "Demo" },
+  })).ok()).toBe(true);
+  await page.goto("/ae-en/checkout");
+  await expect(page.getByText("Loyalty points can only be used in the Saudi store.", { exact: true })).toBeVisible();
 });
 
 test("UAE purchase, country cart restoration and checkout methods", async ({ page, context }, info) => {

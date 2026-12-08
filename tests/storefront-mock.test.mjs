@@ -3,6 +3,29 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 
+test("dashboard banner edit maps public English artwork and isolates countries", async t => {
+  const request = await startMock(t, "live");
+  const headers = { Authorization: "Bearer rafal-local-staff-2", "X-Country-Code": "AE" };
+  const home = async code => (await (await request("/home", { headers: { "X-Country-Code": code, "X-Locale": "en" } })).json()).data;
+  const sa = await home("SA");
+  const row = (await (await request("/dashboard/banners/2", { headers })).json()).data;
+  assert.ok(row.image_en_url);
+  const form = new FormData();
+  form.set("title[ar]", "Fixture revised"); form.set("title[en]", "Updated UAE banner");
+  form.set("is_active", "1"); form.set("remove_image_en", "1");
+  const changed = await request("/dashboard/banners/2", { method: "PUT", headers, body: form });
+  assert.equal(changed.status, 200);
+  const ae = (await home("AE")).banners.find(row => row.id === 2);
+  assert.equal(ae.title, "Updated UAE banner"); assert.equal(ae.image_url_en, null);
+  assert.deepEqual((await home("SA")).banners, sa.banners);
+  form.set("is_active", "0");
+  assert.equal((await request("/dashboard/banners/2", { method: "PUT", headers, body: form })).status, 200);
+  assert.ok(!(await home("AE")).banners.some(row => row.id === 2));
+  assert.equal((await request("/dashboard/banners/2", { headers: { ...headers, Authorization: "Bearer rafal-local-staff-1" } })).status, 403);
+  // Shared detail is also requested without a country by the existing dashboard service.
+  assert.equal((await request("/dashboard/products/101", { headers: { Authorization: headers.Authorization } })).status, 200);
+});
+
 test("production cannot launch the standalone mock", async () => {
   const child = spawn(process.execPath, ["scripts/storefront-mock.mjs"], {
     env: { ...process.env, NODE_ENV: "production" }, stdio: "ignore",

@@ -598,6 +598,9 @@ test("international phone normalization retains explicit verified identity acros
   assert.equal(normalizeStoreMobile("+966501234567", "AE"), "+966501234567");
   assert.equal(normalizeStoreMobile("+971501234567", "SA"), "+971501234567");
   assert.equal(mobileCountry("+971501234567"), "AE");
+  for (const phone of ["+971", "+971501", "00971501"]) assert.equal(mobileCountry(phone, "SA"), "AE");
+  assert.equal(mobileCountry("+96650", "AE"), "SA");
+  assert.equal(mobileCountry("50", "AE"), "AE");
   for (const phone of ["+971511234567", "+97150123456", "+9715012345678", "+12025550123", "abc", "+966+971501234567"]) {
     assert.equal(normalizeStoreMobile(phone, "AE"), null, phone);
   }

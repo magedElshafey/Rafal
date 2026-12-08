@@ -16,6 +16,7 @@ import { useWishlistMutation } from "@/features/wishlist/hooks/use-wishlist-muta
 import { useWishlistSessionExpiry } from "@/features/wishlist/hooks/use-wishlist-session-expiry";
 import { wishlistInfiniteQueryOptions } from "@/features/wishlist/api/wishlist-query";
 import type { WishlistPage } from "@/features/wishlist/types/wishlist.types";
+import { getStoreRoute } from "@/i18n/routing";
 import { Link } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/api-error";
 import { useRafalToast } from "@/lib/rafal-toast";
@@ -174,7 +175,7 @@ export function WishlistInteractiveGrid({
         products={products}
         ratingLabel={(value) => t("rating", { value })}
         reviewsLabel={(count) => t("reviews", { count })}
-        unavailableLabel={copy.unavailable}
+        unavailableLabel={t(getStoreRoute(locale).country === "AE" ? "unavailableInAE" : "unavailableInSA")}
       />
       {query.isFetchingNextPage ? (
         <div aria-busy="true" aria-label={copy.loadingMore} className="mt-8">

@@ -13,7 +13,7 @@ test("PDP Add uses the coordinator lock in eligibility and the mutation handler"
     "src/features/products/components/product-details/product-purchase-experience.tsx",
   );
   assert.ok(purchase.includes("useBrowsingCity()"));
-  assert.match(purchase, /const canAddToCart =\s*!cityTransitionLocked &&/);
+  assert.match(purchase, /const canAddToCart =\s*!purchaseRestriction &&\s*!cityTransitionLocked &&/);
   assert.match(
     purchase,
     /const handleAddToCart[\s\S]*?if \(\s*cityTransitionLocked \|\|[\s\S]*?mutateAddToCart\(input\)/,
@@ -105,7 +105,8 @@ test("Checkout Place is guarded without coupling quote or destination to Browsin
   const serializer = source(
     "src/features/checkout/api/checkout-place-serializer.ts",
   );
-  assert.match(checkout, /const placeReady = Boolean\(\s*!cityTransitionLocked/);
+  const readiness = checkout.slice(checkout.indexOf("const placeReady = Boolean("), checkout.indexOf("const placeOrder = async"));
+  assert.match(readiness, /!cityTransitionLocked &&/);
   assert.match(
     checkout,
     /const placeOrder = async \(\) => \{[\s\S]*?cityTransitionLocked[\s\S]*?placeMutation\.mutateAsync\(placeRequest\)/,

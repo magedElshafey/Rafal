@@ -1,39 +1,28 @@
-# EPIC-12 Sprint 01 requirements
+# EPIC-12 current requirements — Sprints 01–04
 
-US-110 adds live-country discovery, a country and covered-city picker, and confirmation when an existing shopper changes stores. An explicit store URL takes priority over the mock IP suggestion and main-store default. Confirmation saves the destination city and language. Cancel discards the draft. Necessary preferences are independent of tracking consent.
+Updated 2026-12-08 against User Stories v0.2 and the explicit phone OTP approval. This is the current scope; earlier sprint delivery gates do not override the enabled Sprint 03 commerce flows.
 
-US-111 keeps Arabic and English available in each live store. The approved routes are `/sa-ar`, `/sa-en`, `/ae-ar` and `/ae-en`. Language switching keeps the store and destination. Legacy Saudi routes redirect permanently. Draft and paused stores fall back to the live main store with a localized notice. A distinct pause notice depends on the availability response carrying the provisional `store-paused` code.
+## Approved requirements
 
-The UAE storefront in this sprint covers discovery, location selection and Home. Backend integration remains necessary for transactional journeys, account preference sync, and complete country-specific content projection.
+- US-110: live country and covered-city selection; explicit country URL wins; necessary country/city/language preferences persist independently of tracking consent. SA and AE are currently configured routes. Draft/paused countries are unavailable to shoppers. GeoIP suggestion and account preference synchronization still require backend contracts.
+- US-111/114: Arabic and English per store, RTL/LTR at document level, language switch preserves country and destination; Arabic fallback for missing English text, no Arabic-art fallback for English banners. Shared product/category/review identity; published country CMS content. Shared blog admission is still missing for AE.
+- US-112/157: country eligibility, backend price/tax/sale/stock projection; no exchange conversion or client price authority. Missing/unsupported/unavailable country offers cannot be purchased. Currency-aware formatting supports minor units, but future countries do not gain routes automatically. Historical order amounts stay immutable.
+- US-153: one customer and verified phone across stores, one wishlist membership with country offers, separate country carts/addresses, order history country filter independent of shopping country. Global deletion must account for open orders in every country and analytics erasure once; its multi-country contract is outstanding.
+- US-154: existing guest/authenticated checkout, country-owned address and delivery, backend-advertised payment methods, current authoritative quote and payment result. UAE cannot redeem Saudi loyalty; show the Saudi-only notice. No Mada fallback for UAE. Keep existing uncertain-outcome/duplicate-submit protections; backend owns exactly-once payment/order creation.
+- US-113/155/156: backend/Dashboard own launch checks, assignments, content writes/copy/publication, pricing controls and lifecycle. Storefront consumes the resulting public projection and fails safely. Backend must enforce country ownership and permissions independently of UI.
 
-## Sprint 02 — country catalogue, pricing and availability
+## Authentication correction (explicit approval)
 
-US-112 covers country currency, backend-provided VAT-inclusive prices and personalization fees, and sales limited to their country. Zero and unmapped VAT suppress the VAT label. Currency formatting uses the selected country's minor units. Transactional acceptance for US-112 remains pending Sprint 03.
+Preserve the approved phone OTP architecture, shared server-managed session, verification flows and verified read-only profile phone. The old email OTP instruction is superseded. New phone entry defaults to the selected live SA/AE calling code; normalize +966/+971 numbers to E.164 and retain explicit prefixes while editing or switching stores. Profile completion/update must compare the submitted phone to the verified identity. Email is optional profile/contact data, never a replacement login factor. Backend owns OTP delivery, throttling, global uniqueness and legacy-number migration.
 
-US-157 applies country and city eligibility consistently to Home, listings, category products, search, autocomplete, PDPs and recommendations. A known product unsellable in the selected scope has a localized unavailable state and links to that store's assortment. Unknown slugs use the storefront 404.
+## Design preservation
 
-US-111 adds localized catalogue projection with Arabic fallback and suppresses banners that lack English artwork in English. US-113 continues to exclude draft and paused stores from shopping and SEO. UAE catalogue routes open under the existing multi-country flag. UAE cart, checkout, wishlist and account journeys remain gated.
+Commit 4043426 is the verified pre-EPIC-12 baseline. Existing production components, shell, Home composition, cards, typography, spacing, tokens and responsive behavior remain authoritative. Attached mockups communicate functional additions and are not redesign instructions. Country/city controls, phone calling code, order-country filters, localized unavailability and the UAE loyalty notice are narrow additions. NativeSelect remains the approved default. No new dependencies, component system, state library, authentication architecture or permanent API gateway.
 
-### Continuation acceptance (2026-12-08)
+## Current capability boundary
 
-- Preserved checkpoint `0541295` on `dev`, verified against remote `dev`; no historical diff reapplied.
-- SAR/AED/QAR use two decimal places; KWD/BHD/OMR use three. QAR acceptance does not add QA public routing.
-- Only explicit backend `product-unavailable-in-country` establishes the country-unavailable state. Malformed/mismatched successful projections use the existing safe contract-failure state; transport failures still reach the error boundary.
-- Shared mock lifecycle, sale and eligibility writes now drive shopper projections. Dashboard contracts and fixture limitations are recorded in BACKEND_HANDOFF.md.
-- Automated evidence covers shared identity/different SA–AE prices, independent sales, city filtering, unavailable alternatives, Arabic product fallback, English banner suppression, VAT-zero suppression, UAE purchasing gates and regional SEO. See IMPLEMENTATION.md for exact runs and outstanding QA; this is not a declaration of production readiness.
+SA/AE catalogue, cart, purchase controls, wishlist, profile, addresses, checkout, history and public legal pages are enabled through existing components under the country flag. UAE contact/about/blog/offers/notifications, global settings/deletion and unsupported historical cancellation/return/reorder/review operations remain gated. Saudi loyalty/affiliate flows remain Saudi-only. Do not restore these links without reliable contracts and corresponding route admission.
 
-## Sprint 03 approved correction and delivered scope (2026-12-08)
+## Acceptance boundary
 
-The current explicit approval supersedes the outdated email-OTP sentence in the Sprint 03 brief: **preserve phone OTP**, the existing server-managed session and verification flow, and the verified, read-only profile phone. Do not restore email OTP or create country-specific customer accounts. Email remains optional profile/contact information under the existing contract, not a replacement login factor.
-
-- New phone entry defaults to the active store; the login calling-code selector lists supported live SA/AE stores. Normalize SA (+966) and AE (+971) mobile numbers to E.164, retaining explicit saved international prefixes across stores. Profile completion and profile editing display the verified number read-only; the server compares it with the authenticated identity. Backend OTP eligibility, delivery, throttling and global phone uniqueness remain authoritative.
-- Authentication, profile and wishlist membership are shared. Carts, addresses, offers, shipping, payment eligibility and legal content are country-specific. Switching language does not create a different backend cart. Guest cart cookies remain country-scoped; Saudi legacy-cookie compatibility is retained.
-- UAE purchasing, cart, wishlist, profile, address book, checkout and order history are enabled through existing components. The history country filter is separate from the active shopping store; amounts remain historical snapshots in their original currency. Unsupported routes remain gated.
-- Checkout money remains backend supplied, VAT-inclusive, with no conversion or added frontend tax engine. The existing AED 25 personalization fixture remains unchanged. AED 177.50 is a separate illustrative historical order, not a replacement product price. UAE points are rejected; Saudi loyalty/affiliate capabilities remain Saudi-only. Backend-returned payment methods drive UAE selection; no Mada fallback is advertised there.
-- Account deletion remains one global backend operation; the backend must reject it for open orders in ANY country. No country-specific deletion or mock deletion success is implemented. UAE settings/deletion remains gated pending a reliable contract.
-- Public legal, shipping and return pages now have scoped representative fixtures and links. Existing banners, announcements and Home visual-parity fixtures are preserved. UAE contact/about/blog/offers/notifications and operational return/cancellation/reorder flows remain gated where unsupported. Blog identity must remain shared when that integration is enabled.
-- The attached Sprint 03 screens are functional references. Existing pre-EPIC-12 components, layout, typography and tokens remain the visual baseline. The calling-code control and order-country filter are narrow additions, not a shell or checkout redesign.
-
-### Deferred QA retained
-
-Sale-price isolation, product availability, create-country and permission enforcement remain in the manual backlog. Saudi Arabic hydration has an automated fix and passing Arabic/English purchase checks, but final real-device verification remains pending. Cross-device preferences, GeoIP, consent integrations, real OTP, payments, Odoo and analytics deletion remain integration work. No Sprint 04 work is included.
+[TRACEABILITY.md](TRACEABILITY.md) classifies all 76 numbered criteria across the ten stories. [BACKEND_HANDOFF.md](BACKEND_HANDOFF.md) specifies current consumers and proposed backend extensions. [MANUAL_QA.md](MANUAL_QA.md) carries the deferred Sprint 02/03/04 acceptance backlog. Automated fixture evidence is not live OTP/payment/Odoo/consent acceptance. Manual QA is deferred by explicit user instruction; engineering can finish without claiming release approval.

@@ -32,7 +32,7 @@ export function HomeHero({ banners }: { banners: readonly Banner[] }) {
               {banner.href ? (
                 <Link
                   href={banner.href}
-                  className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="relative block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   {image}
                 </Link>

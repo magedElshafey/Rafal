@@ -17,6 +17,7 @@ import {
 import type { OrderDetails } from "@/features/orders/types/order.types";
 import type { OrderProductReviewCopy } from "@/features/reviews/components/order-product-review-action";
 import { Link } from "@/i18n/navigation";
+import { getStoreRoute } from "@/i18n/routing";
 
 export type OrderDetailsCopy = OrderDetailsContentCopy & Readonly<{
   backToOrders: string;
@@ -47,10 +48,12 @@ export function OrderDetailsView({
   order,
   returnHistory,
 }: OrderDetailsViewProps) {
-  const showReturnAction = canCreateOrderReturn(order);
+  const supportsOrderActions = getStoreRoute(locale).country === "SA" && (!order.countryCode || order.countryCode === "SA");
+  const showReturnAction = supportsOrderActions && canCreateOrderReturn(order);
   const showReturnHistory =
-    isCompletedCustomerOrder(order) && !showReturnAction;
-  const showActions = order.capabilities.canCancel || showReturnAction;
+    supportsOrderActions && isCompletedCustomerOrder(order) && !showReturnAction;
+  const canCancel = supportsOrderActions && order.capabilities.canCancel;
+  const showActions = canCancel || showReturnAction;
 
   return (
     <div className="space-y-5">
@@ -77,7 +80,7 @@ export function OrderDetailsView({
                   orderNumber={order.orderNumber}
                 />
               ) : null}
-              {order.capabilities.canCancel ? (
+              {canCancel ? (
                 <CancelOrderAction
                   copy={copy.cancel}
                   locale={locale}
@@ -96,7 +99,7 @@ export function OrderDetailsView({
         locale={locale}
         order={order}
         productReviewCopy={
-          order.status.trim().toLowerCase() === "delivered"
+          supportsOrderActions && order.status.trim().toLowerCase() === "delivered"
             ? copy.productReview
             : undefined
         }

@@ -123,7 +123,8 @@
       "tender": "Paid using points",
       "due": "Amount due",
       "zeroDue": "Orders fully covered by points are not supported yet. Turn off points to continue.",
-      "reviewQuote": "The points value or order amounts changed. Review the updated summary, then confirm again. No order has been placed."
+      "reviewQuote": "The points value or order amounts changed. Review the updated summary, then confirm again. No order has been placed.",
+      "saudiOnly": "Loyalty points can only be used in the Saudi store."
     },
     "title": "Checkout",
     "payment": {

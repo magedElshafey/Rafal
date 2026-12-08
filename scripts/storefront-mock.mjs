@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { mockCustomerRequest } from "./mock-customer.mjs";
-import { mockHomeContent } from "./mock-home.mjs";
+import { mockHomeContent, mockBannerRecords } from "./mock-home.mjs";
 import { mockCommerceRequest } from "./mock-commerce.mjs";
 import { mockAccountRequest, mockWishlistIds } from "./mock-account.mjs";
 import { mockCheckoutRequest, mockOrdersRequest } from "./mock-checkout.mjs";
@@ -119,13 +119,32 @@ async function dashboard(request, url, language, ok, fail) {
       return ok(managed(country));
     }
   }
+  if (path === "/dashboard/banners" || /^\/dashboard\/banners\/\d+$/.test(path)) {
+    const country = assigned.find(({ code }) => code === request.headers["x-country-code"]);
+    if (!country) return fail(403, "country-not-assigned");
+    const rows = mockBannerRecords(country);
+    if (path === "/dashboard/banners" && method === "GET") return ok(rows, pageMeta(rows.length));
+    const row = rows.find(item => item.id === Number(path.split("/").at(-1)));
+    if (!row) return fail(404, "fixture-banner-not-found");
+    if (method === "GET") return ok(row);
+    if (method === "PUT") {
+      const form = await readBody(request, "multipart/form-data");
+      if (!form.get("title[ar]") || !["0", "1"].includes(form.get("is_active"))) return fail(422, "invalid-fixture-banner");
+      // Image uploads and destination changes are deliberately outside this minimal fixture.
+      if (form.has("image") || form.has("image_en")) return fail(422, "fixture-upload-unimplemented");
+      row.title = { ar: form.get("title[ar]"), en: form.get("title[en]") || "" };
+      row.is_active = form.get("is_active") === "1";
+      if (form.get("remove_image_en") === "1") row.image_en_url = null;
+      return ok(row);
+    }
+  }
   if (path.startsWith("/dashboard/products")) {
     const country = assigned.find(({ code }) => code === request.headers["x-country-code"]);
     const detail = /^\/dashboard\/products\/(\d+)$/.exec(path);
     if (detail && method === "GET") {
-      if (!country) return fail(403, "country-not-assigned");
+      if (request.headers["x-country-code"] && !country) return fail(403, "country-not-assigned");
       const row = mockMarketProduct(Number(detail[1]));
-      return row ? ok(mockDashboardProductDetail(row, country)) : fail(404, "fixture-product-not-found");
+      return row ? ok(mockDashboardProductDetail(row, country ?? assigned[0])) : fail(404, "fixture-product-not-found");
     }
     if (method === "GET" && path === "/dashboard/products") {
       if (!country) return fail(403, "country-not-assigned");

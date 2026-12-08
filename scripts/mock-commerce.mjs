@@ -25,7 +25,7 @@ export async function mockCommerceRequest(request, url, context, readBody, ok, f
   const body = mutation && !["DELETE"].includes(method) && path !== "/cart/merge"
     ? await readBody(request, "application/json") : {};
   if (body.city_id && !cityRows.some(({ id }) => id === body.city_id)) { fail(422, "city-country-mismatch"); return true; }
-  const selectedCity = body.recipient?.city_id ?? body.city_id ?? city?.id;
+  const selectedCity = body.recipient?.city_id ?? body.city_id ?? state.gift.recipient?.city?.id ?? city?.id;
   if (selectedCity) catalogue = createMockCatalogue(context.countries, country, context.language, selectedCity);
   if (path === "/cart/items" && method === "POST") {
     const product = catalogue.products.find(row => row.variants.some(variant => variant.id === body.product_variant_id));

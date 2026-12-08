@@ -145,6 +145,12 @@ test("Order details renders cancellation only when can_cancel maps to true", () 
 
   assert.ok(!hidden.includes("cancel-action"));
   assert.ok(available.includes("cancel-action"));
+  for (const locale of ["en-SA", "en-AE"]) {
+    const historical = { ...order(true), countryCode: "AE" };
+    const markup = renderToStaticMarkup(React.createElement(OrderDetailsView, { copy, locale, order: historical }));
+    assert.ok(!markup.includes("cancel-action"));
+    assert.ok(!markup.includes("return-action"));
+  }
 });
 
 test("Cancellation client uses one empty-body POST and does not retry a failure", async () => {

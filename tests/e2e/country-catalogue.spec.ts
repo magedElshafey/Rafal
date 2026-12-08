@@ -17,7 +17,7 @@ test("representative Home fixtures preserve shared sections across stores and la
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/${prefix}`);
     await expect(page.locator("html")).toHaveAttribute("dir", prefix.endsWith("ar") ? "rtl" : "ltr");
-    await expect(page.locator('img[src*="editorial-placeholder"]')).toHaveCount(prefix.endsWith("en") ? 3 : 0);
+    await expect(page.locator('img[src*="editorial-placeholder"]')).toHaveCount(prefix === "sa-en" ? 4 : prefix === "ae-en" ? 3 : 0);
     await expect(page.getByText(prefix.endsWith("ar") ? "عميل تجريبي 1" : "Demo customer 1", { exact: true })).toBeVisible();
     await expect(page.locator('img[src*="loyalty-banner"]')).toHaveCount(prefix === "sa-ar" ? 1 : 0);
     // Trigger the established below-fold progressive reveals before capture.
@@ -91,7 +91,8 @@ test("country-unavailable PDP, discovery filters, and city assortment", async ({
   await page.reload();
   await expect(page.getByRole("heading", { name: /not available in United Arab Emirates/ })).toBeVisible();
   await page.goto("/ae-en/checkout");
-  await expect(page).toHaveURL(/\/ae-en\?store-notice=foundation$/);
+  await expect(page).toHaveURL(/\/ae-en\/checkout$/);
+  await expect(page.getByRole("heading", { name: "Checkout", exact: true })).toBeVisible();
 });
 
 test("regional SEO, English artwork fallback and mobile RTL catalogue", async ({ page }) => {
@@ -105,9 +106,11 @@ test("regional SEO, English artwork fallback and mobile RTL catalogue", async ({
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "test-results/uae-pdp-desktop.png", fullPage: true, caret: "initial" });
   const structured = await page.locator('script[type="application/ld+json"]').allTextContents();
-  expect(structured.join(" ")).not.toContain('"offers"');
+  const productSchema = structured.map(value => JSON.parse(value)).find(value => value["@type"] === "Product");
+  expect(productSchema.offers.priceCurrency).toBe("AED");
+  expect(productSchema.offers.lowPrice).toBe(157.5);
   await expect(page.getByText(/Tabby|Tamara|loyalty points/i)).toHaveCount(0);
-  expect(cartRequests).toEqual([]);
+  expect(cartRequests.every(url => new URL(url).searchParams.get("locale") === "en-AE")).toBe(true);
   await page.goto("/ae-en");
   await expect(page.locator('img[src*="hero-01"]')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });

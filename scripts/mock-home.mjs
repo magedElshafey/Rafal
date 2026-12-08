@@ -1,18 +1,26 @@
 // Synthetic visual coverage only. Uses existing assets and Home response fields.
+const bannersByCountry = new Map();
+export function mockBannerRecords(country) {
+  if (!bannersByCountry.has(country.code)) {
+    const positions = ['hero', 'hero', 'men', 'gifts', ...(country.code === 'SA' ? ['loyalty'] : [])];
+    const images = ['/images/hero-01.png', country.code === 'SA' ? '/images/hero-02.png' : '/images/hero-03.png', '/images/home/mens-banner.png', '/images/home/gifts-banner.png', '/images/home/loyalty-banner.png'];
+    bannersByCountry.set(country.code, positions.map((position, i) => ({
+      id: i + 1, position, placement: 'home', platform: 'both', title: country.name,
+      image_url: images[i], image_en_url: i ? '/images/editorial-placeholder.svg' : null,
+      is_active: true, sort_order: i + 1, link_url: null, product_id: null, category_id: 1,
+      starts_at: null, ends_at: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    })));
+  }
+  return bannersByCountry.get(country.code);
+}
 export function mockHomeContent(country, language, catalogue) {
   const localized = (ar, en) => language === "ar" ? ar : en;
-  const banner = (id, position, asset, english = false) => ({ id, position,
-    title: `${country.name[language]} — ${localized("مجموعة الهدايا التجريبية", "Demo gift collection")}`,
-    image_url: asset, image_url_en: english ? "/images/editorial-placeholder.svg" : null,
-    sort_order: id, link_url: null, category_id: 1, category_slug: "jewelry" });
   return {
-    banners: [
-      banner(1, "hero", "/images/hero-01.png"), // Arabic-only suppression fixture.
-      banner(2, "hero", country.code === "SA" ? "/images/hero-02.png" : "/images/hero-03.png", true),
-      banner(3, "men", "/images/home/mens-banner.png", true),
-      banner(4, "gifts", "/images/home/gifts-banner.png", true),
-      ...(country.code === "SA" ? [banner(5, "loyalty", "/images/home/loyalty-banner.png")] : []),
-    ],
+    banners: mockBannerRecords(country).filter(row => row.is_active).map(row => ({
+      id: row.id, position: row.position, title: row.title[language] || row.title.ar,
+      image_url: row.image_url, image_url_en: row.image_en_url,
+      sort_order: row.sort_order, link_url: row.link_url, category_id: row.category_id, category_slug: 'jewelry',
+    })),
     categories: catalogue.categories,
     new_arrivals: catalogue.products,
     featured: catalogue.products.slice(0, 3),

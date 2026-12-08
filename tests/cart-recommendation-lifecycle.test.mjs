@@ -268,7 +268,7 @@ test("private route metadata is server validated; ordinary guest Cart reads rema
   try {
     const cartRoute = h.load("src/app/api/cart/route").GET;
     const recommendationsRoute = h.load("src/app/api/cart/recommendations/route").GET;
-    const request = (reconcile = false) => new Request("https://store.test/api/cart?locale=en&cityId=1", { headers: reconcile ? { "X-Recommendation-Reconcile": "1" } : {} });
+    const request = (reconcile = false) => new Request("https://store.test/api/cart?locale=en-SA&cityId=1", { headers: reconcile ? { "X-Recommendation-Reconcile": "1" } : {} });
     assert.equal((await cartRoute(request(true))).headers.get("X-Rafal-Account-Id"), "account-1");
     assert.equal((await recommendationsRoute(request())).headers.get("X-Rafal-Account-Id"), "account-1");
     h.state.user = null;
@@ -282,7 +282,7 @@ test("Cart read supplies the configured quantity limit and isolates settings fai
   const h = harness();
   try {
     const get = h.load("src/app/api/cart/route").GET;
-    const request = () => new Request("https://store.test/api/cart?locale=en");
+    const request = () => new Request("https://store.test/api/cart?locale=en-SA");
     assert.equal((await (await get(request())).json()).maxCartItemQuantity, 7);
     h.state.settingsFail = true;
     const response = await get(request());
@@ -291,7 +291,7 @@ test("Cart read supplies the configured quantity limit and isolates settings fai
     assert.equal(data.maxCartItemQuantity, null);
     assert.deepEqual(data.lines, snapshot.lines);
     const reads = h.state.settingsReads;
-    assert.equal((await get(new Request("https://store.test/api/cart?locale=en&cityId=1"))).status, 200);
+    assert.equal((await get(new Request("https://store.test/api/cart?locale=en-SA&cityId=1"))).status, 200);
     assert.equal(h.state.settingsReads, reads);
   } finally { h.close(); }
 });
@@ -323,7 +323,7 @@ test("Guest activation needs fresh mode evidence and preserves loading, empty, a
 test("Guest requests cannot fall back to authenticated or tokenless identity on either private route", async () => {
   const h = harness();
   try {
-    const request = () => new Request("https://store.test/api/cart?locale=en&cityId=1", {
+    const request = () => new Request("https://store.test/api/cart?locale=en-SA&cityId=1", {
       headers: { "X-Recommendation-Reconcile": "1", "X-Rafal-Cart-Mode": "guest" },
     });
     for (const route of ["src/app/api/cart/route", "src/app/api/cart/recommendations/route"]) {
