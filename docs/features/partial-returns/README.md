@@ -4,6 +4,8 @@ Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-R
 
 **Storefront Phase 00 is complete. Phase 01 is pending shared API contract design and approval. Feature implementation has not started under this request.**
 
+Phase 01-A review artifact: [shared API contract draft](api-contract.md), **PR-API-0.1.0-draft — PROPOSED — NOT APPROVED FOR IMPLEMENTATION**. Independent review and approval are pending; Phase 02 has not started.
+
 Partial Returns extends Phase 1 returns to whole orders, individual order lines and subsets of units. Each order can have multiple sequential returns, with only one open at a time. Returns have independent identities/lifecycles; historical paid amounts govern refunds. The requirements cover Storefront, Dashboard, warehouse and backend, not just the customer UI.
 
 ## Documentation index
