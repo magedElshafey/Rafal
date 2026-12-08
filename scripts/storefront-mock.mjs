@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
-import { createMockCatalogue, listMockProducts } from "./mock-catalogue.mjs";
+import { mockHomeContent, mockEmptySaudiCart } from "./mock-home.mjs";
+import { createMockCatalogue, listMockProducts, mockMarketProduct, mockProductAvailability,
+  setMockProductAvailability, mockCountryPrices, setMockSale, mockDashboardProducts, mockDashboardProductDetail } from "./mock-catalogue.mjs";
 
 if (process.env.NODE_ENV === "production") throw new Error("Development mock only.");
 const port = Number(process.env.RAFAL_MOCK_PORT ?? 3111);
@@ -44,6 +46,11 @@ const orders = new Map(countries.map(({ code, currency }, index) => {
   return [code, order];
 }));
 const pageMeta = (total) => ({ current_page: 1, last_page: 1, per_page: 15, total });
+const permissions = (admin) => admin.id === 2 ? ["countries.manage"] : [];
+const managed = (country) => ({ ...country, odoo: { has_company: country.code !== "QA", mapping_complete: country.code !== "QA",
+  vat_registration_number: country.code === "QA" ? null : "FIXTURE-ONLY", vat_inclusive: country.code === "QA" ? null : true, warning: null } });
+const qatar = { code: "QA", name: { ar: "قطر", en: "Qatar" }, currency: "QAR", currency_decimals: 2,
+  dial_code: "+974", status: "draft", is_main: false, vat_rate: null, languages: ["ar", "en"] };
 
 async function readBody(request, type) {
   const contentType = request.headers["content-type"] ?? "";
@@ -70,18 +77,84 @@ async function dashboard(request, url, language, ok, fail) {
     const form = await readBody(request, "multipart/form-data");
     const admin = [...staff.values()].find((row) => row.id <= 3 && row.email === form.get("email"));
     if (!admin || form.get("password") !== "rafal-local-only") return fail(401, "invalid-fixture-credentials");
-    return ok({ admin, token: `rafal-local-staff-${admin.id}`, roles: admin.roles, permissions: [] });
+    return ok({ admin, token: `rafal-local-staff-${admin.id}`, roles: admin.roles, permissions: permissions(admin) });
   }
   const token = /^Bearer rafal-local-staff-([123])$/.exec(request.headers.authorization ?? "");
   const admin = token && staff.get(Number(token[1]));
   if (!admin) return fail(401, "fixture-auth-required");
   const assigned = allowedCountries(admin);
   if (method === "GET" && path === "/dashboard/auth/profile") {
-    return ok({ admin, roles: admin.roles, permissions: [], country_access: admin.country_access,
+    return ok({ admin, roles: admin.roles, permissions: permissions(admin), country_access: admin.country_access,
       assigned_countries: assigned, default_country_code: assigned[0]?.code ?? null });
   }
   if (!assigned.length) return fail(403, "country-access-required");
-  if (method === "GET" && path === "/dashboard/countries") return ok(countries);
+  if (path === "/dashboard/countries" && method === "GET") return ok(countries.map(managed));
+  if (path.startsWith("/dashboard/countries")) {
+    if (!permissions(admin).includes("countries.manage")) return fail(403, "country-management-required");
+    if (path === "/dashboard/countries/supported" && method === "GET") return ok([...countries.filter(({ code }) => code !== "QA"), qatar]);
+    if (path === "/dashboard/countries" && method === "POST") {
+      const body = await readBody(request, "application/json");
+      if (body?.code !== "QA") return fail(422, "unsupported-fixture-country");
+      if (countries.some(({ code }) => code === "QA")) return fail(409, "country-already-exists");
+      countries.push({ ...qatar });
+      return ok(managed(countries.at(-1)));
+    }
+    const match = /^\/dashboard\/countries\/([A-Z]{2})(?:\/(launch-checklist|launch|pause|resume))?$/.exec(path);
+    const country = countries.find(({ code }) => code === match?.[1]);
+    if (!country) return fail(404, "fixture-country-not-found");
+    const command = match[2];
+    if (method === "GET" && !command) return ok(managed(country));
+    if (method === "GET" && command === "launch-checklist") return ok({ eligible_to_launch: country.code !== "QA",
+      items: country.code === "QA" ? [{ code: "mapping", description: "Fixture mapping pending", state: "fail", severity: "blocking" }]
+        : [{ code: "feed", description: "Fixture feed pending", state: "fail", severity: "warning" }] });
+    if (method === "POST" && ["launch", "pause", "resume"].includes(command)) {
+      const body = await readBody(request, "application/json");
+      if (command === "pause" && (typeof body?.reason !== "string" || body.reason.trim().length < 10 || body.reason.trim().length > 250)) return fail(422, "invalid-pause-reason");
+      if (country.is_main || country.code === "QA" || country.status !== ({ launch: "draft", pause: "live", resume: "paused" })[command]) return fail(422, "invalid-fixture-transition");
+      country.status = command === "pause" ? "paused" : "live";
+      return ok(managed(country));
+    }
+  }
+  if (path.startsWith("/dashboard/products")) {
+    const country = assigned.find(({ code }) => code === request.headers["x-country-code"]);
+    const detail = /^\/dashboard\/products\/(\d+)$/.exec(path);
+    if (detail && method === "GET") {
+      if (!country) return fail(403, "country-not-assigned");
+      const row = mockMarketProduct(Number(detail[1]));
+      return row ? ok(mockDashboardProductDetail(row, country)) : fail(404, "fixture-product-not-found");
+    }
+    if (method === "GET" && path === "/dashboard/products") {
+      if (!country) return fail(403, "country-not-assigned");
+      const rows = mockDashboardProducts(country).filter((row) =>
+        (url.searchParams.get("missing_price") !== "1" || row.country_offer.state === "missing_price") &&
+        (!url.searchParams.get("search") || `${row.sku} ${row.name.ar} ${row.name.en}`.toLowerCase().includes(url.searchParams.get("search").toLowerCase())));
+      return ok(rows, pageMeta(rows.length));
+    }
+    const match = /^\/dashboard\/products\/(\d+)(?:\/variants\/(\d+))?\/(country-availability|country-prices|country-sale-price)$/.exec(path);
+    const row = mockMarketProduct(Number(match?.[1]));
+    if (!row) return fail(404, "fixture-product-not-found");
+    if (match[3] === "country-availability" && !match[2]) {
+      if (method === "GET") return ok(mockProductAvailability(row));
+      if (method === "PUT") {
+        const body = await readBody(request, "application/json");
+        if (body?.mode !== "all" && !(body?.mode === "specific" && Array.isArray(body.country_codes) && body.country_codes.length && body.country_codes.every((code) => countries.some((item) => item.code === code)))) return fail(422, "invalid-product-availability");
+        setMockProductAvailability(row, body.mode === "all" ? { mode: "all" } : { mode: "specific", country_codes: [...new Set(body.country_codes)] });
+        return ok(mockProductAvailability(row));
+      }
+    }
+    if (method === "GET" && match[3] === "country-prices" && !match[2]) return ok(mockCountryPrices(row, assigned));
+    if (method === "PUT" && match[3] === "country-sale-price") {
+      if (!country) return fail(403, "country-not-assigned");
+      const variantId = match[2] ? Number(match[2]) : null;
+      const offer = mockCountryPrices(row, [country]).find((offer) => variantId === null || offer.variant_id === variantId);
+      if (!offer || offer.state !== "available") return fail(422, "unavailable-fixture-offer");
+      const body = await readBody(request, "application/json");
+      if (!body || !(body.sale_price === null || (typeof body.sale_price === "string" && /^\d{1,14}(?:\.\d{1,2})?$/.test(body.sale_price) && Number(body.sale_price) < Number(offer.regular_price))) ||
+        !(body.sale_expires_at === null || (typeof body.sale_expires_at === "string" && Number.isFinite(Date.parse(body.sale_expires_at))))) return fail(422, "invalid-fixture-sale");
+      setMockSale(row, country.code, variantId, { sale_price: body.sale_price, sale_expires_at: body.sale_expires_at });
+      return ok(null);
+    }
+  }
   if (method === "GET" && path === "/dashboard/admins") return ok([...staff.values()], pageMeta(staff.size));
   if (method === "GET" && path === "/dashboard/roles") return ok([{ id: 1, name: "Super Admin", permissions: [] }], pageMeta(1));
   const staffMatch = /^\/dashboard\/admins\/(\d+)$/.exec(path);
@@ -174,13 +247,14 @@ const server = createServer(async (request, response) => {
   const country = countries.find((item) => item.code === code && item.status === "live");
   if (!country) return fail(404, countries.some((item) => item.code === code && item.status === "paused")
     ? "store-paused" : "store-unavailable");
-  const cityRows = cities[code].map((city) => ({
+  const cityRows = (cities[code] ?? []).map((city) => ({
     id: city.id, name: city[language], region_id: city.id, country_code: code, is_active: true, is_covered: true,
   }));
   if (cityRoute) return ok(cityRows);
   const city = cityRows.find((item) => String(item.id) === url.searchParams.get("city_id"));
   if (!city && url.searchParams.has("city_id")) return fail(422, "city-country-mismatch");
   const catalogue = createMockCatalogue(countries, country, language, city?.id);
+  if (url.pathname === "/cart") return code === "SA" ? ok(mockEmptySaudiCart(city)) : fail(403, "store-feature-unavailable");
   if (url.pathname === "/products") {
     const list = listMockProducts(catalogue.products, url.searchParams);
     return ok(list.rows, list.meta);
@@ -189,7 +263,7 @@ const server = createServer(async (request, response) => {
   if (productPath) {
     let slug;
     try { slug = decodeURIComponent(productPath[1]); } catch { return fail(404, "product-not-found"); }
-    if (productPath[2] === "reviews" && catalogue.products.some(({ id }) => String(id) === slug)) {
+    if (productPath[2] === "reviews" && mockMarketProduct(Number(slug))) {
       return ok({ summary: { average: 0, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }, reviews: [] }, pageMeta(0));
     }
     if (!catalogue.exists(slug)) return fail(404, "product-not-found");
@@ -201,19 +275,20 @@ const server = createServer(async (request, response) => {
     return product ? ok(product) : fail(404, "product-unavailable-in-country");
   }
   if (url.pathname === "/settings/public") return ok({ currency: country.currency, vat_rate: country.vat_rate,
-    free_shipping_enabled: false, free_shipping_threshold: null, gift_wrap_enabled: false, gift_wrap_fee: 0,
+    free_shipping_enabled: code === "SA", free_shipping_threshold: code === "SA" ? 200 : null, gift_wrap_enabled: false, gift_wrap_fee: 0,
     max_addresses_per_user: 5, max_cart_item_quantity: 10, otp_resend_cooldown_seconds: 60 });
   if (url.pathname === "/home") {
     return ok({
       location: { in_coverage: !!city, city: city ? { id: city.id, name: city.name } : null,
         region: city ? { id: city.region_id, name: city.name } : null, warehouse_id: city?.id ?? null, message: null },
-      banners: [{ id: 1, title: country.name[language], image_url: "/images/hero-01.png", link_url: null, sort_order: 0, position: "hero" }],
-      categories: catalogue.categories, new_arrivals: catalogue.products, featured: catalogue.products.slice(0, 3),
-      why_rafal: [{ key: "store", title: country.name, subtitle: country.name, icon_url: null }],
+      ...mockHomeContent(country, language, catalogue),
     });
   }
   if (url.pathname === "/categories") return ok(catalogue.categories, pageMeta(catalogue.categories.length));
-  if (url.pathname === "/categories/jewelry") return ok(catalogue.categories[0]);
+  if (url.pathname.startsWith("/categories/")) {
+    const category = catalogue.categories.find(({ slug }) => url.pathname === `/categories/${slug}`);
+    return category ? ok(category) : fail(404, "category-not-found");
+  }
   if (url.pathname === "/auth/me") return fail(401, "mock-auth-unavailable");
   return fail(404, "mock-endpoint-unimplemented");
 });

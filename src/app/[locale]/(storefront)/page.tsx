@@ -88,7 +88,7 @@ const HomePage = async () => {
       <WhyRafalSection items={home.whyRafal} />
       <TestimonialsSection testimonials={home.testimonials} />
       <ShopByDepartmentSection categories={home.categories} />
-      <LoyaltyPromoBanner banners={home.banners.loyalty} />
+      {route.country === mainStoreCode && <LoyaltyPromoBanner banners={home.banners.loyalty} />}
     </div>
   );
 };

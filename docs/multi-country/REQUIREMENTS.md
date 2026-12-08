@@ -13,3 +13,11 @@ US-112 covers country currency, backend-provided VAT-inclusive prices and person
 US-157 applies country and city eligibility consistently to Home, listings, category products, search, autocomplete, PDPs and recommendations. A known product unsellable in the selected scope has a localized unavailable state and links to that store's assortment. Unknown slugs use the storefront 404.
 
 US-111 adds localized catalogue projection with Arabic fallback and suppresses banners that lack English artwork in English. US-113 continues to exclude draft and paused stores from shopping and SEO. UAE catalogue routes open under the existing multi-country flag. UAE cart, checkout, wishlist and account journeys remain gated.
+
+### Continuation acceptance (2026-12-08)
+
+- Preserved checkpoint `0541295` on `dev`, verified against remote `dev`; no historical diff reapplied.
+- SAR/AED/QAR use two decimal places; KWD/BHD/OMR use three. QAR acceptance does not add QA public routing.
+- Only explicit backend `product-unavailable-in-country` establishes the country-unavailable state. Malformed/mismatched successful projections use the existing safe contract-failure state; transport failures still reach the error boundary.
+- Shared mock lifecycle, sale and eligibility writes now drive shopper projections. Dashboard contracts and fixture limitations are recorded in BACKEND_HANDOFF.md.
+- Automated evidence covers shared identity/different SA–AE prices, independent sales, city filtering, unavailable alternatives, Arabic product fallback, English banner suppression, VAT-zero suppression, UAE purchasing gates and regional SEO. See IMPLEMENTATION.md for exact runs and outstanding QA; this is not a declaration of production readiness.

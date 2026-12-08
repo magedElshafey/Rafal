@@ -1,5 +1,5 @@
 export const legacyCatalogueCurrency = "SAR";
-const supportedCurrencies = new Set(["SAR", "AED", "KWD", "BHD", "OMR"]);
+const supportedCurrencies = new Set(["SAR", "AED", "QAR", "KWD", "BHD", "OMR"]);
 
 export function isCatalogueCurrency(value: unknown): value is string {
   return typeof value === "string" && supportedCurrencies.has(value);

@@ -11,6 +11,7 @@ import {
   parseProductDetailsResponse,
   parseProductListResponse,
   parseProductRecommendationsResponse,
+  ProductContractError,
 } from "@/features/products/api/parse-product-dto";
 import {
   createProductListQuery,
@@ -18,7 +19,6 @@ import {
 } from "@/features/products/api/product-api-query";
 import { optionalAuthProductRead } from "@/features/products/api/optional-auth-product-read";
 import { getStoreRoute } from "@/i18n/routing";
-import { ApiError } from "@/lib/api/api-error";
 import type { ProductDto } from "./product-dto";
 import { resolveStoreContext } from "@/features/location/api/store-directory";
 
@@ -90,7 +90,10 @@ export async function getProductBySlugDto({
 
   const response = parseProductDetailsResponse(payload);
   if (!(await storeMatcher(locale))(response.data) || (response.data.country_code && !response.data.variants.length)) {
-    throw new ApiError({ status: 404, code: "product-unavailable-in-country", message: "Product unavailable in this store." });
+    // Only an explicit backend unavailability response establishes country
+    // eligibility. A mismatched or malformed successful projection is a
+    // contract failure, not evidence that the product is disabled here.
+    throw new ProductContractError("response.data", "matching country, currency and valid sellable variants");
   }
   return response;
 }

@@ -74,6 +74,9 @@ function loadSource(relativePath) {
         return loadSource("src/features/products/api/parse-product-dto").parseProductDetailsResponse(response);
       },
     };
+    if (specifier === "@/features/products/api/optional-auth-product-read") return {
+      optionalAuthProductRead: async () => { if (sourceError) throw sourceError; return response; },
+    };
     if (specifier === "@/features/products/api/get-catalogue-products.client") return {};
     if (specifier === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => ({ data: { lines: [] } }) };
     if (specifier === "@/features/cart/api/cart-query") return { currentCartQueryOptions: () => ({}), currentCartQueryKey: () => ["cart"] };
@@ -84,7 +87,8 @@ function loadSource(relativePath) {
     if (specifier === "@/features/auth/server/auth-boundary") return { getCurrentUser: async () => null };
     if (specifier === "@/config/server-env") return { serverEnv: { siteUrl: new URL("https://rafal.shop"), apiBaseUrl: new URL("https://api.rafal.shop/api/v1") } };
     if (specifier === "@/lib/seo/alternates") return { getLocalizedAlternates: () => ({}) };
-    if (specifier === "@/features/location/api/store-directory") return { storeDirectoryEnabled: false };
+    if (specifier === "@/features/location/api/store-directory") return { storeDirectoryEnabled: false,
+      resolveStoreContext: async () => ({ store: { currency: "AED" } }) };
     if (specifier === "@/i18n/navigation") return { useRouter: () => ({}), Link: ({ children }) => React.createElement("a", null, children) };
     if (specifier.startsWith("@/components/") || specifier.startsWith("@/features/reviews/") || specifier.startsWith("@/features/wishlist/")) return visualStub;
     if (specifier.startsWith("@/features/products/components/") &&
@@ -107,17 +111,45 @@ const { ProductPurchaseExperience } = loadSource("src/features/products/componen
 const { ProductPurchasePanel } = loadSource("src/features/products/components/product-details/product-purchase-panel");
 const { resolveProductVariant } = loadSource("src/features/products/utils/product-variant-resolver");
 const { assertProductConfiguration } = loadSource("src/features/products/utils/assert-product-configuration");
-const { catalogueMoneyFormatter } = loadSource("src/features/products/utils/catalogue-money");
+const { catalogueMoneyFormatter, isCatalogueCurrency } = loadSource("src/features/products/utils/catalogue-money");
 const { catalogueProductsQuery } = loadSource("src/features/products/api/catalogue-products-query");
 const { productSearchAutocompleteQuery } = loadSource("src/features/search/api/product-search-autocomplete-query");
 
 test("catalogue currencies format their ISO minor units without adding VAT", () => {
+  for (const currency of ["SAR", "AED", "QAR"]) {
+    assert.ok(isCatalogueCurrency(currency));
+    assert.equal(catalogueMoneyFormatter("en", currency).formatToParts(15.5).find(({ type }) => type === "fraction").value, "50");
+  }
   for (const currency of ["KWD", "BHD", "OMR"]) {
     const formatter = catalogueMoneyFormatter("en-AE", currency);
     assert.equal(formatter.formatToParts(15.125).find(({ type }) => type === "fraction").value, "125");
   }
   assert.match(catalogueMoneyFormatter("en-AE", "AED").format(157.5), /^AED\s157\.50$/);
   assert.match(catalogueMoneyFormatter("ar-AE", "AED").format(157.5), /١٥٧٫٥٠/);
+});
+
+test("scoped PDP distinguishes broken projections from explicit country unavailability", async () => {
+  const previousFlag = process.env.RAFAL_MULTI_COUNTRY;
+  const previousResponse = response;
+  const { getProductBySlugDto } = loadSource("src/features/products/api/product-api.server");
+  const { ProductContractError } = loadSource("src/features/products/api/parse-product-dto");
+  const { ApiError } = loadSource("src/lib/api/api-error");
+  process.env.RAFAL_MULTI_COUNTRY = "1";
+  const ae = { code: "AE", status: "live", currency: "AED", vat_rate: 5 };
+  const product = createMockCatalogue([ae], ae, "en", 101).find("silver-name-necklace");
+  try {
+    for (const data of [{ ...product, country_code: "SA" }, { ...product, currency: "SAR" }, { ...product, variants: [{}] }]) {
+      response = { success: true, message: "Fixture", data };
+      await assert.rejects(getProductBySlugDto({ slug: product.slug, locale: "en-AE" }), ProductContractError);
+    }
+    sourceError = new ApiError({ status: 404, code: "product-unavailable-in-country", message: "Unavailable" });
+    await assert.rejects(getProductBySlugDto({ slug: product.slug, locale: "en-AE" }), (error) => error === sourceError);
+  } finally {
+    response = previousResponse;
+    sourceError = null;
+    if (previousFlag === undefined) delete process.env.RAFAL_MULTI_COUNTRY;
+    else process.env.RAFAL_MULTI_COUNTRY = previousFlag;
+  }
 });
 
 test("catalogue and autocomplete keys isolate countries, languages and cities", () => {

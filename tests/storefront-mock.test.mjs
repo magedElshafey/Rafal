@@ -11,6 +11,34 @@ test("production cannot launch the standalone mock", async () => {
   assert.equal(code, 1);
 });
 
+test("visual fixtures exercise Home sections and Saudi cart reads without enabling mutations", async (t) => {
+  const request = await startMock(t, "live");
+  for (const code of ["SA", "AE"]) {
+    const headers = { "X-Country-Code": code, "X-Locale": "en" };
+    const { data } = await (await request("/home", { headers })).json();
+    assert.equal(data.categories.length, 4);
+    assert.equal(data.why_rafal.length, 3);
+    assert.equal(data.testimonials.length, 3);
+    assert.ok(data.testimonials.every(({ name }) => name.startsWith("Demo customer")));
+    assert.ok(data.banners.some(({ image_url_en }) => image_url_en === null));
+    assert.ok(data.banners.some(({ image_url_en }) => image_url_en));
+    assert.equal(data.banners.some(({ position }) => position === "loyalty"), code === "SA");
+    assert.ok(data.featured.every(({ country_code }) => country_code === code));
+    for (const category of data.categories) assert.equal((await request(`/categories/${category.slug}`, { headers })).status, 200);
+  }
+  for (const language of ["ar", "en"]) {
+    const response = await request("/cart?city_id=1", { headers: { "X-Locale": language } });
+    assert.equal(response.status, 200);
+    const { data } = await response.json();
+    assert.equal(data.items_count, 0);
+    assert.equal(data.totals.currency, "SAR");
+    assert.equal(data.city.id, 1);
+    assert.equal(data.token, undefined);
+  }
+  assert.equal((await request("/cart", { headers: { "X-Country-Code": "AE" } })).status, 403);
+  assert.equal((await request("/cart/items", { method: "POST" })).status, 405);
+});
+
 async function startMock(t, status) {
   const child = spawn(process.execPath, ["scripts/storefront-mock.mjs"], {
     env: { ...process.env, NODE_ENV: "development", RAFAL_MOCK_PORT: "0", RAFAL_MOCK_UAE_STATUS: status },
@@ -30,6 +58,56 @@ async function startMock(t, status) {
   assert.ok(base);
   return (path, options) => fetch(base + path, options);
 }
+
+test("dashboard market writes update shopper projections without leaking into Saudi pricing", async (t) => {
+  const request = await startMock(t, "live");
+  const headers = { Authorization: "Bearer rafal-local-staff-2", "X-Country-Code": "AE", "Content-Type": "application/json" };
+  const read = async (path, options) => {
+    const response = await request(path, options);
+    assert.equal(response.status, 200, path);
+    return (await response.json()).data;
+  };
+  const write = (path, body, method = "PUT") => read(path, { headers, method, body: JSON.stringify(body) });
+  const ae = { headers: { "X-Country-Code": "AE", "X-Locale": "en" } };
+  const sa = { headers: { "X-Country-Code": "SA" } };
+  const pdp = "/products/silver-name-necklace";
+  assert.deepEqual((await read("/dashboard/auth/profile", { headers })).permissions, ["countries.manage"]);
+  assert.deepEqual((await read("/dashboard/auth/profile", { headers: { Authorization: "Bearer rafal-local-staff-1" } })).permissions, []);
+  assert.equal((await request("/dashboard/countries/AE/pause", { method: "POST", headers: { ...headers, Authorization: "Bearer rafal-local-staff-1" }, body: JSON.stringify({ reason: "Planned store maintenance" }) })).status, 403);
+  await write("/dashboard/countries/AE/pause", { reason: "Planned store maintenance" }, "POST");
+  assert.deepEqual((await read("/countries")).map(({ code }) => code), ["SA"]);
+  assert.equal((await request(pdp, ae)).status, 404);
+  await write("/dashboard/countries/AE/resume", {}, "POST");
+  assert.deepEqual((await read("/countries")).map(({ code }) => code), ["SA", "AE"]);
+  await write("/dashboard/products/101/country-sale-price", { sale_price: "145.00", sale_expires_at: null });
+  assert.equal((await read(pdp, ae)).variants[0].discounted_price_incl_vat, "145.00");
+  assert.equal((await read(pdp, sa)).variants[0].discounted_price_incl_vat, null);
+  assert.equal((await read(pdp, sa)).variants[0].effective_price_incl_vat, "161.00");
+  await write("/dashboard/products/101/variants/1011/country-sale-price", { sale_price: "140.00", sale_expires_at: null });
+  assert.deepEqual((await read(pdp, ae)).variants.map((row) => row.discounted_price_incl_vat), ["145.00", "140.00"]);
+  assert.equal((await request("/dashboard/products/101/country-sale-price", { method: "PUT", headers, body: JSON.stringify({ sale_price: "200.00", sale_expires_at: null }) })).status, 422);
+  const prices = await read("/dashboard/products/101/country-prices", { headers });
+  assert.equal(prices.find((row) => row.country.code === "AE" && row.variant_id === 1011).sale_price, "140.00");
+  const missing = await read("/dashboard/products?missing_price=1", { headers });
+  assert.deepEqual(missing.map(({ id }) => id), [103]);
+  await write("/dashboard/products/101/country-availability", { mode: "specific", country_codes: ["SA"] });
+  assert.equal((await (await request(pdp, ae)).json()).code, "product-unavailable-in-country");
+  for (const path of ["/products", "/products/saudi-edition/related"]) {
+    assert.ok(!(await read(path, ae)).some(({ id }) => id === 101));
+  }
+  assert.ok(!(await read("/home", ae)).featured.some(({ id }) => id === 101));
+  assert.equal((await read(pdp, sa)).id, 101);
+  await write("/dashboard/products/101/country-availability", { mode: "all" });
+  assert.equal((await read(pdp, ae)).id, 101);
+  await write("/dashboard/products/101/country-sale-price", { sale_price: null, sale_expires_at: null });
+  assert.ok((await read(pdp, ae)).variants.every((row) => row.discounted_price_incl_vat === null));
+  const qa = await write("/dashboard/countries", { code: "QA" }, "POST");
+  assert.equal(qa.status, "draft");
+  assert.equal(qa.currency, "QAR");
+  assert.equal((await read("/dashboard/countries/QA/launch-checklist", { headers })).eligible_to_launch, false);
+  assert.ok(!(await read("/countries")).some(({ code }) => code === "QA"));
+  assert.equal((await read("/dashboard/products/101/country-prices", { headers })).find((row) => row.country.code === "QA").state, "missing_price");
+});
 
 test("draft UAE is excluded from shopper discovery and remains unavailable by direct lookup", async (t) => {
   const request = await startMock(t, "draft");

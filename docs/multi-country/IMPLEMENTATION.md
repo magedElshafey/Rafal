@@ -1,4 +1,43 @@
-# Sprint 01 storefront foundation
+# Multi-country storefront implementation
+
+## Visual parity correction — 2026-12-08
+
+Compared Home page composition, Home components, Header and Footer with pre-EPIC-12 commit `4043426`. The shared production components and Home ordering are preserved. The screenshots compare different response content, not two independently implemented storefront designs.
+
+| Difference | Verified cause / correction |
+| --- | --- |
+| One category/department, one placeholder Why Rafal card, few products | **A: sparse mock data.** Added four categories/departments and three localized Why Rafal cards. Retained the six existing product records, identities, prices and eligibility; shelves reuse their country projections. Extra categories can legitimately have empty product lists. |
+| Missing promotional banners and testimonials | **A + B: absent response fields, existing empty-section suppression.** Added men/gifts banners, two Arabic hero slides, three explicitly synthetic testimonials, and existing product collection fields. No customer data was downloaded. |
+| Missing English hero | **B: intended artwork suppression.** Kept hero ID 1 Arabic-only; other banner slots use the existing language-neutral editorial SVG as their English fixture artwork. This is layout coverage, not approved English marketing creative. |
+| Missing announcement | **A + B: mock had `free_shipping_enabled:false`.** Saudi settings now expose the existing 200 SAR fixture threshold. UAE remains disabled because checkout/shipping are not available; no fictitious UAE delivery promise. |
+| Reduced UAE header/footer | **C: explicit capability gates.** Header offers/about/blog and footer about/returns/shipping/terms/privacy/contact destinations are outside the current UAE route allowlist. Restoring these links alone would redirect users to the foundation notice. Account/cart/wishlist, newsletter submission, loyalty/affiliate and Saudi payment presentation remain unavailable. Existing brand, store badges, supported category navigation, language/location controls and shared layout remain. Footer category links now show the richer directory. No public-content or transaction route was silently enabled. |
+| Loyalty content could render in UAE | **D: missing Home country guard.** Restricted the existing loyalty-banner slot to Saudi, even if a future response includes it. No other confirmed Home/Header/Footer design regression was found. |
+| Duplicate badges / poor product image detail | **A: existing low-resolution fixture PNGs have badges baked into the pixels.** Kept production badges and existing catalogue media intact; production-quality unbadged media is still needed for pixel-level sign-off. |
+
+### Saudi cart root cause
+
+`GET /api/cart?locale=en-SA` passes regional locale validation and the Saudi guard, then calls `getCurrentCart → getCartDto → serverApi → GET /cart` (optional `city_id`). The shared mock had no `/cart` handler and returned `404 mock-endpoint-unimplemented`. The transport throws `ApiError`; the existing Next cart route catches it and returns `503 {code:"service-unavailable"}`. This is missing fixture coverage, not a rejected Saudi locale or a production cart regression.
+
+Added a minimal **read-only empty Saudi cart** matching `parse-cart-dto.ts`, with no token creation, persistence or mutations. Browser tests verify 200 for `ar-SA`/`en-SA`, both unscoped and `cityId=1`; UAE still returns 403, and mock `POST /cart/items` remains 405. Production cart code is unchanged.
+
+### Hydration investigation
+
+Reproduced the personalization warning during screenshots: React reports only an unexpected inline `caret-color:transparent` style on radios/text input. The installed Playwright screenshot code injects exactly that style into inputs while hiding the caret. Captures now use `caret:"initial"`; the focused PDP reload/language-switch and screenshot rerun passed without that warning. No personalization component workaround or hydration suppression was added.
+
+A separate intermittent Saudi `CartNavigationLink` aria-label mismatch (SSR “Shopping cart” versus cached “Shopping cart, item count: 0”) was observed. That component is unchanged from `4043426`; it is recorded as existing hydration debt, not attributed to Sprint 02. Existing Next Image parent-position/LCP development warnings were also observed; no image/layout redesign was made.
+
+### Verification and captures
+
+- 33 focused Node tests passed: PDP runtime, standalone mock, Home arrivals and storefront localization.
+- TypeScript (`tsc --noEmit`), affected-file ESLint and `git diff --check` passed. No production build rerun in this focused pass.
+- Seven country-catalogue browser tests reported passes, including all four Home locales, desktop/mobile overflow, price/sale/city isolation, lifecycle/SEO, cart read restrictions and product-route language switching with the Dubai city cookie preserved. Two targeted capture/hydration tests passed again after `caret:"initial"`.
+- Flags-disabled Saudi compatibility used the existing `PDP_PRESENTATION_E2E` fixtures: English `final refinement 390x844` passed. Arabic failed twice at the enabled-button assertion after personalization entry. A temporary diagnostic copy passed when entry was delayed 1.5 seconds for hydration; the copy was removed and the original test remains unchanged. Logs also show cart-count and cart-controls hydration replacement. This identifies a hydration/input timing issue, not a clean pass of the original Arabic test; attribution of the broader cart hydration issue remains unresolved. These runs use the established synthetic cart fixture, not the new read-only empty cart. Diagnostic evidence is in `sa-diagnostic.log`; no fixed sleep or production workaround was retained.
+- Captures: `test-results/country-catalogue-represen-1b03b-across-stores-and-languages/{sa-ar,sa-en,ae-ar,ae-en}-home-{desktop,mobile}.png` (1440×1000 and 390×844). Logs and a capture copy are in `test-results/visual-parity-evidence/`. These generated artifacts are ignored by Git. Screenshots were visually reviewed; fixture content is not intended to duplicate live content.
+- Windows teardown still needed interruption after all individual results were printed; no clean Playwright process exit is claimed.
+
+### Manual QA Needed
+
+Validate real CMS/catalogue content and approved English artwork against staging; replace badge-baked fixture photos only when suitable existing product media is supplied. Check real-device touch/keyboard/screen-reader behavior and image loading under throttling. UAE public-content navigation/newsletter need supported contracts/routes before their gates can be removed. Existing cart-count hydration and Next Image advisories remain separate follow-up debt. No Sprint 03 behavior, commits, pushes or deployment were introduced.
 
 ## Local development
 
@@ -48,3 +87,47 @@ Run `$env:STORE_FOUNDATION_E2E='1'; npx playwright test tests/e2e/store-foundati
 ### Manual QA Needed
 
 Compare the UAE PDP and unavailable page with the supplied Arabic screenshots at desktop and mobile widths. Use keyboard and touch to confirm picker selection and focus behavior. Switch SA to AE on a shared PDP, then change language and confirm the destination city, prices and variant availability. Compare Arabic and English Home for a banner with Arabic artwork only. Check pagination and autocomplete after switching country or city, and use the zero-VAT fixture to confirm the tax label is absent. Validate staging with Laravel before enabling the new catalogue in production.
+
+## Sprint 02 continuation — 2026-12-08
+
+Local `dev` and remote `dev` both resolved to `054129585611186d790f2eea2ede7ce97856b035` before edits. The clean checkpoint was preserved; historical diffs were read as references. No branch creation, reset, commit, push or deployment.
+
+Completed gaps:
+
+- Added QAR to the existing catalogue currency allowlist, retaining ISO minor units.
+- Corrected successful-but-invalid PDP projections: mismatched country/currency and unusable variants are contract failures, not confirmed country unavailability. Explicit backend unavailability and unknown-slug behavior remain distinct.
+- Extended the existing standalone mock with country management, product index/detail, country eligibility, pricing and sale writes using the dashboard's actual local parsers. Reused all six catalogue identities; only process-local eligibility/sale/lifecycle state was added. Shared reviews now resolve a known product identity independently of city eligibility.
+- Regional fixture staff receive the exact management permission; Saudi-only staff remain a negative permission fixture. Qatar creation stays draft with a blocking fixture checklist and no public route.
+- Expanded existing Node/browser tests, without replacing the checkpoint suites.
+
+Validation performed:
+
+- `tsc --noEmit`: passed. `next build --webpack`: passed, including TypeScript and all 95 generated pages, with `RAFAL_MULTI_COUNTRY=1`, `RAFAL_MULTI_COUNTRY_MOCK=0`, loopback API URLs and `SITE_URL=http://localhost:3100`. Production mock guard was preserved.
+- Focused Node tests: 31 passed across PDP runtime, standalone mock, Home arrivals and storefront localization; after the added contract-error regression, the final PDP/mock rerun passed 19 tests (15 PDP + 4 mock). Home/localization remained unchanged after their passing run.
+- Affected-file and full-repository ESLint: passed. `git diff --check`: passed.
+- Browser run: four individual passes for SA/AE prices and purchase gating; country/city unavailable products and discovery; regional SEO/English artwork/mobile RTL; dashboard sale and eligibility reaching the rendered PDP.
+- Zero-VAT run: five individual passes for prices/VAT suppression; regional SEO and mobile RTL; paused lifecycle/direct URLs/hreflang; explicit UAE language switching/API cart rejection; mobile picker recovery and invalid-city rejection.
+- Flags-disabled Saudi regression: Arabic and English `final refinement 390x844` each passed against the existing PDP fixtures, including personalization-enabled purchasing and existing cart controls.
+- Windows Playwright teardown hung after individual test completion and was interrupted. These are per-test passes, not clean runner exits. The initial line-reporter run was interrupted without a final result and is not counted. Postman CLI is installed but does not support `postman status`; existing Node HTTP contract tests were used.
+
+Reproduce with an installed Node on PATH (this machine's default NVM shim had no configured version):
+
+```powershell
+$env:PATH = 'C:\Users\geexar\AppData\Local\Author Software\nvm\installs\v24.19.0;' + $env:PATH
+node --test tests/product-pdp-runtime.test.mjs tests/storefront-mock.test.mjs tests/home-new-arrivals.test.mjs tests/storefront-localization.test.mjs
+$env:STORE_FOUNDATION_E2E = '1'
+node node_modules/@playwright/test/cli.js test tests/e2e/country-catalogue.spec.ts --reporter=list --trace=off
+# Repeat selected tests with RAFAL_MOCK_UAE_ZERO_VAT=1.
+# For Saudi legacy fixtures: remove STORE_FOUNDATION_E2E; set both
+# RAFAL_MULTI_COUNTRY and RAFAL_MULTI_COUNTRY_MOCK to 0 and PDP_PRESENTATION_E2E=1.
+```
+
+The ordinary mock/storefront startup remains documented above. Set `RAFAL_MOCK_UAE_STATUS` and `RAFAL_MOCK_UAE_ZERO_VAT` in the **mock process** environment before startup. Dashboard uses `VITE_API_BASE_URL=http://127.0.0.1:3111`. All mock mutations reset at restart. Only SA/AE public routes exist. No Sprint 03 flows were enabled.
+
+### Manual QA Needed
+
+- Reviewed captured English desktop PDP and Arabic mobile PDP/unavailable layouts; automated mobile overflow checks passed at 390px with reduced motion. Fixture artwork is low-resolution and contains baked-in badges, so these captures do not establish production image quality or pixel parity with the supplied original designs.
+- Check desktop Arabic and mobile English listings/search, picker selected-country styling, keyboard focus restoration, touch selection and slow-network autocomplete/country switching. Test real device screen readers and full reduced-motion behavior. No performance/LCP/CLS benchmark was performed.
+- Exercise the dashboard UI itself against the shared mock, including opening product details and permission-negative management navigation; HTTP contracts and storefront effects were verified, not a complete dashboard browser journey.
+- Investigate a development hydration-attribute warning seen around personalization fields in the zero-VAT browser run; no failing assertion or production crash was observed. Existing image LCP advisories and expected paused-store read errors also appeared in development logs.
+- Confirm Laravel contracts and staging behavior, localized category fallback, real GeoIP, shared login/account preferences, real city/warehouse eligibility and metadata publication rules. Cart/checkout/account mutations, Odoo, payments, feeds and operational CRUD remain deferred. The known unrelated Checkout source assertion was not modified.
