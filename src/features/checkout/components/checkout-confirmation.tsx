@@ -80,7 +80,7 @@ export function CheckoutConfirmation({
   }
 
   const address = context.shippingAddress;
-  const separator = locale === "ar" ? "، " : ", ";
+  const separator = locale.startsWith("ar") ? "، " : ", ";
 
   return (
     <section className="mx-auto max-w-xl rounded-xl border border-gray-200 bg-gray-0 p-6 text-center sm:p-10">

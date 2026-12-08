@@ -5,13 +5,13 @@ const result = (page: Page) => page.locator("[data-payment-result]");
 const url = (locale: string, order = "RF-10103", status = "success") =>
   `/${locale}/checkout/payment-result?${new URLSearchParams({ status, order_number: order })}`;
 async function setup(page: Page, options: { authenticated?: boolean; order?: string; mismatch?: boolean; blockedStorage?: boolean } = {}) {
-  await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+  await page.route("**/*", route => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
   // Checkout already has a selected delivery city. Preserve that shell context.
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
   ]);
   if (options.authenticated) await page.context().addCookies([
-    { name: "rafal_auth_access_token", value: "synthetic-auth", domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" },
+    { name: "rafal_auth_access_token", value: "synthetic-auth", domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" },
   ]);
   if (options.order) await page.addInitScript(({ order, phone, mismatch }) => {
     if (sessionStorage.getItem("payment-result-test-seeded")) return;
@@ -76,7 +76,7 @@ for (const locale of ["ar", "en"]) {
       const html = await response!.text();
       expect(html).not.toContain(phone); expect(html).not.toContain("synthetic-auth");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-      await expect(result(page).getByRole("link").first()).toHaveAttribute("href", authenticated ? `/${locale}/account/orders/RF-10103` : `/${locale}/track-order`);
+      await expect(result(page).getByRole("link").first()).toHaveAttribute("href", authenticated ? `/sa-${locale}/account/orders/RF-10103` : `/sa-${locale}/track-order`);
       const button = result(page).getByRole("button");
       await button.focus(); await expect(button).toBeFocused();
       expect(await button.evaluate(el => getComputedStyle(el).boxShadow)).not.toBe("none");
@@ -110,7 +110,7 @@ for (const [order, status, state] of [
     if (state === "failed") {
       await expect(result(page).locator('a[href*="track-order"], a[href*="account/orders"]')).toHaveCount(0);
       await expect(result(page).getByRole("button", { name: "Check payment status again" })).toBeVisible();
-    } else await expect(result(page).getByRole("link").first()).toHaveAttribute("href", "/en/track-order");
+    } else await expect(result(page).getByRole("link").first()).toHaveAttribute("href", "/sa-en/track-order");
     if (status === "failed" && state === "pending") await expect(result(page)).toContainText("does not confirm that your order was cancelled");
   });
 }
@@ -157,7 +157,7 @@ for (const order of ["RF-MISMATCH", "RF-FORBIDDEN", "RF-ERROR", "RF-MALFORMED"])
     await setup(page, { authenticated: true });
     await page.goto(url("en", order));
     await expect(result(page)).toHaveAttribute("data-payment-result", "unavailable");
-    await expect(result(page).getByRole("link").first()).toHaveAttribute("href", "/en/track-order");
+    await expect(result(page).getByRole("link").first()).toHaveAttribute("href", "/sa-en/track-order");
     await expect(result(page)).not.toContainText("PRIVATE-PROVIDER-ERROR");
   });
 }

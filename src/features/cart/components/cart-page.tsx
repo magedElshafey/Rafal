@@ -427,7 +427,7 @@ export function CartPage({
   const linesSection = (
     <section
       aria-label={copy.title}
-      dir={locale === "ar" ? "rtl" : "ltr"}
+      dir={locale.startsWith("ar") ? "rtl" : "ltr"}
       className="min-w-0"
     >
       <div className="mb-4 flex items-center justify-end">
@@ -673,7 +673,7 @@ export function CartPage({
     <aside
       aria-labelledby="cart-summary-title"
       aria-busy={summaryBusy}
-      dir={locale === "ar" ? "rtl" : "ltr"}
+      dir={locale.startsWith("ar") ? "rtl" : "ltr"}
       className="relative rounded-lg bg-gray-50 p-5 sm:p-6 lg:sticky lg:top-4"
     >
       <div className={cn(summaryBusyVisible && "opacity-70")}>

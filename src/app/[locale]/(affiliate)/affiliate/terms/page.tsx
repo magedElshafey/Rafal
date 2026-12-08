@@ -28,7 +28,7 @@ export default async function AffiliateTermsPage({
   enforceAffiliateStep(locale, affiliate.nextStep, "accept_terms");
   const token = await getAffiliateAccessToken();
   const response = token ? await getAffiliateTermsDto(locale, token) : null;
-  const terms = response?.data ? mapAffiliateTerms(response.data) : null;
+  const terms = response?.data?.content.trim() ? mapAffiliateTerms(response.data) : null;
   const t = await getTranslations("AffiliatePanel");
 
   return (
@@ -39,10 +39,14 @@ export default async function AffiliateTermsPage({
           <>
             <SafeHtml className="mt-6 space-y-4 type-body-lg text-gray-800 [&_a]:underline [&_li]:ms-5 [&_ol]:list-decimal [&_ul]:list-disc" html={terms.content} policy="static-page" />
             <TermsConsentForm
+              key={terms.pageId}
               locale={locale}
+              pageId={terms.pageId}
               copy={{
                 consent: t("terms.consent"),
                 required: t("terms.required"),
+                reviewRequired: t("terms.reviewRequired"),
+                review: t("terms.review"),
                 submit: t("terms.submit"),
                 submitting: t("terms.submitting"),
                 unavailable: t("errors.unavailable"),

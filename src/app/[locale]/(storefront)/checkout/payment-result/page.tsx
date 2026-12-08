@@ -7,6 +7,7 @@ import { GuestPaymentResult } from "@/features/checkout/components/guest-payment
 import { PaymentResultView, type PaymentResultCopy } from "@/features/checkout/components/payment-result-view";
 import { readAuthenticatedPaymentResult } from "@/features/checkout/server/payment-result";
 import { parsePaymentReturn } from "@/features/checkout/utils/payment-result";
+import { getStoreRoute } from "@/i18n/routing";
 
 // Private results and upstream order reads must be fresh on every request.
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function PaymentResultPage({ searchParams }: {
     content = (
       <PaymentResultView copy={copy} state={result.state} paymentReturn={paymentReturn}
         detailsHref={result.authorized ? `/account/orders/${encodeURIComponent(paymentReturn.orderNumber)}` : undefined}>
-        <form method="get" action={`/${locale}/checkout/payment-result`}>
+        <form method="get" action={`${getStoreRoute(locale).prefix}/checkout/payment-result`}>
           <input type="hidden" name="status" value={paymentReturn.status} />
           <input type="hidden" name="order_number" value={paymentReturn.orderNumber} />
           <Button type="submit" variant={result.state === "failed" ? "primary" : result.state === "confirmed" ? "ghost" : "outline"}

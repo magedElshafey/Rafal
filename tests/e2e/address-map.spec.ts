@@ -16,13 +16,13 @@ async function setup(page: Page, authenticated = false, gift = false) {
   const observed = { forward: 0, reverse: 0, zooms: [] as number[], points: [] as [number, number][] };
   let city = "Riyadh", region = "Riyadh Region";
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
-    { name: "rafal_cart_token", value: gift ? "synthetic-gift" : "synthetic-cart", domain: "127.0.0.1", path: "/" },
-    ...(authenticated ? [{ name: "rafal_auth_access_token", value: "synthetic-auth", domain: "127.0.0.1", path: "/" }] : []),
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
+    { name: "rafal_cart_token", value: gift ? "synthetic-gift" : "synthetic-cart", domain: "localhost", path: "/" },
+    ...(authenticated ? [{ name: "rafal_auth_access_token", value: "synthetic-auth", domain: "localhost", path: "/" }] : []),
   ]);
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
-    if (url.hostname === "127.0.0.1") return route.continue();
+    if (["localhost", "127.0.0.1"].includes(url.hostname)) return route.continue();
     if (url.hostname.endsWith("-tiles.locationiq.com")) {
       observed.zooms.push(Number(url.pathname.split("/")[4]));
       return route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64") });

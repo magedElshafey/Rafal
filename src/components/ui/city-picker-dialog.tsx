@@ -7,9 +7,11 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   CheckIcon,
   MapPinIcon,
@@ -41,6 +43,10 @@ type CityPickerDialogProps<Option extends CityPickerOption> = {
   selectedCityId?: number;
   onClose: () => void;
   onSelect: (city: Option) => void;
+  controls?: ReactNode;
+  footer?: ReactNode;
+  selectLabel?: string;
+  selectionDisabled?: boolean;
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -61,6 +67,10 @@ export function CityPickerDialog<Option extends CityPickerOption>({
   onClose,
   onSelect,
   selectedCityId,
+  controls,
+  footer,
+  selectLabel,
+  selectionDisabled,
 }: CityPickerDialogProps<Option>) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -177,7 +187,8 @@ export function CityPickerDialog<Option extends CityPickerOption>({
         aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
-        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-lg bg-gray-0 p-6 text-gray-1000 sm:max-w-md sm:rounded-lg"
+        className={cn("relative max-h-[85dvh] w-full overflow-y-auto rounded-t-lg bg-gray-0 p-6 text-gray-1000 sm:rounded-lg",
+          selectLabel ? "sm:max-w-lg sm:p-8" : "sm:max-w-md")}
       >
         <button
           type="button"
@@ -188,10 +199,10 @@ export function CityPickerDialog<Option extends CityPickerOption>({
           <XIcon size={18} />
         </button>
 
-        <div className="mb-5 flex flex-col items-center gap-3 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-gold-50 text-gold-700">
+        <div className={cn("mb-5 flex flex-col gap-3", !selectLabel && "items-center text-center")}>
+          {!selectLabel && <span className="flex size-12 items-center justify-center rounded-full bg-gold-50 text-gold-700">
             <MapPinIcon size={24} />
-          </span>
+          </span>}
           <div className="space-y-2">
             <h2 id={titleId} className="text-h3 font-medium">
               {copy.title}
@@ -202,6 +213,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
           </div>
         </div>
 
+        {controls}
         <div aria-live="polite" aria-busy={isLoading || undefined}>
           {isLoading ? (
             <p className="py-8 text-center type-body text-gray-600">
@@ -211,6 +223,17 @@ export function CityPickerDialog<Option extends CityPickerOption>({
             <p className="py-8 text-center type-body text-gray-600">
               {copy.empty}
             </p>
+          ) : selectLabel ? (
+            <label className="grid gap-2 type-caption">
+              {selectLabel}
+              <NativeSelect disabled={selectionDisabled} value={selectedCityId ?? ""} onChange={(event) => {
+                const city = cities.find((item) => String(item.id) === event.target.value);
+                if (city) onSelect(city);
+              }}>
+                <option value="" disabled>{copy.searchPlaceholder}</option>
+                {cities.map((city) => <option key={city.id} value={city.id}>{getOptionLabel?.(city) ?? city.name}</option>)}
+              </NativeSelect>
+            </label>
           ) : (
             <>
               <div className="relative mb-2">
@@ -291,6 +314,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
             </>
           )}
         </div>
+        {footer}
       </div>
     </div>
   );

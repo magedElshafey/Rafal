@@ -3,10 +3,10 @@ import { test, expect, type Page } from "@playwright/test";
 test.skip(process.env.PDP_PRESENTATION_E2E !== "1", "Requires the local-only PDP fixture opt-in.");
 const widths = [[320, 700], [375, 812], [390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]];
 async function setup(page: Page, cartMode = false) {
-  await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+  await page.route("**/*", route => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
-    { name: "rafal_cart_token", value: cartMode ? "synthetic-pdp-cart" : "synthetic-cart", domain: "127.0.0.1", path: "/" },
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
+    { name: "rafal_cart_token", value: cartMode ? "synthetic-pdp-cart" : "synthetic-cart", domain: "localhost", path: "/" },
   ]);
 }
 async function noOverflow(page: Page) {

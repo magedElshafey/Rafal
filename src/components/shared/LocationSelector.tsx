@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 import { ChevronDownIcon, MapPinIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,8 @@ type LocationSelectorProps = Omit<
   city: string;
   deliveryLabel: string;
   accessibilityLabel: string;
+  flag?: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 function LocationSelector({
@@ -17,6 +19,7 @@ function LocationSelector({
   city,
   className,
   deliveryLabel,
+  flag,
   ...props
 }: LocationSelectorProps) {
   return (
@@ -38,6 +41,7 @@ function LocationSelector({
         <bdi className="min-w-0 break-words type-body font-bold text-foreground">
           {city}
         </bdi>
+        {flag}
       </span>
       <ChevronDownIcon size={14} className="shrink-0" />
     </button>

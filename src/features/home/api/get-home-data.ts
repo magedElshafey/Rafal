@@ -15,7 +15,7 @@ import { optionalAuthProductRead } from "@/features/products/api/optional-auth-p
 import { mapProductDtoToListingProduct } from "@/features/products/api/product-mappers";
 import { parseProductDto } from "@/features/products/api/parse-product-dto";
 import type { ListingProduct } from "@/features/products/types/product-listing.types";
-import { routing } from "@/i18n/routing";
+import { baseLanguages, getStoreRoute, type CountryCode, type Language } from "@/i18n/routing";
 
 type TestimonialDto = {
   id: number;
@@ -27,7 +27,7 @@ type TestimonialDto = {
   created_at: string;
 };
 
-type LocalizedTextDto = Partial<Record<Locale, string | null>>;
+type LocalizedTextDto = Partial<Record<Language, string | null>>;
 
 type WhyRafalDto = {
   key: string;
@@ -320,7 +320,7 @@ function parseTestimonial(value: unknown, path: string): TestimonialDto {
 function parseLocalizedText(value: unknown, path: string): LocalizedTextDto {
   const source = record(value, path);
   const localized: LocalizedTextDto = {};
-  for (const locale of routing.locales) {
+  for (const locale of baseLanguages) {
     if (Object.prototype.hasOwnProperty.call(source, locale)) {
       localized[locale] = nullableString(source[locale], path + "." + locale);
     }
@@ -339,7 +339,7 @@ function parseWhyRafal(value: unknown, path: string): WhyRafalDto {
 }
 
 function resolveLocalizedText(value: LocalizedTextDto, locale: Locale): string {
-  const requested = value[locale];
+  const requested = value[getStoreRoute(locale).language];
   if (requested?.trim()) return requested;
   return value.ar?.trim() ? value.ar : "";
 }
@@ -409,6 +409,7 @@ function mapProducts(
 export async function getHomeData(
   cityId: number | null,
   locale: Locale,
+  country?: CountryCode,
 ): Promise<HomeData> {
   if (cityId !== null && (!Number.isSafeInteger(cityId) || cityId <= 0)) {
     throw new TypeError("Invalid Home city ID");
@@ -417,6 +418,7 @@ export async function getHomeData(
   const response = parseHomeResponse(
     await optionalAuthProductRead(locale, {
       path: "/home",
+      ...(country && { country, cache: "no-store" }),
       query: cityId === null ? undefined : { city_id: cityId },
     }),
   );

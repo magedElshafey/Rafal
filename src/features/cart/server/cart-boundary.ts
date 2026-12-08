@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "next-intl";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 
 import {
   addCartItemDto,
@@ -43,12 +44,13 @@ function assertSuccessfulResponse(response: CartResponseDto): CartResponseDto {
 async function syncGuestToken(
   identity: CartTransportIdentity,
   response: CartResponseDto,
+  country: CountryCode,
   diagnostics?: CartAddDiagnostics,
 ) {
   if (identity.kind !== "guest" || !response.data.token) return;
   if (!identity.token) {
     diagnostics?.stage("token-persist-start");
-    await persistGuestCartToken(response.data.token);
+    await persistGuestCartToken(response.data.token, country);
     diagnostics?.stage("token-persist-complete");
   } else if (response.data.token !== identity.token) {
     throw new Error("The Cart API unexpectedly rotated the guest token.");
@@ -65,7 +67,7 @@ export async function getCurrentCart(
   locale: Locale,
   cityId?: number,
 ): Promise<CartSnapshot> {
-  const identity = await resolveCartTransportIdentity();
+  const identity = await resolveCartTransportIdentity(getStoreRoute(locale).country);
   const response = assertSuccessfulResponse(
     await getCartDto(identity, locale, cityId),
   );
@@ -77,7 +79,8 @@ export async function addLineToCurrentCart(
   locale: Locale,
   diagnostics?: CartAddDiagnostics,
 ): Promise<AddCartLineResult> {
-  const cityId = await readGuestCityId();
+  const { country } = getStoreRoute(locale);
+  const cityId = await readGuestCityId(country);
   diagnostics?.stage("city", { cityIdPresent: cityId !== null });
   if (!cityId) return { ok: false, error: { code: "location-required" } };
 
@@ -85,7 +88,7 @@ export async function addLineToCurrentCart(
   if (!variantId) return { ok: false, error: { code: "variant-invalid" } };
 
   diagnostics?.stage("identity-start");
-  const identity = await resolveCartTransportIdentity();
+  const identity = await resolveCartTransportIdentity(country);
   diagnostics?.stage("identity", {
     kind: identity.kind,
     hasExistingGuestToken: identity.kind === "guest" && identity.token !== null,
@@ -114,7 +117,7 @@ export async function addLineToCurrentCart(
       "Invalid Cart API payload: a newly created guest Cart must return a non-empty data.token.",
     );
   }
-  await syncGuestToken(identity, response, diagnostics);
+  await syncGuestToken(identity, response, country, diagnostics);
   const cart = mapCartData(response.data);
   diagnostics?.stage("success");
   return { ok: true, cart };
@@ -127,13 +130,14 @@ export async function updateCurrentCartLine(
 ): Promise<CartMutationResult> {
   const backendLineId = positiveBackendId(lineId);
   if (!backendLineId) return { ok: false, error: { code: "invalid-input" } };
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   // Editing an existing line must never establish a replacement Guest Cart.
   if (identity.kind === "guest" && !identity.token) return { ok: false, error: { code: "cart-session-failure" } };
   const response = assertSuccessfulResponse(
     await updateCartItemDto(identity, locale, backendLineId, { quantity }),
   );
-  await syncGuestToken(identity, response);
+  await syncGuestToken(identity, response, country);
   return { ok: true, cart: mapCartData(response.data) };
 }
 
@@ -143,22 +147,24 @@ export async function removeCurrentCartLine(
 ): Promise<CartMutationResult> {
   const backendLineId = positiveBackendId(lineId);
   if (!backendLineId) return { ok: false, error: { code: "invalid-input" } };
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   if (identity.kind === "guest" && !identity.token) return { ok: false, error: { code: "cart-session-failure" } };
   const response = assertSuccessfulResponse(
     await removeCartItemDto(identity, locale, backendLineId),
   );
-  await syncGuestToken(identity, response);
+  await syncGuestToken(identity, response, country);
   return { ok: true, cart: mapCartData(response.data) };
 }
 
 export async function clearCurrentCart(
   locale: Locale,
 ): Promise<CartMutationResult> {
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   const response = assertSuccessfulResponse(await clearCartDto(identity, locale));
   if (identity.kind === "guest" && identity.token) {
-    await deleteGuestCartToken();
+    await deleteGuestCartToken(country);
   }
   return { ok: true, cart: mapCartData(response.data) };
 }
@@ -167,7 +173,8 @@ export async function updateCurrentCartGift(
   input: UpdateCartGiftInput,
   locale: Locale,
 ): Promise<CartSnapshot> {
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   const body: UpdateCartGiftDto = input.kind === "disable-gift"
     ? {
         is_gift: false,
@@ -194,7 +201,7 @@ export async function updateCurrentCartGift(
   if (identity.kind === "guest" && !identity.token && !response.data.token) {
     throw new Error("A newly created guest Cart must return a token.");
   }
-  await syncGuestToken(identity, response);
+  await syncGuestToken(identity, response, country);
   return mapCartData(response.data);
 }
 
@@ -202,12 +209,13 @@ export async function applyCouponToCurrentCart(
   code: string,
   locale: Locale,
 ): Promise<CartSnapshot> {
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   const response = assertSuccessfulResponse(
     await applyCartCouponDto(identity, locale, { code }),
   );
   if (identity.kind === "guest" && response.data.token && response.data.token !== identity.token) {
-    await persistGuestCartToken(response.data.token);
+    await persistGuestCartToken(response.data.token, country);
   }
   return mapCartData(response.data);
 }
@@ -215,12 +223,13 @@ export async function applyCouponToCurrentCart(
 export async function removeCouponFromCurrentCart(
   locale: Locale,
 ): Promise<CartSnapshot> {
-  const identity = await resolveCartTransportIdentity();
+  const { country } = getStoreRoute(locale);
+  const identity = await resolveCartTransportIdentity(country);
   const response = assertSuccessfulResponse(
     await removeCartCouponDto(identity, locale),
   );
   if (identity.kind === "guest" && response.data.token && response.data.token !== identity.token) {
-    await persistGuestCartToken(response.data.token);
+    await persistGuestCartToken(response.data.token, country);
   }
   return mapCartData(response.data);
 }

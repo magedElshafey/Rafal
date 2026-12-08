@@ -33,6 +33,7 @@ import { ProductReviewsSkeleton } from "@/features/reviews/components/product-re
 import { ProductRecommendationsSection } from "@/features/products/components/recommendations/product-recommendations-section";
 import { RecommendationRowSkeleton } from "@/features/products/components/recommendations/recommendation-row";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
+import { getStoreRoute } from "@/i18n/routing";
 import { sanitizeHtmlToText } from "@/lib/security/sanitize-html";
 
 type ProductPageProps = {
@@ -84,7 +85,7 @@ export async function generateMetadata({
   if ("unavailable" in product) return { robots: { index: false, follow: false } };
 
   const pathname = `/products/${product.slug}`;
-  const canonicalUrl = new URL(`/${locale}${pathname}`, serverEnv.siteUrl);
+  const canonicalUrl = new URL(`${getStoreRoute(locale).prefix}${pathname}`, serverEnv.siteUrl);
   const description = sanitizeHtmlToText(
     product.description.html,
     "product-rich-text",
@@ -187,7 +188,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   };
   const renderedAt = new Date().getTime();
   const canonicalProductUrl = new URL(
-    `/${locale}/products/${product.slug}`,
+    `${getStoreRoute(locale).prefix}/products/${product.slug}`,
     serverEnv.siteUrl,
   ).toString();
   const shareDescription = createShareDescription(product.description.html);

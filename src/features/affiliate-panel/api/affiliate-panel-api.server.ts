@@ -9,6 +9,7 @@ import {
 } from "@/features/affiliate-panel/api/affiliate-panel-dto";
 import {
   parseAffiliateLoginResponse,
+  confirmAffiliateLogout,
   parseAffiliateMeResponse,
   parseAffiliateNextStepResponse,
   parseAffiliateTermsResponse,
@@ -127,11 +128,12 @@ export async function logoutAffiliateDto(
   locale: Locale,
   accessToken: string,
 ) {
-  await serverApi.request<unknown>({
+  const payload = await serverApi.request<unknown>({
     locale,
     path: affiliatePanelEndpoints.logout,
     method: "POST",
     headers: affiliateHeaders(accessToken),
     retry: false,
   });
+  confirmAffiliateLogout(payload);
 }

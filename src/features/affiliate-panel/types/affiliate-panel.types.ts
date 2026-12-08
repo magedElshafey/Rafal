@@ -32,6 +32,7 @@ export type AffiliateActionErrorCode =
   | "rate-limited"
   | "unauthorized"
   | "terms-required"
+  | "terms-review-required"
   | "service-unavailable";
 
 export type AffiliateActionFailure = {

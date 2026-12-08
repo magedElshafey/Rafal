@@ -65,7 +65,7 @@ function unavailableLineLabel(
   locale: Locale,
   template: string,
 ) {
-  const productName = locale === "ar" ? line.productName.ar : line.productName.en;
+  const productName = locale.startsWith("ar") ? line.productName.ar : line.productName.en;
   return template
     .replace("{name}", productName)
     .replace("{requested}", new Intl.NumberFormat(locale).format(line.requested))

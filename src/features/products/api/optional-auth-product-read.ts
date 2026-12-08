@@ -8,7 +8,7 @@ import { serverApi } from "@/lib/api/server-api";
 
 type ProductReadRequest = Pick<
   Parameters<typeof serverApi.request>[0],
-  "path" | "query" | "signal"
+  "path" | "query" | "signal" | "country" | "cache"
 >;
 
 // Public Product/Home reads may personalize with the HttpOnly session token.

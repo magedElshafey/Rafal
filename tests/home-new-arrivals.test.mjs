@@ -33,10 +33,14 @@ function harness(locale = "ar") {
     "server-only": {},
     "next-intl": { useLocale: () => locale, useTranslations: () => t },
     "next-intl/server": { getLocale: async () => locale, getTranslations: async () => t },
-    "@/i18n/routing": { routing: { locales: ["ar", "en"] } },
     "@/i18n/navigation": { Link: ({ href, children, ...props }) => React.createElement("a", { ...props, href: `/${locale}${href}` }, children) },
     "@/features/auth/server/auth-boundary": { getCurrentUser: async () => null },
     "@/features/location/server/resolve-current-location": { resolveCurrentLocation: async () => cityId === null ? null : { id: cityId } },
+    "@/features/location/api/store-directory": { storeDirectoryEnabled: false },
+    "@/i18n/routing": { baseLanguages: ["ar", "en"], mainStoreCode: "SA",
+      getStoreRoute: (language) => ({ country: "SA", language }) },
+    "@/lib/seo/alternates": {},
+    "next/navigation": {},
     "@/features/products/api/optional-auth-product-read": {
       optionalAuthProductRead: async (requestedLocale, request) => {
         calls.push({ locale: requestedLocale, ...request });

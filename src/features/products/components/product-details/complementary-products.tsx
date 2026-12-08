@@ -40,7 +40,7 @@ export function ComplementaryProducts({
 
   return (
     <AppCarousel
-      direction={locale === "ar" ? "rtl" : "ltr"}
+      direction={locale.startsWith("ar") ? "rtl" : "ltr"}
       dragFree
       label={carouselLabel}
       slidesToScroll="auto"

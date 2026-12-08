@@ -570,7 +570,7 @@ export function ProductPurchaseExperience({
         <div className="min-w-0 lg:order-2">
           <ProductGallery
             copy={copy.gallery}
-            direction={locale === "ar" ? "rtl" : "ltr"}
+            direction={locale.startsWith("ar") ? "rtl" : "ltr"}
             images={product.images}
             initialImageId={initialImageId}
             onSelectImage={setSelectedImageId}

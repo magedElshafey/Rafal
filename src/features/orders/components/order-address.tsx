@@ -44,7 +44,7 @@ export function OrderAddress({
           <div>
             <dt className="type-caption text-gray-500">{addressLabel}</dt>
             <dd className="mt-1 text-gray-700">
-              {addressParts.join(locale === "ar" ? "، " : ", ")}
+              {addressParts.join(locale.startsWith("ar") ? "، " : ", ")}
             </dd>
           </div>
         ) : null}

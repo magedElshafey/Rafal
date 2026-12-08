@@ -1,4 +1,21 @@
 {
+  "storePicker": {
+    "title": "Where should we deliver your order?",
+    "description": "Choose your country and city to see available products, prices, and delivery options.",
+    "country": "Country",
+    "city": "City",
+    "suggested": "We suggested {country} based on your internet connection. You can change it.",
+    "confirm": "Confirm",
+    "switchTitle": "Switch to the {country} store",
+    "switchDescription": "You’ll switch to the {country} store. Your cart in the {currentCountry} store will stay saved.",
+    "switch": "Switch",
+    "cancel": "Cancel",
+    "error": "We couldn’t load or save your delivery options. Try again.",
+    "unavailable": "The requested store is currently unavailable. You’ve been taken to the main store.",
+    "paused": "The requested store is temporarily paused. You’ve been taken to the main store.",
+    "retry": "Try again",
+    "foundation": "You can choose your delivery location. Shopping is currently unavailable in this store."
+  },
   "notificationInbox": {
     "title": "Notifications",
     "empty": "You have no notifications yet.",

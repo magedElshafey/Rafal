@@ -1,6 +1,6 @@
 import type { Locale } from "next-intl";
 import type { AboutUsDto } from "@/features/about/api/about-us-dto";
-import { routing } from "@/i18n/routing";
+import { baseLanguages } from "@/i18n/routing";
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
 
 export class AboutUsContractError extends Error {
@@ -24,7 +24,7 @@ function media(value: unknown, path: string): string | null {
 function localized(value: unknown, path: string): Partial<Record<Locale, string>> {
   const source = parseRecord(value, path);
   const result: Partial<Record<Locale, string>> = {};
-  for (const locale of routing.locales) {
+  for (const locale of baseLanguages) {
     if (Object.hasOwn(source, locale)) result[locale] = parseString(source[locale], path + "." + locale);
   }
   return result;

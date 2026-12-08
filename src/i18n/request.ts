@@ -2,7 +2,7 @@ import { hasLocale } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
 import { locale as getRootLocale } from "next/root-params";
 
-import { routing } from "./routing";
+import { getStoreRoute, routing, type Language } from "./routing";
 
 const messageLoaders = {
   ar: async () => {
@@ -49,7 +49,7 @@ const messageLoaders = {
     };
   },
 } satisfies Record<
-  (typeof routing.locales)[number],
+  Language,
   () => Promise<Record<string, unknown>>
 >;
 
@@ -62,6 +62,6 @@ export default getRequestConfig(async ({ locale }) => {
 
   return {
     locale: resolvedLocale,
-    messages: await messageLoaders[resolvedLocale](),
+    messages: await messageLoaders[getStoreRoute(resolvedLocale).language](),
   };
 });

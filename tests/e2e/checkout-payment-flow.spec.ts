@@ -25,7 +25,7 @@ for (const locale of ["ar", "en"]) {
       await expect(place).toBeEnabled();
       await place.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
       const order = `RF-E2E-GUEST-${method.replace("_", "").toUpperCase()}`;
-      await expect(page).toHaveURL(new RegExp(`/${locale}/orders/${order}/verify$`));
+      await expect(page).toHaveURL(new RegExp(`/sa-${locale}/orders/${order}/verify$`));
       expect(mutations((await records(request)).slice(offset)).map(row => row.path)).toEqual(["/checkout/place"]);
       await submitOtp(page);
       await expect(page.getByRole("heading", { name: "Synthetic hosted checkout" })).toBeVisible();
@@ -91,7 +91,7 @@ for (const locale of ["ar", "en"]) {
       await place.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
       await expect(page.getByRole("heading", { name: "Synthetic hosted checkout" })).toBeVisible();
       await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/checkout$`));
+      await expect(page).toHaveURL(new RegExp(`/sa-${locale}/checkout$`));
       expect(await page.evaluate(() => {
         const handoff = JSON.parse(sessionStorage.getItem("rafal:checkout:payment:RF-E2E-HOSTED") ?? "null");
         return { order: handoff?.orderNumber, confirmation: sessionStorage.getItem("rafal:checkout:confirmation:RF-E2E-HOSTED") };
@@ -142,14 +142,14 @@ for (const variant of ["cardonly", "failed"]) {
 async function setup(page: Page, variant = "false", authenticated = false) {
   await page.route("**/*", route => {
     const host = new URL(route.request().url()).hostname;
-    if (host === "127.0.0.1") return route.continue();
+    if (["localhost", "127.0.0.1"].includes(host)) return route.continue();
     // Intercept navigation before any provider request leaves the browser.
     if (["checkout.tap.company", "checkout.tabby.sa"].includes(host)) return route.fulfill({ contentType: "text/html", body: "<h1>Synthetic hosted checkout</h1>" });
     return route.abort();
   });
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
-    { name: authenticated ? "rafal_auth_access_token" : "rafal_cart_token", value: authenticated ? (variant.startsWith("hosted") ? `synthetic-auth-${variant}` : "synthetic-auth") : `synthetic-payment-${variant}`, domain: "127.0.0.1", path: "/", httpOnly: true, sameSite: "Lax" },
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
+    { name: authenticated ? "rafal_auth_access_token" : "rafal_cart_token", value: authenticated ? (variant.startsWith("hosted") ? `synthetic-auth-${variant}` : "synthetic-auth") : `synthetic-payment-${variant}`, domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" },
   ]);
 }
 
@@ -262,10 +262,10 @@ for (const locale of ["ar", "en"]) {
       await expect(place).toBeEnabled();
       await place.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
       const order = `RF-E2E-${variant.toUpperCase()}`;
-      await expect(page).toHaveURL(new RegExp(`/${locale}/orders/${order}/verify$`));
+      await expect(page).toHaveURL(new RegExp(`/sa-${locale}/orders/${order}/verify$`));
       await submitOtp(page);
       await expect(page.getByRole("heading", { name: "Synthetic hosted checkout" })).toBeVisible();
-      await page.goto(`http://127.0.0.1:3100/${locale}/orders/${order}/verify`);
+      await page.goto(`http://localhost:3100/${locale}/orders/${order}/verify`);
       await expect(page.locator("#checkout-order-otp")).toHaveCount(0);
       await page.reload();
       await expect(page.locator("#checkout-order-otp")).toHaveCount(0);
@@ -285,7 +285,7 @@ for (const locale of ["ar", "en"]) {
     const place = page.locator('button[aria-describedby="checkout-submitted-payment"]');
     await expect(place).toBeEnabled();
     await place.click();
-    await expect(page).toHaveURL(new RegExp(`/${locale}/orders/RF-E2E-CONFIRMED/confirmation$`));
+    await expect(page).toHaveURL(new RegExp(`/sa-${locale}/orders/RF-E2E-CONFIRMED/confirmation$`));
     const calls = mutations((await records(request)).slice(offset));
     expect(calls.map(row => row.path)).toEqual(["/checkout/place"]);
     expect(calls[0].authenticated).toBe(true);

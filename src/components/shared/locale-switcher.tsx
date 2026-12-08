@@ -4,13 +4,13 @@ import { ChangeEvent, useTransition } from "react";
 import { hasLocale, useLocale, useTranslations } from "next-intl";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { routing } from "@/i18n/routing";
+import { baseLanguages, getStoreLocale, getStoreRoute, routing } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 
 const localeLabels = {
   ar: "العربية",
   en: "English",
-} satisfies Record<(typeof routing.locales)[number], string>;
+};
 
 type LocaleSwitcherProps = {
   className?: string;
@@ -57,9 +57,9 @@ export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
         className,
       )}
     >
-      {routing.locales.map((localeOption) => (
-        <option key={localeOption} value={localeOption}>
-          {localeLabels[localeOption]}
+      {baseLanguages.map((language) => (
+        <option key={language} value={getStoreLocale(getStoreRoute(locale).country, language)}>
+          {localeLabels[language]}
         </option>
       ))}
     </select>

@@ -3,6 +3,7 @@ import type { Locale } from "next-intl";
 
 import type { PublicSettings } from "@/features/settings/types/public-settings.types";
 import { serverApi } from "@/lib/api/server-api";
+import type { CountryCode } from "@/i18n/routing";
 
 function record(value: unknown, field: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Invalid Public Settings API payload at "${field}".`);
@@ -31,8 +32,8 @@ function string(value: unknown, field: string): string {
   return value;
 }
 
-export async function getPublicSettingsFromApi(locale: Locale): Promise<PublicSettings> {
-  const response = record(await serverApi.request<unknown>({ locale, path: "/settings/public" }), "response");
+export async function getPublicSettingsFromApi(locale: Locale, country?: CountryCode): Promise<PublicSettings> {
+  const response = record(await serverApi.request<unknown>({ locale, country, path: "/settings/public", ...(country && { cache: "no-store" }) }), "response");
   if (boolean(response.success, "response.success") !== true) {
     throw new Error("The Public Settings API returned an unsuccessful response.");
   }

@@ -4,12 +4,12 @@ test.skip(!process.env.MAP_E2E_NO_TOKEN, "Requires an explicitly empty public to
 
 test("missing token: keyboard manual Checkout address still commits with the same payload", async ({ page, request }) => {
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
-    { name: "rafal_cart_token", value: "synthetic-cart", domain: "127.0.0.1", path: "/" },
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
+    { name: "rafal_cart_token", value: "synthetic-cart", domain: "localhost", path: "/" },
   ]);
   const external: string[] = [];
   await page.route("**/*", route => {
-    if (new URL(route.request().url()).hostname === "127.0.0.1") return route.continue();
+    if (["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname)) return route.continue();
     external.push(route.request().url());
     return route.abort();
   });

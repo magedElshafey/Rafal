@@ -1,4 +1,4 @@
-import type { Locale } from "next-intl";
+import type { Language } from "@/i18n/routing";
 import type { VariantAttributes } from "@/lib/variant-attributes";
 
 export type OrderStatus =
@@ -26,8 +26,8 @@ export type OrderTimelineEvent = {
 export type OrderItem = {
   id: string;
   imageUrl: string;
-  name: Record<Locale, string>;
-  details: Record<Locale, string>[];
+  name: Record<Language, string>;
+  details: Record<Language, string>[];
   quantity: number;
   unitPrice: number;
 };

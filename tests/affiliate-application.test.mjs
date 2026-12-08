@@ -162,7 +162,10 @@ for (const locale of ["ar", "en"]) test(`${locale} guest, eligible, pending, rej
   const View = uiLoader(locale)("src/features/affiliate-program/components/programme-experience").ProgrammeExperience;
   const render = (patch = {}, customer = profile, termsReady = true) => renderToStaticMarkup(React.createElement(View, { programme: { ...programme, ...patch }, profile: customer, termsReady }));
   assert.match(render({}, null), /login\?returnTo=/); assert.doesNotMatch(render({}, null), /<form/);
-  const eligible = render(); assert.match(eligible, /<form/); assert.match(eligible, /readOnly/); assert.match(eligible, /data-state="unchecked"/); assert.match(eligible, /href="#affiliate-terms"/);
+  const eligible = render();
+  assert.match(eligible, /<form\b[^>]*\bmethod="post"/);
+  assert.doesNotMatch(eligible, /\bformMethod=/i);
+  assert.match(eligible, /readOnly/); assert.match(eligible, /data-state="unchecked"/); assert.match(eligible, /href="#affiliate-terms"/);
   for (const status of ["pending", "rejected", "approved"]) { const html = render({ myApplication: application(status) }); assert.doesNotMatch(html, /<form/); if (status !== "approved") assert.match(html, /2026-12-01/); if (status === "rejected") assert.match(html, /Provided reason/); }
   assert.doesNotMatch(render({ isAffiliate: true }), /<form/); assert.doesNotMatch(render({ accepting: false, myApplication: application("pending") }), /<form/);
   assert.doesNotMatch(render({}, profile, false), /<form/);

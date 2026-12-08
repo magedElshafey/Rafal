@@ -5,6 +5,12 @@ import nextEnv from "@next/env";
 import { readFileSync } from "node:fs";
 import { pdpFixtureResponse } from "./pdp-fixtures.mjs";
 
+const storeFoundation = process.env.STORE_FOUNDATION_E2E === "1";
+const storeMock = storeFoundation ? spawn(process.execPath, ["scripts/storefront-mock.mjs"], {
+  stdio: "inherit",
+  env: { ...process.env, NODE_ENV: "development", RAFAL_MOCK_PORT: "3101", RAFAL_MOCK_ORIGINS: "http://localhost:3100" },
+}) : null;
+
 // Explicit opt-in only. Normal CI always uses a synthetic token and mocked provider.
 if (process.env.MAP_E2E_LIVE === "1") nextEnv.loadEnvConfig(process.cwd(), false, { info() {}, error() {} });
 
@@ -28,7 +34,7 @@ const paymentOrder = JSON.parse(readFileSync(new URL("../fixtures/payment-result
 const paymentFlows = process.env.PAYMENT_FLOW_E2E === "1";
 const paymentFixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), "utf8"));
 const backend = createServer(async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:3100");
+  res.setHeader("Access-Control-Allow-Origin", "http://localhost:3100");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Accept-Language,X-Locale");
   if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
   const url = new URL(req.url, "http://127.0.0.1:3101");
@@ -143,19 +149,27 @@ const backend = createServer(async (req, res) => {
   // Outside the explicit payment-flow opt-in, mutations remain disabled.
   if (url.pathname === "/checkout/quote") return send({ success: false, message: "Fixture quote unavailable" }, 422);
   if (url.pathname === "/categories") return send({ success: true, message: "Test", data: [], meta: { current_page: 1, last_page: 1, per_page: 15, total: 0 } });
+  if (url.pathname === "/blog") return send({ success: true, message: "Test", data: [], meta: { current_page: 1, last_page: 1, per_page: 15, total: 0 } });
+  if (url.pathname === "/about-us") return ok({ id: 1, hero_title: "Fixture", hero_subtitle: "",
+    hero_image_url: null, story: "", vision: "", mission: "", features: [] });
   return send({ success: false, message: "Unconfigured fixture" }, 404);
 });
-backend.listen(3101, "127.0.0.1");
-const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", process.env.MAP_E2E_PRODUCTION === "1" ? "start" : "dev", "--hostname", "127.0.0.1", "--port", "3100"], {
+if (!storeFoundation) backend.listen(
+  process.env.RAFAL_E2E_BACKEND_ONLY === "1" ? Number(process.env.RAFAL_E2E_BACKEND_PORT ?? 3101) : 3101,
+  "127.0.0.1",
+);
+const child = process.env.RAFAL_E2E_BACKEND_ONLY === "1" ? null : spawn(process.execPath, ["node_modules/next/dist/bin/next", process.env.MAP_E2E_PRODUCTION === "1" ? "start" : "dev", "--hostname", "localhost", "--port", "3100"], {
   stdio: "inherit",
-  env: { ...process.env, RAFAL_MAP_E2E: "1", API_BASE_URL: "http://127.0.0.1:3101", NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:3101", SITE_URL: "http://127.0.0.1:3100", NEXT_PUBLIC_LOCATIONIQ_TOKEN: process.env.MAP_E2E_NO_TOKEN ? "" : process.env.MAP_E2E_LIVE === "1" ? process.env.NEXT_PUBLIC_LOCATIONIQ_TOKEN ?? "" : "synthetic-mocked-token", USE_MOCK_AUTH: "false", USE_MOCK_API: "false", NEXT_TELEMETRY_DISABLED: "1" },
+  env: { ...process.env, ...(storeFoundation && { RAFAL_MULTI_COUNTRY: "1", RAFAL_MULTI_COUNTRY_MOCK: "1" }), RAFAL_MAP_E2E: "1", API_BASE_URL: "http://127.0.0.1:3101", NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:3101", SITE_URL: "http://localhost:3100", NEXT_PUBLIC_LOCATIONIQ_TOKEN: process.env.MAP_E2E_NO_TOKEN ? "" : process.env.MAP_E2E_LIVE === "1" ? process.env.NEXT_PUBLIC_LOCATIONIQ_TOKEN ?? "" : "synthetic-mocked-token", USE_MOCK_AUTH: "false", USE_MOCK_API: "false", NEXT_TELEMETRY_DISABLED: "1" },
 });
 function close() {
+  storeMock?.kill();
   backend.closeAllConnections();
   backend.close();
+  if (!child) return;
   if (process.platform === "win32") {
     spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("exit", () => process.exit(0));
   } else child.kill();
 }
 process.on("SIGINT", close); process.on("SIGTERM", close);
-child.on("exit", code => { backend.close(); process.exitCode = code ?? 0; });
+child?.on("exit", code => { storeMock?.kill(); backend.close(); process.exitCode = code ?? 0; });

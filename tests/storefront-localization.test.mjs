@@ -55,6 +55,9 @@ test("storefront announcement uses public settings and hides when disabled or un
       t.raw = key => t(key);
       const layout = load("src/app/[locale]/(storefront)/layout.tsx", {
         "next-intl/server": { getLocale: async () => locale, getTranslations: async () => t },
+        "next/headers": { headers: async () => new Headers() },
+        "@/i18n/routing": { mainStoreCode: "SA", getStoreRoute: () => ({ country: "SA", language: locale }) },
+        "@/features/location/api/store-directory": { storeDirectoryEnabled: false },
         "@/features/categories/api/get-categories": { getCategoriesPage: async () => ({ items: [] }) },
         "@/features/settings/server/public-settings-boundary": { getPublicSettings: async requested => {
           assert.equal(requested, locale);

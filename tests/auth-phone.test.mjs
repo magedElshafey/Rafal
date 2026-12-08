@@ -440,7 +440,7 @@ test("Auth guard considers token and backend user with null email authenticated"
 
 function lifecycleHarness(locale) {
   const values = new Map(), writes = [], invalidations = [], requests = [];
-  let current = { ...user }, pathname = `/${locale}/`, completeSucceeds = false;
+  let current = { ...user }, pathname = `/sa-${locale}/`, completeSucceeds = false;
   const translations = Object.assign((key) => key, { raw: () => ({}) });
   const shellModules = [
     "@/components/shell/storefront/announcment-banner/AnnouncmentBanner",
@@ -450,6 +450,7 @@ function lifecycleHarness(locale) {
     "@/components/shell/storefront/quick-acess/QuickAccessHeader",
     "@/features/location/components/browsing-city-provider",
     "@/features/location/components/storefront-sync-veil",
+    "@/features/location/components/store-location-picker",
   ];
   const load = createLoader({
     ...Object.fromEntries(shellModules.map((name) => [name, {}])),
@@ -465,7 +466,10 @@ function lifecycleHarness(locale) {
     },
     "next-intl": { hasLocale: (locales, value) => locales.includes(value) },
     "next-intl/server": { getLocale: async () => locale, getTranslations: async () => translations },
-    "@/i18n/routing": { routing: { locales: ["ar", "en"] } },
+    "@/i18n/routing": { routing: { locales: ["ar", "en"] }, mainStoreCode: "SA",
+      getStoreRoute: (language) => ({ country: "SA", language, prefix: `/sa-${language}` }) },
+    "@/features/location/api/store-directory": { storeDirectoryEnabled: false },
+    "@/features/settings/server/public-settings-boundary": { getPublicSettings: async () => null },
     "@/i18n/navigation": { redirect: (route) => { throw Object.assign(new Error("redirect"), { route }); } },
     "@/features/location/server/resolve-current-location": { resolveCurrentLocation: async () => null },
     "@/features/categories/api/get-categories": { getCategoriesPage: async () => ({ items: [] }) },
@@ -501,14 +505,14 @@ test("locale proxy overwrites a forged destination and preserves localization wi
   const { NextRequest } = require("next/server");
   const load = createLoader({
     "next-intl/middleware": { __esModule: true, default: () => (request) => request },
-    "@/i18n/routing": { routing: { locales: ["ar", "en"] } },
+    "@/i18n/routing": { routing: { locales: ["ar-SA", "en-SA"] }, storeRoutes: {} },
   });
   for (const locale of ["ar", "en"]) {
-    const request = new NextRequest(`https://store.test/${locale}/checkout?private=value`, {
+    const request = new NextRequest(`https://store.test/sa-${locale}/checkout?private=value`, {
       headers: { "x-rafal-request-path": "//evil.example" },
     });
     const forwarded = load("src/proxy").default(request);
-    assert.equal(forwarded.headers.get("x-rafal-request-path"), `/${locale}/checkout`);
+    assert.equal(forwarded.headers.get("x-rafal-request-path"), `/sa-${locale}/checkout`);
     assert.equal(forwarded.nextUrl.search, "?private=value");
   }
 });
@@ -518,7 +522,7 @@ for (const locale of ["ar", "en"]) {
     const h = lifecycleHarness(locale);
     // Guest Home and Checkout remain available, without a current-user request.
     for (const path of ["/", "/checkout"]) {
-      h.setPath(`/${locale}${path}`);
+      h.setPath(`/sa-${locale}${path}`);
       await h.storefront();
     }
     assert.equal(h.requests.length, 0);
@@ -540,7 +544,7 @@ for (const locale of ["ar", "en"]) {
     // Browser Router Cache/BFCache itself remains manual QA; this is server execution.
     const paths = ["/", "/account/profile", "/account/orders", "/checkout", "/cart", "/account/profile", "/", "/checkout"];
     for (const path of paths) {
-      h.setPath(`/${locale}${path}`);
+      h.setPath(`/sa-${locale}${path}`);
       await assert.rejects(() => h.storefront(), (error) => {
         assert.deepEqual(plain(error.route), { locale, href: { pathname: "/register", query: { returnTo: path } } });
         return true;
@@ -553,7 +557,7 @@ for (const locale of ["ar", "en"]) {
     h.complete();
     assert.equal((await complete()).ok, true);
     assert.deepEqual(h.invalidations, [["/", "layout"]]);
-    for (const path of paths) { h.setPath(`/${locale}${path}`); await h.storefront(); }
+    for (const path of paths) { h.setPath(`/sa-${locale}${path}`); await h.storefront(); }
     // Existing guest Cart recovery remains ahead of the safe intended destination.
     await assert.rejects(() => h.page("register"), (error) => {
       assert.deepEqual(plain(error.route), { locale, href: { pathname: "/auth/cart-recovery", query: { returnTo: "/checkout" } } });
@@ -579,7 +583,7 @@ for (const locale of ["ar", "en"]) {
     await session.setPendingOtpPhone(phone);
     const result = await h.load("src/features/auth/actions/verify-otp").verifyOtp(input({ code: "123456" }), locale);
     assert.equal(result.profileComplete, true);
-    h.setPath(`/${locale}/checkout`);
+    h.setPath(`/sa-${locale}/checkout`);
     await h.storefront();
     await assert.rejects(() => h.page("login", "/account/orders"), (error) => error.route.href.query.returnTo === "/account/orders");
   });

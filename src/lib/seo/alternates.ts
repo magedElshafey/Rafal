@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
 import type { Locale } from "next-intl";
 
-import { routing } from "@/i18n/routing";
+import { getStoreRoute, mainStoreCode, routing, type StoreLocale } from "@/i18n/routing";
 
 export function getLocalizedAlternates(
   locale: Locale,
   pathname: string,
+  availableLocales?: readonly StoreLocale[],
 ): Metadata["alternates"] {
+  const current = getStoreRoute(locale);
+  const variants = availableLocales ?? routing.locales.filter((candidate) =>
+    getStoreRoute(candidate).country === current.country && current.country === mainStoreCode);
   return {
-    canonical: `/${locale}${pathname}`,
+    canonical: `${current.prefix}${pathname === "/" ? "" : pathname}`,
 
     languages: Object.fromEntries(
-      routing.locales.map((supportedLocale) => [
+      variants.map((supportedLocale) => [
         supportedLocale,
-        `/${supportedLocale}${pathname}`,
+        `${getStoreRoute(supportedLocale).prefix}${pathname === "/" ? "" : pathname}`,
       ]),
     ),
   };

@@ -1,5 +1,6 @@
 import { serverEnv } from "@/config/server-env";
 import type { Locale } from "next-intl";
+import type { CountryCode } from "@/i18n/routing";
 import { backendRequest } from "./backend-request";
 import { createHttpClient, type RequestConfig } from "./http-client";
 
@@ -8,7 +9,14 @@ const transport = createHttpClient({
 });
 
 export const serverApi = {
-  request<TResponse, TBody = unknown>({ locale, ...request }: RequestConfig<TBody> & { locale: Locale }) {
-    return transport.request<TResponse, TBody>(backendRequest(locale, request));
+  request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
+    const config = backendRequest(locale, request, country);
+    if (process.env.RAFAL_MULTI_COUNTRY_MOCK === "1") {
+      const headers = new Headers(config.headers);
+      headers.delete("Authorization");
+      headers.delete("X-Cart-Token");
+      return transport.request<TResponse, TBody>({ ...config, headers });
+    }
+    return transport.request<TResponse, TBody>(config);
   },
 };

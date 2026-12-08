@@ -10,6 +10,7 @@ import { BlogCard } from "@/features/blog/components/BlogCard";
 import { getBlogPostForRequest } from "@/features/blog/api/get-blog-post";
 import { serverEnv } from "@/config/server-env";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
+import { getStoreRoute } from "@/i18n/routing";
 import { Badge } from "@/components/ui/badge";
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
@@ -31,7 +32,7 @@ export async function generateMetadata({
       description: article.excerpt,
       type: "article",
       publishedTime: article.publishedAt,
-      url: new URL(`/${locale}${pathname}`, serverEnv.siteUrl),
+      url: new URL(`${getStoreRoute(locale).prefix}${pathname}`, serverEnv.siteUrl),
       ...(article.authorName !== null ? { authors: [article.authorName] } : {}),
       ...(article.coverUrl !== null
         ? { images: [{ url: article.coverUrl, alt: article.title }] }

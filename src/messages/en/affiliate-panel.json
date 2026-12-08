@@ -28,6 +28,8 @@
     "title": "Affiliate Programme Terms",
     "consent": "I agree to the Affiliate Programme Terms.",
     "required": "You must agree to the Affiliate Programme Terms to continue.",
+    "reviewRequired": "The Terms changed or could not be verified. Open the current Terms, review them, and confirm your consent again.",
+    "review": "Review current Terms",
     "submit": "Accept and continue",
     "submitting": "Accepting terms",
     "unavailable": "The current Affiliate Programme Terms are unavailable. Please try again later or contact Rafal support."

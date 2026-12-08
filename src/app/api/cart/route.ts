@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 
 import { getCurrentCart } from "@/features/cart/server/cart-boundary";
 import { resolveCartTransportIdentity } from "@/features/cart/server/cart-auth-context";
-import { routing } from "@/i18n/routing";
+import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
 
 const PRIVATE_NO_STORE_HEADERS = {
@@ -19,6 +19,9 @@ export async function GET(request: Request) {
       { code: "invalid-locale" },
       { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
     );
+  }
+  if (getStoreRoute(locale).country !== mainStoreCode) {
+    return Response.json({ code: "store-feature-unavailable" }, { status: 403, headers: PRIVATE_NO_STORE_HEADERS });
   }
 
   const cityId = cityIdValue === null ? undefined : Number(cityIdValue);

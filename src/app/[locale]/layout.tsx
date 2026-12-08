@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 
-import { routing } from "@/i18n/routing";
+import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
+import { resolveStoreContext, storeDirectoryEnabled, unavailableStoreDestination } from "@/features/location/api/store-directory";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { RafalToaster } from "@/components/ui/rafal-toaster";
 import { serverEnv } from "@/config/server-env";
@@ -54,7 +56,10 @@ export async function generateMetadata({
 }
 
 export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
+  // Foundation stores resolve at request time. Prerendering every child route
+  // would execute commerce and CMS reads that are intentionally gated.
+  return routing.locales.filter((locale) => getStoreRoute(locale).country === mainStoreCode)
+    .map((locale) => ({ locale }));
 }
 
 export default async function LocaleLayout({
@@ -67,7 +72,24 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const direction = locale === "ar" ? "rtl" : "ltr";
+  const route = getStoreRoute(locale);
+  if (storeDirectoryEnabled) {
+    const { store, stores } = await resolveStoreContext(locale);
+    if (!store) {
+      const destination = await unavailableStoreDestination(locale, stores);
+      if (!destination) notFound();
+      redirect(destination);
+    }
+    if (route.country !== mainStoreCode) {
+      const path = (await headers()).get("x-rafal-request-path");
+      if (path && path !== route.prefix && path !== `${route.prefix}/`) {
+        redirect(`${route.prefix}?store-notice=foundation`);
+      }
+    }
+  } else if (route.country !== mainStoreCode) {
+    redirect(`${getStoreRoute(route.language).prefix}?store-notice=unavailable`);
+  }
+  const direction = route.language === "ar" ? "rtl" : "ltr";
   const feedback = await getTranslations({ locale, namespace: "Common.feedback" });
 
   return (

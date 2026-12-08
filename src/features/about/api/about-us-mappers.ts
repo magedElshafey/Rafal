@@ -3,7 +3,7 @@ import type { AboutUsDto } from "@/features/about/api/about-us-dto";
 import type { AboutUsPageData } from "@/features/about/types/about-us.types";
 
 function resolveFeatureText(value: Partial<Record<Locale, string>>, locale: Locale): string {
-  return value[locale]?.trim() || value.ar?.trim() || "";
+  return value[locale.startsWith("ar") ? "ar" : "en"]?.trim() || value.ar?.trim() || "";
 }
 export function mapAboutUsDto(dto: AboutUsDto, locale: Locale): AboutUsPageData {
   const data = dto.data;

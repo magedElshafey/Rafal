@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { mainStoreCode, type CountryCode } from "@/i18n/routing";
 
 const GUEST_CART_TOKEN_COOKIE_NAME = "rafal_cart_token";
 const MAX_CART_TOKEN_LENGTH = 4_096;
@@ -16,28 +17,46 @@ function isValidCartToken(value: string): boolean {
   return value.length > 0 && value.length <= MAX_CART_TOKEN_LENGTH && !/[;\u0000-\u001F\u007F]/.test(value);
 }
 
-export async function getGuestCartToken(): Promise<string | null> {
-  const value = (await cookies()).get(GUEST_CART_TOKEN_COOKIE_NAME)?.value;
+function cartCookie(country: CountryCode) {
+  return `${GUEST_CART_TOKEN_COOKIE_NAME}_${country}`;
+}
+
+export async function getGuestCartToken(country: CountryCode = mainStoreCode): Promise<string | null> {
+  const jar = await cookies();
+  const value = jar.get(cartCookie(country))?.value ??
+    (country === mainStoreCode ? jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value : undefined);
   return value && isValidCartToken(value) ? value : null;
 }
 
-export async function persistGuestCartToken(token: string): Promise<void> {
+export async function persistGuestCartToken(token: string, country: CountryCode = mainStoreCode): Promise<void> {
   if (!isValidCartToken(token)) throw new GuestCartSessionError();
   try {
-    (await cookies()).set(GUEST_CART_TOKEN_COOKIE_NAME, token, {
+    const jar = await cookies();
+    jar.set(cartCookie(country), token, {
       httpOnly: true,
       path: "/",
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
+    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
   } catch {
     throw new GuestCartSessionError();
   }
 }
 
-export async function deleteGuestCartToken(): Promise<void> {
+export async function migrateLegacyGuestCart() {
+  const jar = await cookies();
+  const legacy = jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value;
+  if (legacy && isValidCartToken(legacy) && !jar.get(cartCookie(mainStoreCode))) {
+    await persistGuestCartToken(legacy, mainStoreCode);
+  }
+}
+
+export async function deleteGuestCartToken(country: CountryCode = mainStoreCode): Promise<void> {
   try {
-    (await cookies()).delete(GUEST_CART_TOKEN_COOKIE_NAME);
+    const jar = await cookies();
+    jar.delete(cartCookie(country));
+    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
   } catch {
     throw new GuestCartSessionError();
   }

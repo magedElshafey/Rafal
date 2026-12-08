@@ -20,7 +20,7 @@ function harness() {
     const localRequire = name => {
       if (name === "server-only") return {};
       if (name === "next-intl") return { hasLocale: (locales, locale) => locales.includes(locale) };
-      if (name === "@/i18n/routing") return { routing: { locales: ["ar", "en"] } };
+      if (name === "@/i18n/routing") return { routing: { locales: ["ar", "en"] }, getStoreRoute: () => ({ country: "SA" }) };
       if (name === "@/features/auth/server/auth-session") return { getAccessToken: async () => null };
       if (name === "@/features/cart/server/cart-auth-context") return { resolveCartTransportIdentity: async () => ({ kind: "guest", token: "synthetic" }) };
       if (name === "@/features/cart/server/guest-cart-session") return { GuestCartSessionError: class extends Error {}, persistGuestCartToken: async () => {}, deleteGuestCartToken: async () => {} };

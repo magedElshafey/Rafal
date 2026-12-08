@@ -34,7 +34,7 @@ export function RecommendationRowView({ products, locale, accountId, title, copy
   return (
     <section aria-label={title} className={sectionClassName}>
       {presentation !== "pdp" && <h2 className="text-h3 font-bold">{title}</h2>}
-      <AppCarousel className={presentation === "pdp" ? undefined : "mt-5"} direction={locale === "ar" ? "rtl" : "ltr"}
+      <AppCarousel className={presentation === "pdp" ? undefined : "mt-5"} direction={locale.startsWith("ar") ? "rtl" : "ltr"}
         label={title} dragFree slidesToScroll="auto" deferUntilNearViewport>
         <div className={presentation === "pdp" ? "mb-5 flex items-center justify-between gap-4" : "mb-3 hidden justify-end gap-3 p-1 md:flex"}>
           {presentation === "pdp" && <h2 className="text-h3 font-bold">{title}</h2>}

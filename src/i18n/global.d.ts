@@ -1,7 +1,7 @@
-import { routing } from "./routing";
+import type { Language, StoreLocale } from "./routing";
 
 declare module "next-intl" {
   interface AppConfig {
-    Locale: (typeof routing.locales)[number];
+    Locale: StoreLocale | Language;
   }
 }

@@ -441,7 +441,7 @@ export function CheckoutPage({
         dir="ltr"
         className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start"
       >
-        <div dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-6">
+        <div dir={locale.startsWith("ar") ? "rtl" : "ltr"} className="space-y-6">
           <CheckoutDestinationSection
             addresses={addresses}
             addressesUnavailable={addressesUnavailable}
@@ -504,7 +504,7 @@ export function CheckoutPage({
             onPersisted={persistGiftAddOn}
           />
         </div>
-        <div dir={locale === "ar" ? "rtl" : "ltr"}>
+        <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
           <CheckoutSummary
             quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && quoteQuery.error.code === "checkout-changed"}
             onRetry={() => void quoteQuery.refetch()}
@@ -560,7 +560,7 @@ export function CheckoutPage({
                     <ul className="mt-2 list-disc space-y-1 ps-5 type-body-sm text-destructive">
                       {placeUnavailableLines.map((line) => (
                         <li key={line.cartItemId}>
-                          {line.productName[locale]}
+                          {line.productName[locale.startsWith("ar") ? "ar" : "en"]}
                         </li>
                       ))}
                     </ul>

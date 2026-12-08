@@ -120,7 +120,7 @@ export function ProductReviewsCarousel({
     <div className="mt-6">
       <AppCarousel
         label={copy.carouselLabel}
-        direction={locale === "ar" ? "rtl" : "ltr"}
+        direction={locale.startsWith("ar") ? "rtl" : "ltr"}
         slidesToScroll={1}
         deferUntilNearViewport
         className="-mx-4 px-4 sm:mx-0 sm:px-0"

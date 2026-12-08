@@ -18,13 +18,36 @@ import { ShopByDepartmentSection } from "@/features/home/components/shop-by-depa
 import { TestimonialsSection } from "@/features/home/components/testimonials-section";
 import { WhyRafalSection } from "@/features/home/components/why-rafal-section";
 import { resolveCurrentLocation } from "@/features/location/server/resolve-current-location";
+import { resolveStoreContext, storeDirectoryEnabled, unavailableStoreDestination } from "@/features/location/api/store-directory";
+import { getStoreLocale, getStoreRoute, mainStoreCode } from "@/i18n/routing";
+import { getLocalizedAlternates } from "@/lib/seo/alternates";
+import { notFound, redirect } from "next/navigation";
+
+export async function generateMetadata() {
+  const locale = await getLocale();
+  if (!storeDirectoryEnabled) return { alternates: getLocalizedAlternates(locale, "/") };
+  const { store, stores } = await resolveStoreContext(locale);
+  if (!store) return { robots: { index: false, follow: false } };
+  const available = stores.flatMap((item) => item.languages.flatMap((language) => {
+    const variant = getStoreLocale(item.code, language);
+    return variant ? [variant] : [];
+  }));
+  return { alternates: getLocalizedAlternates(locale, "/", available) };
+}
 
 const HomePage = async () => {
-  const userPromise = getCurrentUser();
   const locale = await getLocale();
+  const route = getStoreRoute(locale);
+  const context = storeDirectoryEnabled ? await resolveStoreContext(locale) : null;
+  if (context && !context.store) {
+    const destination = await unavailableStoreDestination(locale, context.stores);
+    if (!destination) notFound();
+    redirect(destination);
+  }
+  const userPromise = route.country === mainStoreCode ? getCurrentUser() : Promise.resolve(null);
   const city = await resolveCurrentLocation(locale);
   const [home, user] = await Promise.all([
-    getHomeData(city?.id ?? null, locale),
+    getHomeData(city?.id ?? null, locale, context?.store?.code),
     userPromise,
   ]);
   const accountId = user?.id ?? null;

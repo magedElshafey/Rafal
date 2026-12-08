@@ -100,7 +100,7 @@ function harness(overrides = {}) {
       fetch: async (url, options = {}) => {
         state.calls.push({ url: String(url), ...options });
         const { status, payload } = responseFor(String(url), options);
-        return Response.json(payload, { status });
+        return status === 204 ? new Response(null, { status }) : Response.json(payload, { status });
       },
       require: (specifier) => {
         if (Object.hasOwn(overrides, specifier)) return overrides[specifier];
@@ -280,14 +280,39 @@ test("password and terms actions re-authorize with /me and follow backend next_s
   const termsHarness = harness();
   termsHarness.state.affiliateToken = "affiliate-only-token";
   termsHarness.state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("accept_terms") });
-  termsHarness.state.responses.set("/api/v1/affiliate/terms", { status: 200, payload: stepEnvelope(null) });
+  termsHarness.state.responses.set("/api/v1/affiliate/terms", { status: 200, payload: termsEnvelope() });
+  termsHarness.state.responses.set("POST /api/v1/affiliate/terms", { status: 200, payload: stepEnvelope(null) });
   const termsResult = await termsHarness.load("src/features/affiliate-panel/actions/accept-affiliate-terms").acceptAffiliateTerms(
-    { accepted: true },
+    { accepted: true, pageId: 9 },
     "ar",
   );
   assert.deepEqual(plain(termsResult), { ok: true, nextStep: null });
-  assert.equal(termsHarness.state.calls[1].body, undefined);
-  assert.equal(termsHarness.state.calls[1].method, "POST");
+  assert.deepEqual(termsHarness.state.calls.map(({ url, method }) => [new URL(url).pathname, method]), [
+    ["/api/v1/affiliate/me", "GET"],
+    ["/api/v1/affiliate/terms", "GET"],
+    ["/api/v1/affiliate/terms", "POST"],
+  ]);
+  assert.equal(termsHarness.state.calls[1].cache, "no-store");
+  assert.equal(termsHarness.state.calls[2].body, undefined);
+});
+
+test("changed, missing and unavailable Affiliate Terms require review without a consent POST", async () => {
+  for (const response of [
+    { status: 200, payload: termsEnvelope({ ...termsEnvelope().data, page_id: 10 }) },
+    { status: 200, payload: termsEnvelope(null) },
+    { status: 200, payload: termsEnvelope({ ...termsEnvelope().data, content: "" }) },
+    { status: 503, payload: { success: false, message: "Synthetic outage" } },
+  ]) {
+    const { load, state } = harness();
+    state.affiliateToken = "affiliate-only-token";
+    state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("accept_terms") });
+    state.responses.set("/api/v1/affiliate/terms", response);
+    const { acceptAffiliateTerms } = load("src/features/affiliate-panel/actions/accept-affiliate-terms");
+    const result = await acceptAffiliateTerms({ accepted: true, pageId: 9 }, "en");
+    assert.deepEqual(plain(result), { ok: false, error: { code: "terms-review-required" } });
+    assert.deepEqual(state.calls.map(({ method }) => method), ["GET", "GET"]);
+    assert.equal(state.cookieWrites.length, 0);
+  }
 });
 
 test("explicit consent is required and a 401 clears only the Affiliate cookie", async () => {
@@ -314,13 +339,16 @@ test("explicit consent is required and a 401 clears only the Affiliate cookie", 
   assert.equal(state.cookieWrites.every((write) => write.name === "rafal_affiliate_access_token"), true);
 });
 
-test("logout attempts remote revocation, always clears locally, and reports local-only cleanup", async () => {
+for (const [label, response, outcome] of [
+  ["documented success envelope", { status: 200, payload: { success: true, message: "Synthetic revoked", data: null } }, "logged-out"],
+  ["unsuccessful 200", { status: 200, payload: { success: false, message: "Synthetic failure" } }, "local-logout"],
+  ["HTTP failure", { status: 503, payload: { success: false, message: "Synthetic outage" } }, "local-logout"],
+  ["malformed envelope", { status: 200, payload: { success: true } }, "local-logout"],
+  ["undocumented 204", { status: 204 }, "local-logout"],
+]) test(`logout handles ${label} and clears only the Affiliate cookie`, async () => {
   const { load, state } = harness();
   state.affiliateToken = "affiliate-only-token";
-  state.responses.set("/api/v1/affiliate/auth/logout", {
-    status: 503,
-    payload: { success: false, message: "Synthetic outage", errors: {} },
-  });
+  state.responses.set("/api/v1/affiliate/auth/logout", response);
   const formData = new FormData();
   formData.set("locale", "en");
   await assert.rejects(
@@ -329,7 +357,7 @@ test("logout attempts remote revocation, always clears locally, and reports loca
       assert.deepEqual(plain(error.destination), {
         href: {
           pathname: "/affiliate/login",
-          query: { state: "local-logout" },
+          query: { state: outcome },
         },
         locale: "en",
       });
@@ -338,6 +366,9 @@ test("logout attempts remote revocation, always clears locally, and reports loca
   );
   assert.equal(state.calls[0].headers.get("Authorization"), "Bearer affiliate-only-token");
   assert.equal(state.calls[0].method, "POST");
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.cookieWrites.length, 1);
+  assert.equal(state.cookieWrites[0].name, "rafal_affiliate_access_token");
   assert.equal(state.affiliateToken, null);
   assert.equal(state.customerToken, "synthetic-customer-session");
 });
@@ -478,6 +509,66 @@ function panelHarness(locale = "en", overrides = {}) {
 async function renderPanelPage(element) {
   return require("react-dom/server").renderToStaticMarkup(await element.props.children.type(element.props.children.props));
 }
+
+for (const locale of ["ar", "en"]) test(`${locale}: rendered login and password forms use native POST only`, async () => {
+  const { load, state } = panelHarness(locale, {
+    "@/components/shared/AppLogo": { __esModule: true, default: "span" },
+  });
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const login = load(`${panelRoute}/login/page`).default;
+  const password = load(`${panelRoute}/change-password/page`).default;
+  state.affiliateToken = null;
+  const loginHtml = renderToStaticMarkup(await login(pageProps({}, locale)));
+  state.affiliateToken = "synthetic-panel-token";
+  state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("change_password") });
+  const passwordHtml = renderToStaticMarkup(await password(pageProps({}, locale)));
+  for (const html of [loginHtml, passwordHtml]) {
+    assert.match(html, /<form\b[^>]*\bmethod="post"/);
+    assert.match(html, /name="password"/);
+    assert.doesNotMatch(html, /\bformMethod=/i);
+  }
+});
+
+test("stale Terms reset consent and block the old form until current Terms are opened", async () => {
+  const states = [true];
+  const jobs = [];
+  let cursor = 0;
+  let submissions = 0;
+  const { load, messages } = panelHarness("en", {
+    react: {
+      ...require("react"),
+      useState: (initial) => {
+        const index = cursor++;
+        if (!(index in states)) states[index] = initial;
+        return [states[index], (value) => { states[index] = value; }];
+      },
+      useTransition: () => [false, (fn) => jobs.push(fn())],
+    },
+    "@/features/affiliate-panel/actions/accept-affiliate-terms": {
+      acceptAffiliateTerms: async (input) => {
+        submissions++;
+        assert.deepEqual(plain(input), { accepted: true, pageId: 9 });
+        return { ok: false, error: { code: "terms-review-required" } };
+      },
+    },
+  });
+  const { TermsConsentForm } = load("src/features/affiliate-panel/components/terms-consent-form");
+  const render = () => {
+    cursor = 0;
+    return TermsConsentForm({ copy: messages.terms, locale: "en", pageId: 9 });
+  };
+  const event = { preventDefault() {} };
+  render().props.onSubmit(event);
+  await Promise.all(jobs);
+  const stale = render();
+  const html = require("react-dom/server").renderToStaticMarkup(stale);
+  assert.match(html, /<fieldset disabled/);
+  assert.match(html, /data-state="unchecked"/);
+  assert.ok(html.includes(messages.terms.reviewRequired));
+  assert.ok(html.includes(messages.terms.review));
+  stale.props.onSubmit(event);
+  assert.equal(submissions, 1);
+});
 
 test("dashboard periods send exact GET queries and preserve authoritative financial strings", async () => {
   const { load, state } = panelHarness();

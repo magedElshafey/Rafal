@@ -19,7 +19,7 @@ export function OrderGiftRecipient({
   labels,
   locale,
 }: OrderGiftRecipientProps) {
-  const separator = locale === "ar" ? "، " : ", ";
+  const separator = locale.startsWith("ar") ? "، " : ", ";
 
   return (
     <section className="rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-7">

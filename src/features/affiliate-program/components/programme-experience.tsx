@@ -87,7 +87,7 @@ export function ProgrammeExperience({ programme: initial, profile, termsReady }:
       <Button onClick={() => setReapply(true)}>{t("reapply")}</Button>}
     {profile && !application && !approved && programme.accepting && !programme.showJoinLink && <p>{t("unavailable")}</p>}
     {canApply && !currentTerms && <p role="status">{t("missingTerms")}</p>}
-    {canApply && currentTerms && <form ref={formRef} onSubmit={submit} noValidate className="space-y-5">
+    {canApply && currentTerms && <form ref={formRef} method="post" onSubmit={submit} noValidate className="space-y-5">
       <p className="type-body-sm text-gray-600">{t("required")}</p>
       <fieldset disabled={busy} className="space-y-5">
         <legend className="sr-only">{t("application")}</legend>

@@ -74,7 +74,7 @@ export function AffiliateLoginForm({ copy, locale }: { copy: LoginCopy; locale: 
   }
 
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
+    <form method="post" className="flex flex-col gap-4" noValidate onSubmit={submit}>
       <fieldset className="contents" disabled={pending}>
         <InputField
           id="affiliate-email"

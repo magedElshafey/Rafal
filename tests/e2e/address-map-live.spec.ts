@@ -6,12 +6,12 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 
 test("live Riyadh: real provider response fills available address fields", async ({ page }, info) => {
   await page.context().addCookies([
-    { name: "rafal_guest_city_id", value: "1", domain: "127.0.0.1", path: "/" },
-    { name: "rafal_cart_token", value: "synthetic-cart", domain: "127.0.0.1", path: "/" },
+    { name: "rafal_guest_city_id", value: "1", domain: "localhost", path: "/" },
+    { name: "rafal_cart_token", value: "synthetic-cart", domain: "localhost", path: "/" },
   ]);
   await page.route("**/*", route => {
     const host = new URL(route.request().url()).hostname;
-    if (host === "127.0.0.1" || host === "eu1.locationiq.com" || /^[abc]-tiles\.locationiq\.com$/.test(host)) return route.continue();
+    if (["localhost", "127.0.0.1"].includes(host) || host === "eu1.locationiq.com" || /^[abc]-tiles\.locationiq\.com$/.test(host)) return route.continue();
     return route.abort();
   });
   await page.goto("/en/checkout");

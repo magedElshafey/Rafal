@@ -93,6 +93,10 @@ function parseEnvelope(value: unknown) {
   };
 }
 
+export function confirmAffiliateLogout(value: unknown): void {
+  parseEnvelope(value);
+}
+
 export function parseAffiliateLoginResponse(
   value: unknown,
 ): AffiliateLoginResponseDto {
