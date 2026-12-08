@@ -33,7 +33,12 @@ import { ProductReviewsSkeleton } from "@/features/reviews/components/product-re
 import { ProductRecommendationsSection } from "@/features/products/components/recommendations/product-recommendations-section";
 import { RecommendationRowSkeleton } from "@/features/products/components/recommendations/recommendation-row";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
-import { getStoreRoute } from "@/i18n/routing";
+import { getStoreLocale, getStoreRoute, mainStoreCode } from "@/i18n/routing";
+import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
+import { Link } from "@/i18n/navigation";
+import { buttonVariants } from "@/components/ui/button";
+import { InfoIcon } from "@/components/ui/icons";
+import type { VariantAvailabilityById } from "@/features/products/types/product-availability.types";
 import { sanitizeHtmlToText } from "@/lib/security/sanitize-html";
 
 type ProductPageProps = {
@@ -68,8 +73,7 @@ async function getProductPageData(slug: string, locale: Locale) {
   const [product, resolvedLocation] = await Promise.all([
     getProductDetailsBySlug(slug, locale, cityId),
     cityId === undefined
-      ? Promise.resolve(null)
-      : resolveLocationByCityId(cityId, locale),
+      || storeDirectoryEnabled ? Promise.resolve(null) : resolveLocationByCityId(cityId, locale),
   ]);
 
   return { city, cityId, product, resolvedLocation };
@@ -85,6 +89,11 @@ export async function generateMetadata({
   if ("unavailable" in product) return { robots: { index: false, follow: false } };
 
   const pathname = `/products/${product.slug}`;
+  const liveStores = storeDirectoryEnabled ? (await resolveStoreContext(locale)).stores : null;
+  const available = liveStores && product.availableCountries
+    ? liveStores.filter(({ code }) => product.availableCountries?.includes(code)).flatMap(({ code, languages }) =>
+      languages.flatMap((language) => getStoreLocale(code, language) ?? []))
+    : undefined;
   const canonicalUrl = new URL(`${getStoreRoute(locale).prefix}${pathname}`, serverEnv.siteUrl);
   const description = sanitizeHtmlToText(
     product.description.html,
@@ -101,7 +110,7 @@ export async function generateMetadata({
   return {
     title: product.name,
     ...(description ? { description } : {}),
-    alternates: getLocalizedAlternates(locale, pathname),
+    alternates: getLocalizedAlternates(locale, pathname, available),
     openGraph: {
       title: product.name,
       ...(description ? { description } : {}),
@@ -121,6 +130,7 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
+  const catalogueOnly = getStoreRoute(locale).country !== mainStoreCode;
   const [
     { city, cityId, product, resolvedLocation },
     t,
@@ -137,10 +147,27 @@ export default async function ProductPage({ params }: ProductPageProps) {
         locale,
         namespace: "Common.headerUtility",
       }),
-      getCurrentUser(),
+      catalogueOnly ? null : getCurrentUser(),
     ]);
   if (!product) notFound();
   if ("unavailable" in product) {
+    if (product.inCountry) {
+      const context = await resolveStoreContext(locale);
+      const country = context.store?.name[context.language] ?? context.country;
+      return <Container className="main-content-spacing space-y-12">
+        <Breadcrumbs label={t("breadcrumbs.label")} items={[
+          { label: t("breadcrumbs.home"), href: "/" }, { label: t("countryCatalogue.product") },
+        ]} />
+        <section className="flex flex-col items-center gap-4 py-12 text-center">
+          <span className="flex size-16 items-center justify-center rounded-full bg-gold-50"><InfoIcon size={24} /></span>
+          <h1 className="text-h3">{t("countryCatalogue.unavailable", { country })}</h1>
+          <p className="type-body text-gray-600">{t("countryCatalogue.browseDescription", { country })}</p>
+          <Link href="/products" className={buttonVariants()}>{t("countryCatalogue.browse", { country })}</Link>
+        </section>
+        <ProductRecommendationsSection slug={slug} productId="" locale={locale} cityId={cityId}
+          accountId={null} title={t("countryCatalogue.similar", { country })} />
+      </Container>;
+    }
     return (
       <Container className="main-content-spacing">
         <div role="alert" className="flex flex-col items-center rounded-lg border border-gray-200 bg-gray-50 p-6 text-center sm:p-8">
@@ -157,8 +184,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product,
     configuration,
   );
-  const availabilityByVariantId =
-    resolvedLocation?.inCoverage && resolvedLocation.warehouseId !== null
+  const availabilityByVariantId: VariantAvailabilityById = product.countryCode
+    ? Object.fromEntries(product.variants.map((variant) => [variant.id, variant.inStock
+      ? { status: "available", maxOrderQuantity: product.maxCartItemQuantity ?? 1 }
+      : { status: "unavailable_at_location" }]))
+    : resolvedLocation?.inCoverage && resolvedLocation.warehouseId !== null
       ? await getResolvedVariantAvailability({
           configuration,
           maxOrderQuantity: product.maxCartItemQuantity,
@@ -196,6 +226,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product,
     canonicalProductUrl,
     serverEnv.siteUrl,
+    !catalogueOnly,
   );
   return (
     <Container data-product-page className="main-content-spacing lg:px-15">
@@ -219,9 +250,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
       />
 
       <ProductPurchaseExperience
-        key={`${product.id}:${cityId ?? "no-city"}`}
+        key={`${locale}:${product.id}:${cityId ?? "no-city"}`}
+        purchaseRestriction={catalogueOnly ? t("countryCatalogue.purchaseRestriction") : undefined}
         availabilityByVariantId={availabilityByVariantId}
-        bnplInformation={
+        bnplInformation={!catalogueOnly &&
           <ProductBnplInformation
             informationLabel={t("bnpl.informationLabel")}
             message={t("bnpl.message")}
@@ -256,12 +288,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
         renderedAt={renderedAt}
         shareActions={
           <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-            <WishlistHeart
+            {!catalogueOnly && <WishlistHeart
               accountId={user?.id ?? null}
               productId={product.id}
               isWishlisted={product.isWishlisted}
               variant="action"
-            />
+            />}
             <ProductShareActions
               copyFailedLabel={t("sharing.copyFailed")}
               copyLabel={t("sharing.copyLink")}
@@ -313,7 +345,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               },
               discountTemplate: t.raw("price.discount") as string,
               promotion: t("price.promotion"),
-              vatInclusive: t("price.vatInclusive"),
+              vatInclusive: product.countryCode && !(Number(product.vatRate) > 0) ? "" : t("price.vatInclusive"),
             },
             quantity: {
               decrease: t("quantity.decrease"),
@@ -398,6 +430,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <ProductRecommendationsSection slug={product.slug} productId={product.id} locale={locale} cityId={cityId}
           accountId={user?.id ?? null} title={t("discovery.relatedTitle")} />
       </Suspense>
+      {product.countryCode && <Suspense fallback={null}>
+        <ProductRecommendationsSection slug={product.slug} productId={product.id} locale={locale} cityId={cityId}
+          accountId={user?.id ?? null} kind="complementary" title={t("countryCatalogue.complementary")} />
+      </Suspense>}
     </Container>
   );
 }

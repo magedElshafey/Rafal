@@ -12,8 +12,9 @@ export async function getRelatedProducts(
   locale: Locale,
   cityId?: number,
   signal?: AbortSignal,
+  kind: "related" | "complementary" = "related",
 ): Promise<readonly ListingProduct[]> {
-  const response = await getRelatedProductsDto({ slug, locale, cityId, signal });
+  const response = await getRelatedProductsDto({ slug, locale, cityId, signal, kind });
   if (!response.success) {
     throw new ApiError({ status: 502, code: "recommendations-unavailable", message: "Related products request was unsuccessful." });
   }

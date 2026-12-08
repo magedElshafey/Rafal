@@ -5,6 +5,8 @@ import { WishlistHeart } from "@/features/wishlist/components/wishlist-heart";
 import { ProductCard } from "@/features/products/components/product-card/product-card";
 import { ProductQuickAddControl } from "@/features/products/components/product-card/product-quick-add-control";
 import type { HomeProduct } from "@/features/home/types/home-product.types";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
+import { getStoreRoute, mainStoreCode } from "@/i18n/routing";
 
 type HomeProductCardLabels = {
   discount: string;
@@ -27,10 +29,8 @@ export function HomeProductCard({
   locale,
   product,
 }: HomeProductCardProps) {
-  const currency = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "SAR",
-  });
+  const currency = catalogueMoneyFormatter(locale, product.currency);
+  const commerce = getStoreRoute(locale).country === mainStoreCode;
   const badge = product.badges?.[0]
     ? {
         variant: "primary" as const,
@@ -40,13 +40,13 @@ export function HomeProductCard({
 
   return (
     <ProductCard
-      wishlistControl={
+      wishlistControl={commerce ?
         <WishlistHeart
           accountId={accountId}
           productId={product.id}
           isWishlisted={product.isWishlisted}
         />
-      }
+        : undefined}
       badge={badge}
       href={`/products/${product.slug}`}
       image={product.imageUrl}
@@ -65,7 +65,7 @@ export function HomeProductCard({
         reviewsLabel: labels.reviews(product.reviewsCount),
       }}
       title={product.name}
-      quickAddControl={
+      quickAddControl={commerce ?
         <ProductQuickAddControl
           disabled={!product.inStock}
           locale={locale}
@@ -74,7 +74,7 @@ export function HomeProductCard({
           quickAdd={product.quickAdd}
           slug={product.slug}
         />
-      }
+        : undefined}
     />
   );
 }

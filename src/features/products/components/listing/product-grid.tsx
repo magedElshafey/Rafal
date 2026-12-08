@@ -9,6 +9,8 @@ import {
 } from "@/features/products/components/product-card";
 import { ProductQuickAddControl } from "@/features/products/components/product-card/product-quick-add-control";
 import type { ListingProduct } from "@/features/products/types/product-listing.types";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
+import { getStoreRoute, mainStoreCode } from "@/i18n/routing";
 import { WishlistHeart } from "@/features/wishlist/components/wishlist-heart";
 import { cn } from "@/lib/utils";
 
@@ -41,10 +43,8 @@ export function ListingProductCard({
   product: ListingProduct;
   quickAddControl?: ReactNode;
 }) {
-  const currency = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "SAR",
-  });
+  const currency = catalogueMoneyFormatter(locale, product.currency);
+  const commerce = getStoreRoute(locale).country === mainStoreCode;
   const name = product.name;
   const cardProps = {
     badge: product.badges?.[0]
@@ -67,7 +67,7 @@ export function ListingProductCard({
       reviewsLabel: reviewsLabel(product.reviewsCount),
     },
     title: name,
-    quickAddControl: quickAddControl ?? (
+    quickAddControl: commerce ? quickAddControl ?? (
       <ProductQuickAddControl
         disabled={!product.inStock}
         locale={locale}
@@ -76,10 +76,10 @@ export function ListingProductCard({
         quickAdd={product.quickAdd}
         slug={product.slug}
       />
-    ),
-    wishlistAction: getWishlistAction?.(product),
+    ) : undefined,
+    wishlistAction: commerce ? getWishlistAction?.(product) : undefined,
     wishlistControl:
-      !getWishlistAction && wishlistAccountId !== undefined ? (
+      commerce && !getWishlistAction && wishlistAccountId !== undefined ? (
         <WishlistHeart
           accountId={wishlistAccountId}
           productId={product.id}

@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getStoreRoute, mainStoreCode, routing, storeRoutes, type StoreLocale } from "@/i18n/routing";
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
 
 const localize = createMiddleware(routing);
 
@@ -27,6 +28,7 @@ export default function proxy(request: NextRequest) {
   const route = Object.entries(storeRoutes).find(([, store]) =>
     url.pathname === store.prefix || url.pathname.startsWith(`${store.prefix}/`));
   if (route && route[1].country !== mainStoreCode && url.pathname !== route[1].prefix &&
+    (process.env.RAFAL_MULTI_COUNTRY !== "1" || !isCatalogueRoute(url.pathname.slice(route[1].prefix.length))) &&
     (request.method === "GET" || request.method === "HEAD")) {
     url.pathname = route[1].prefix;
     url.search = "?store-notice=foundation";

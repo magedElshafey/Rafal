@@ -14,6 +14,7 @@ export function useCurrentCart(
   locale: Locale,
   browsingCityId: number | null = null,
   initialData?: CartSnapshot,
+  enabled = true,
 ) {
   const client = useQueryClient();
   // Observe canonical mutations without issuing a second read. Persisted Gift
@@ -30,6 +31,7 @@ export function useCurrentCart(
   const fulfillmentCityId = giftRecipient?.city.id ?? browsingCityId;
   const query = useQuery({
     ...currentCartQueryOptions(locale, fulfillmentCityId),
+    enabled,
     initialData: fulfillmentCityId === null || hasCartProjection(initialData, fulfillmentCityId)
       ? initialData
       : undefined,

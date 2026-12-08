@@ -10,7 +10,7 @@ import { mapProductDetailsResponse } from "@/features/products/api/product-mappe
 import type { ProductDetails } from "@/features/products/types/product-details.types";
 import { ApiError } from "@/lib/api/api-error";
 
-export type UnavailableProduct = { unavailable: true };
+export type UnavailableProduct = { unavailable: true; inCountry?: boolean };
 
 function unavailableProduct(slug: string, reason: string): UnavailableProduct {
   console.error("[products:contract] product unavailable", { productSlug: slug, reason });
@@ -68,6 +68,7 @@ export const getProductDetailsBySlug = cache(async function getProductDetailsByS
       return unavailableProduct(slug, "invalid-product-contract");
     }
     if (error instanceof ApiError && error.status === 404) {
+      if (error.code === "product-unavailable-in-country") return { unavailable: true, inCountry: true };
       return null;
     }
 

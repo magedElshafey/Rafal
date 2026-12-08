@@ -17,6 +17,17 @@ import {
   type ProductListQueryInput,
 } from "@/features/products/api/product-api-query";
 import { optionalAuthProductRead } from "@/features/products/api/optional-auth-product-read";
+import { getStoreRoute } from "@/i18n/routing";
+import { ApiError } from "@/lib/api/api-error";
+import type { ProductDto } from "./product-dto";
+import { resolveStoreContext } from "@/features/location/api/store-directory";
+
+async function storeMatcher(locale: Locale) {
+  if (process.env.RAFAL_MULTI_COUNTRY !== "1") return () => true;
+  const { store } = await resolveStoreContext(locale);
+  return (product: ProductDto) => !!store &&
+    product.country_code === getStoreRoute(locale).country && product.currency === store.currency;
+}
 
 export type GetProductsRequest = ProductListQueryInput & {
   locale: Locale;
@@ -56,7 +67,8 @@ export async function getProductsDto({
     signal,
   });
 
-  return parseProductListResponse(payload);
+  const response = parseProductListResponse(payload, process.env.RAFAL_MULTI_COUNTRY === "1");
+  return { ...response, data: response.data.filter(await storeMatcher(locale)) };
 }
 
 export async function getProductBySlugDto({
@@ -76,7 +88,11 @@ export async function getProductBySlugDto({
     signal,
   });
 
-  return parseProductDetailsResponse(payload);
+  const response = parseProductDetailsResponse(payload);
+  if (!(await storeMatcher(locale))(response.data) || (response.data.country_code && !response.data.variants.length)) {
+    throw new ApiError({ status: 404, code: "product-unavailable-in-country", message: "Product unavailable in this store." });
+  }
+  return response;
 }
 
 export async function getRelatedProductsDto({
@@ -84,16 +100,19 @@ export async function getRelatedProductsDto({
   locale,
   cityId,
   signal,
+  kind = "related",
 }: {
   slug: string;
   locale: Locale;
   cityId?: number;
   signal?: AbortSignal;
+  kind?: "related" | "complementary";
 }): Promise<ProductRecommendationsResponseDto> {
   const payload = await optionalAuthProductRead(locale, {
-    path: `/products/${encodeURIComponent(slug)}/related`,
+    path: `/products/${encodeURIComponent(slug)}/${kind}`,
     query: { city_id: cityId },
     signal,
   });
-  return parseProductRecommendationsResponse(payload);
+  const response = parseProductRecommendationsResponse(payload, process.env.RAFAL_MULTI_COUNTRY === "1");
+  return { ...response, data: response.data.filter(await storeMatcher(locale)) };
 }

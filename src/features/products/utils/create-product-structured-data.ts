@@ -21,7 +21,7 @@ type ProductStructuredData = {
     highPrice: number;
     lowPrice: number;
     offerCount: number;
-    priceCurrency: "SAR";
+    priceCurrency: string;
     url: string;
   };
   sku?: string;
@@ -32,6 +32,7 @@ export function createProductStructuredData(
   product: ProductDetails,
   canonicalUrl: string,
   siteUrl: URL,
+  publishOffers = true,
 ): ProductStructuredData {
   const description = sanitizeHtmlToText(
     product.description.html,
@@ -51,11 +52,11 @@ export function createProductStructuredData(
     ...(initialVariant ? { sku: initialVariant.sku } : {}),
     image: product.images.map(({ src }) => new URL(src, siteUrl).toString()),
     url: canonicalUrl,
-    ...(prices.length > 0
+    ...(publishOffers && initialVariant && prices.length > 0
       ? {
           offers: {
             "@type": "AggregateOffer" as const,
-            priceCurrency: "SAR" as const,
+            priceCurrency: initialVariant.pricing.current.currency,
             lowPrice: Math.min(...prices),
             highPrice: Math.max(...prices),
             offerCount: product.variants.length,

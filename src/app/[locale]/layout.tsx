@@ -8,6 +8,7 @@ import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 
 import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
 import { resolveStoreContext, storeDirectoryEnabled, unavailableStoreDestination } from "@/features/location/api/store-directory";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { RafalToaster } from "@/components/ui/rafal-toaster";
@@ -82,7 +83,7 @@ export default async function LocaleLayout({
     }
     if (route.country !== mainStoreCode) {
       const path = (await headers()).get("x-rafal-request-path");
-      if (path && path !== route.prefix && path !== `${route.prefix}/`) {
+      if (path && path !== `${route.prefix}/` && !isCatalogueRoute(path.slice(route.prefix.length))) {
         redirect(`${route.prefix}?store-notice=foundation`);
       }
     }

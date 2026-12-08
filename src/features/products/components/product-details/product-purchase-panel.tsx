@@ -365,10 +365,10 @@ export function ProductPurchasePanel({
             renderedAt={renderedAt}
             copy={copy.price}
           />
-          <p className="flex items-center gap-2 type-body-sm text-gray-500">
+          {copy.price.vatInclusive && <p className="flex items-center gap-2 type-body-sm text-gray-500">
             <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
             {copy.price.vatInclusive}
-          </p>
+          </p>}
         </div>
       ) : null}
 

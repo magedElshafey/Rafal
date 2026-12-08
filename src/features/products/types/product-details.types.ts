@@ -101,6 +101,10 @@ export type EnabledProductPersonalizationConfig = Extract<
 // availability. Initial variant selection is presentation behavior and uses
 // the first valid variant; it is not a backend/domain identity field.
 export type ProductDetails = {
+  countryCode?: string;
+  currency?: string;
+  vatRate?: number | null;
+  availableCountries?: readonly string[];
   /** Absent uses selected warehouse stock; zero is an explicit limit. */
   maxCartItemQuantity?: number;
   isWishlisted: boolean;

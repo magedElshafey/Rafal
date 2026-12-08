@@ -11,6 +11,7 @@ import type {
 } from "@/features/products/api/product-dto";
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
 import { parseVariantAttributes, VariantAttributesContractError } from "@/lib/variant-attributes";
+import { isCatalogueCurrency } from "@/features/products/utils/catalogue-money";
 export class ProductContractError extends Error {
   constructor(path: string, expected: string) {
     super(`Invalid Product API payload at "${path}": expected ${expected}.`);
@@ -94,9 +95,13 @@ function parseImages(value: unknown, path: string): readonly ProductImageDto[] {
   });
 }
 
-function parseVariant(value: unknown, path: string): ProductVariantDto {
+function parseVariant(value: unknown, path: string, scoped: boolean): ProductVariantDto {
   const source = parseRecord(value, path);
+  if (scoped && (source.is_sellable !== true || source.effective_price_incl_vat == null)) {
+    throw new ProductContractError(path, "a sellable country variant with authoritative pricing");
+  }
   return {
+    ...(scoped && { is_sellable: true }),
     id: positiveInteger(source.id, `${path}.id`),
     sku: parseNonEmptyString(source.sku, `${path}.sku`),
     attributes: parseVariantAttributes(source.attributes, `${path}.attributes`),
@@ -109,7 +114,7 @@ function parseVariant(value: unknown, path: string): ProductVariantDto {
       `${path}.effective_price_incl_vat`,
     ),
     discounted_price: nullableDecimalString(
-      source.discounted_price,
+      scoped ? null : source.discounted_price,
       `${path}.discounted_price`,
     ),
     discounted_price_incl_vat: nullableDecimalString(
@@ -161,7 +166,7 @@ function reportMalformedVariant({
 function parseVariants(
   value: unknown,
   path: string,
-  product: { id: number; slug: string },
+  product: { id: number; slug: string; scoped: boolean },
 ): readonly ProductVariantDto[] {
   const rows = parseArray(value, path);
   // Count raw IDs before isolation so a malformed duplicate cannot make a
@@ -174,7 +179,7 @@ function parseVariants(
   return rows.flatMap((variant, index) => {
     const variantPath = `${path}[${index}]`;
     try {
-      const parsed = parseVariant(variant, variantPath);
+      const parsed = parseVariant(variant, variantPath, product.scoped);
       if (idCounts.get(parsed.id) !== 1) {
         throw new ProductContractError(`${variantPath}.id`, "a unique variant ID");
       }
@@ -211,7 +216,25 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
   const source = parseRecord(value, path);
   const id = positiveInteger(source.id, `${path}.id`);
   const slug = parseString(source.slug, `${path}.slug`);
+  const scoped = source.country_code !== undefined;
+  let countryFields = {};
+  if (scoped) {
+    if (typeof source.country_code !== "string" || !/^[A-Z]{2}$/.test(source.country_code) || !isCatalogueCurrency(source.currency)) {
+      throw new ProductContractError(path, "country code and supported currency");
+    }
+    const vatRate = parseNullableNumber(source.vat_rate, `${path}.vat_rate`);
+    if (vatRate !== null && vatRate < 0) throw new ProductContractError(path, "non-negative VAT rate");
+    countryFields = {
+      country_code: source.country_code,
+      currency: source.currency,
+      vat_rate: vatRate,
+      available_countries: Array.isArray(source.available_countries)
+        ? source.available_countries.filter((code): code is string => typeof code === "string" && /^[A-Z]{2}$/.test(code))
+        : [],
+    };
+  }
   return {
+    ...countryFields,
     id,
     ...(source.max_cart_item_quantity === undefined
       ? {}
@@ -271,7 +294,7 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
     ),
     images: parseImages(source.images, `${path}.images`),
     category: parseCategory(source.category, `${path}.category`),
-    variants: parseVariants(source.variants, `${path}.variants`, { id, slug }),
+    variants: parseVariants(source.variants, `${path}.variants`, { id, slug, scoped }),
   };
 }
 
@@ -285,16 +308,28 @@ function parseMeta(value: unknown, path: string): ProductListMetaDto {
   };
 }
 
+function parseCatalogueRows(value: unknown, scoped: boolean): ProductDto[] {
+  return parseArray(value, "response.data").flatMap((product, index) => {
+    try {
+      const parsed = parseProductDto(product, `response.data[${index}]`);
+      return scoped && (!parsed.country_code || !parsed.variants.length) ? [] : [parsed];
+    } catch (error) {
+      if (!scoped || !(error instanceof ProductContractError)) throw error;
+      console.error("[products:contract] omitted invalid catalogue row", { index });
+      return [];
+    }
+  });
+}
+
 export function parseProductListResponse(
   value: unknown,
+  scoped = false,
 ): ProductListResponseDto {
   const source = parseRecord(value, "response");
   return {
     success: parseBoolean(source.success, "response.success"),
     message: parseString(source.message, "response.message"),
-    data: parseArray(source.data, "response.data").map((product, index) =>
-      parseProductDto(product, `response.data[${index}]`),
-    ),
+    data: parseCatalogueRows(source.data, scoped),
     meta: parseMeta(source.meta, "response.meta"),
   };
 }
@@ -312,13 +347,12 @@ export function parseProductDetailsResponse(
 
 export function parseProductRecommendationsResponse(
   value: unknown,
+  scoped = false,
 ): ProductRecommendationsResponseDto {
   const source = parseRecord(value, "response");
   return {
     success: parseBoolean(source.success, "response.success"),
     message: parseString(source.message, "response.message"),
-    data: parseArray(source.data, "response.data").map((product, index) =>
-      parseProductDto(product, `response.data[${index}]`),
-    ),
+    data: parseCatalogueRows(source.data, scoped),
   };
 }

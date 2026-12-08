@@ -14,6 +14,8 @@ import { getPickerCities, saveStorePreference } from "../actions/store-preferenc
 import type { LiveStore } from "../api/store-directory";
 import type { City } from "../types";
 import type { LocationControllerCopy } from "./LocationController";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
+import { isCatalogueRoute } from "@/lib/catalogue-scope";
 
 function Flag({ country }: { country: CountryCode }) {
   return country === "SA"
@@ -67,9 +69,10 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
       setOpen(false);
       setConfirming(false);
       if (country !== route.country || new URLSearchParams(window.location.search).has("choose-store")) {
-        router.replace("/", { locale: destination });
+        router.replace(isCatalogueRoute(pathname) ? pathname : "/", { locale: destination });
+      } else {
+        router.refresh();
       }
-      router.refresh();
     } catch {
       setFailed(true);
     } finally {
@@ -103,11 +106,12 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
       controls={<fieldset className="mb-4">
         <legend className="mb-3 type-caption">{t("country")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">{stores.filter((store) => store.languages.includes(route.language)).map((store) =>
-          <label key={store.code} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-md border border-gray-200 p-3 has-[:checked]:border-gold-500 has-[:checked]:bg-gold-50">
-            <input type="radio" name="store" value={store.code} checked={country === store.code} disabled={saving}
+          <label key={store.code} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-md border border-gray-200 p-3 has-[:checked]:border-gold-500 has-[:checked]:bg-gold-50 has-[:checked]:ring-1 has-[:checked]:ring-gold-500">
+            <input type="radio" className="size-5 shrink-0 accent-gray-1000 focus-visible:ring-2 focus-visible:ring-ring" name="store" value={store.code} checked={country === store.code} disabled={saving}
               onChange={() => { setCountry(store.code); setCityId(undefined); }} />
             <Flag country={store.code} />
-            <span>{store.name[route.language]}</span><bdi className="ms-auto type-caption">{store.currency}</bdi>
+            <span>{store.name[route.language]}</span><bdi className="ms-auto type-caption">{catalogueMoneyFormatter(locale, store.currency)
+              .formatToParts(0).find(({ type }) => type === "currency")?.value ?? store.currency}</bdi>
           </label>)}</div>
         {suggested && selected?.code === initialCountry && <p className="mt-3 type-caption text-gray-600">{t("suggested", { country: selected.name[route.language] })}</p>}
       </fieldset>}

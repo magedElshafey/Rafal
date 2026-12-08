@@ -17,6 +17,8 @@ function load(file, mocks = {}) {
   vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename: file })(name => {
     if (name in mocks) return mocks[name];
     if (name === "@/features/products/utils/localize-product-badge") return load("src/features/products/utils/localize-product-badge.ts");
+    if (name === "@/features/products/utils/catalogue-money") return load("src/features/products/utils/catalogue-money.ts");
+    if (name === "@/i18n/routing") return { getStoreRoute: () => ({ country: "SA" }), mainStoreCode: "SA" };
     if (name === "@/lib/utils") return { cn: (...values) => values.filter(Boolean).join(" ") };
     if (name === "@/components/ui/icon-button") return { IconButton: ({ children, variant: _variant, size: _size, ...props }) => {
       void _variant; void _size;

@@ -47,7 +47,7 @@ const HomePage = async () => {
   const userPromise = route.country === mainStoreCode ? getCurrentUser() : Promise.resolve(null);
   const city = await resolveCurrentLocation(locale);
   const [home, user] = await Promise.all([
-    getHomeData(city?.id ?? null, locale, context?.store?.code),
+    getHomeData(city?.id ?? null, locale, context?.store?.code, context?.store?.currency),
     userPromise,
   ]);
   const accountId = user?.id ?? null;

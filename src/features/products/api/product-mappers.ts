@@ -22,6 +22,7 @@ import type {
 } from "@/features/products/types/product-details.types";
 import { deriveListingQuickAdd } from "@/features/products/utils/listing-quick-add";
 import { getVariantAttributeEntries } from "@/lib/variant-attributes";
+import { legacyCatalogueCurrency } from "@/features/products/utils/catalogue-money";
 
 type ProductImageMapping = {
   images: readonly ProductImage[];
@@ -67,6 +68,7 @@ function mapVariant(
       variant,
       product.discount_percentage,
       product.discount_end_at,
+      product.currency,
     ),
     imageIds,
     warehouseStocks: variant.warehouse_stocks.map((stock) => ({
@@ -96,12 +98,12 @@ function mapPersonalization(
     additionalFee:
       product.personalization_fee === null
         ? null
-        : { amount: Number(product.personalization_fee), currency: "SAR" },
+        : { amount: Number(product.personalization_fee), currency: product.currency ?? legacyCatalogueCurrency },
   };
 }
 
 export function isVariantInStock(variant: ProductVariantDto): boolean {
-  return variant.warehouse_stocks.some((stock) => stock.quantity > 0);
+  return variant.is_sellable ?? variant.warehouse_stocks.some((stock) => stock.quantity > 0);
 }
 
 function getListingImageUrl(product: ProductDto): string | null {
@@ -178,6 +180,7 @@ export function mapProductDtoToListingProduct(
     inStock: product.variants.some(isVariantInStock),
     name: product.name,
     originalPrice: price.original ?? undefined,
+    ...(product.currency && { currency: product.currency }),
     personalizable: product.is_personalizable,
     price: price.current,
     quickAdd: deriveListingQuickAdd(product),
@@ -201,6 +204,8 @@ export function mapProductDtoToProductDetails(
     id: String(product.id),
     slug: product.slug,
     name: product.name,
+    ...(product.country_code && { countryCode: product.country_code, currency: product.currency, vatRate: product.vat_rate,
+      availableCountries: product.available_countries }),
     description: { html: product.description ?? "" },
     maxCartItemQuantity: product.max_cart_item_quantity ?? undefined,
     isWishlisted: product.is_wishlist,

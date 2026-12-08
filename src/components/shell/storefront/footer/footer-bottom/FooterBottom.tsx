@@ -12,7 +12,7 @@ export default function FooterBottom({
   return (
     <div className="border-t border-gray-800">
       <Container className="flex flex-col gap-2 py-4 type-body-sm text-gray-400 md:flex-row md:items-center md:justify-between xl:px-[var(--footer-desktop-padding-inline)]">
-        <p>{paymentMethods}</p>
+        {paymentMethods && <p>{paymentMethods}</p>}
         <p>{copyright}</p>
       </Container>
     </div>

@@ -1,4 +1,5 @@
 import type { ProductDetails } from "@/features/products/types/product-details.types";
+import { legacyCatalogueCurrency } from "@/features/products/utils/catalogue-money";
 import {
   findAmbiguousVariantCombinations,
   type AmbiguousVariantCombination,
@@ -81,7 +82,7 @@ export function assertProductConfiguration(product: ProductDetails): void {
       additionalFee !== null &&
       (!Number.isFinite(additionalFee.amount) ||
         additionalFee.amount < 0 ||
-        additionalFee.currency !== "SAR")
+        additionalFee.currency !== (product.currency ?? legacyCatalogueCurrency))
     ) {
       throw new Error(
         `Product "${product.id}" contains an invalid personalization fee.`,

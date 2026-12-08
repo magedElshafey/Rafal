@@ -3,6 +3,7 @@ import type { Locale } from "next-intl";
 import type { ProductVariantPricing } from "@/features/products/types/product-details.types";
 import { PromotionCountdown } from "@/features/products/components/product-details/promotion-countdown";
 import { formatProductMessage } from "@/features/products/utils/format-product-message";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 
 type ProductPriceBlockProps = {
   locale: Locale;
@@ -28,10 +29,7 @@ export function ProductPriceBlock({
   pricing,
   renderedAt,
 }: ProductPriceBlockProps) {
-  const currency = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: pricing.current.currency,
-  });
+  const currency = catalogueMoneyFormatter(locale, pricing.current.currency);
   const hasDiscount = pricing.compareAt !== null;
   const discountPercentage = pricing.promotion?.percentage ?? null;
 

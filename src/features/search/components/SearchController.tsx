@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -22,6 +21,7 @@ import type { ListingProduct } from "@/features/products/types/product-listing.t
 import { normalizeProductSearchQuery } from "@/features/products/utils/catalogue-listing-search-params";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 
 const searchDebounceMs = 300;
 const minimumSearchLength = 3;
@@ -201,15 +201,6 @@ function SearchControllerState({
     inputRef.current?.focus();
   };
 
-  const priceFormatter = useMemo(
-    () =>
-      new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: "SAR",
-      }),
-    [locale],
-  );
-
   return (
     <div
       ref={rootRef}
@@ -301,7 +292,7 @@ function SearchControllerState({
                     {product.name}
                   </span>
                   <bdi className="mt-1 block type-ui-sm text-gray-700">
-                    {priceFormatter.format(product.price)}
+                    {catalogueMoneyFormatter(locale, product.currency).format(product.price)}
                   </bdi>
                 </span>
               </button>

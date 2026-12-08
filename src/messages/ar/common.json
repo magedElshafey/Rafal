@@ -449,6 +449,15 @@
     }
   },
   "productDetails": {
+    "countryCatalogue": {
+      "product": "المنتج",
+      "unavailable": "هذا المنتج غير متوفر في {country}",
+      "browseDescription": "تصفّح المنتجات المشابهة المتوفرة في متجر {country}.",
+      "browse": "تصفّح منتجات {country}",
+      "similar": "منتجات مشابهة متوفرة في {country}",
+      "complementary": "منتجات مكملة",
+      "purchaseRestriction": "الشراء عبر الإنترنت غير متاح في هذا المتجر حالياً."
+    },
     "breadcrumbs": {
       "label": "مسار التنقل",
       "home": "الرئيسية"

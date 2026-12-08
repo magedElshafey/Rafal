@@ -238,6 +238,7 @@ function parseBanner(value: unknown, path: string): BannerDto {
     id: positiveInteger(source.id, path + ".id"),
     title: string(source.title, path + ".title"),
     image_url: nonEmptyString(source.image_url, path + ".image_url"),
+    image_url_en: nullableNonEmptyString(source.image_url_en ?? null, path + ".image_url_en"),
     link_url: nullableString(source.link_url, path + ".link_url"),
     sort_order: nonNegativeInteger(source.sort_order, path + ".sort_order"),
     position: parseBannerPosition(source.position, path + ".position"),
@@ -399,9 +400,12 @@ function parseHomeResponse(value: unknown): HomeResponseDto {
 
 function mapProducts(
   products: readonly ProductDto[],
+  country?: CountryCode,
+  currency?: string,
 ): readonly ListingProduct[] {
   return products.flatMap((product) => {
-    const mapped = mapProductDtoToListingProduct(product);
+    const mapped = !country || (product.country_code === country && product.currency === currency)
+      ? mapProductDtoToListingProduct(product) : null;
     return mapped ? [mapped] : [];
   });
 }
@@ -410,6 +414,7 @@ export async function getHomeData(
   cityId: number | null,
   locale: Locale,
   country?: CountryCode,
+  currency?: string,
 ): Promise<HomeData> {
   if (cityId !== null && (!Number.isSafeInteger(cityId) || cityId <= 0)) {
     throw new TypeError("Invalid Home city ID");
@@ -435,13 +440,15 @@ export async function getHomeData(
       warehouseId: response.data.location.warehouse_id,
       message: response.data.location.message,
     },
-    banners: resolveBannerSlots(response.data.banners),
+    banners: resolveBannerSlots(country && getStoreRoute(locale).language === "en"
+      ? response.data.banners.flatMap((banner) => banner.image_url_en ? [{ ...banner, image_url: banner.image_url_en }] : [])
+      : response.data.banners),
     categories: response.data.categories.map(mapCategoryDto),
-    newArrivals: mapProducts(response.data.new_arrivals),
-    onDiscount: mapProducts(response.data.on_discount),
-    personalizable: mapProducts(response.data.personalizable),
-    featured: mapProducts(response.data.featured),
-    bestSellers: mapProducts(response.data.best_sellers),
+    newArrivals: mapProducts(response.data.new_arrivals, country, currency),
+    onDiscount: mapProducts(response.data.on_discount, country, currency),
+    personalizable: mapProducts(response.data.personalizable, country, currency),
+    featured: mapProducts(response.data.featured, country, currency),
+    bestSellers: mapProducts(response.data.best_sellers, country, currency),
     testimonials: response.data.testimonials.map((item) => ({
       id: item.id,
       name: item.name,

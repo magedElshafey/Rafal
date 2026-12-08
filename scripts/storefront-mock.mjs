@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createMockCatalogue, listMockProducts } from "./mock-catalogue.mjs";
 
 if (process.env.NODE_ENV === "production") throw new Error("Development mock only.");
 const port = Number(process.env.RAFAL_MOCK_PORT ?? 3111);
@@ -13,7 +14,7 @@ for (const origin of origins) {
 }
 const countries = [
   { code: "SA", name: { ar: "السعودية", en: "Saudi Arabia" }, currency: "SAR", dial_code: "+966", status: "live", is_main: true, vat_rate: 15 },
-  { code: "AE", name: { ar: "الإمارات", en: "United Arab Emirates" }, currency: "AED", dial_code: "+971", status: scenario, is_main: false, vat_rate: 5 },
+  { code: "AE", name: { ar: "الإمارات", en: "United Arab Emirates" }, currency: "AED", dial_code: "+971", status: scenario, is_main: false, vat_rate: process.env.RAFAL_MOCK_UAE_ZERO_VAT === "1" ? 0 : 5 },
 ].map((country) => ({ ...country, languages: ["ar", "en"], currency_decimals: 2 }));
 const cities = {
   SA: [{ id: 1, ar: "الرياض", en: "Riyadh" }, { id: 2, ar: "جدة", en: "Jeddah" }],
@@ -177,19 +178,42 @@ const server = createServer(async (request, response) => {
     id: city.id, name: city[language], region_id: city.id, country_code: code, is_active: true, is_covered: true,
   }));
   if (cityRoute) return ok(cityRows);
+  const city = cityRows.find((item) => String(item.id) === url.searchParams.get("city_id"));
+  if (!city && url.searchParams.has("city_id")) return fail(422, "city-country-mismatch");
+  const catalogue = createMockCatalogue(countries, country, language, city?.id);
+  if (url.pathname === "/products") {
+    const list = listMockProducts(catalogue.products, url.searchParams);
+    return ok(list.rows, list.meta);
+  }
+  const productPath = /^\/products\/([^/]+)(?:\/(related|complementary|reviews))?$/.exec(url.pathname);
+  if (productPath) {
+    let slug;
+    try { slug = decodeURIComponent(productPath[1]); } catch { return fail(404, "product-not-found"); }
+    if (productPath[2] === "reviews" && catalogue.products.some(({ id }) => String(id) === slug)) {
+      return ok({ summary: { average: 0, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }, reviews: [] }, pageMeta(0));
+    }
+    if (!catalogue.exists(slug)) return fail(404, "product-not-found");
+    if (productPath[2] === "related" || productPath[2] === "complementary") {
+      const similar = catalogue.products.filter((row) => row.slug !== slug);
+      return ok(productPath[2] === "related" ? similar.slice(0, 2) : similar.slice(2, 4));
+    }
+    const product = catalogue.find(slug);
+    return product ? ok(product) : fail(404, "product-unavailable-in-country");
+  }
   if (url.pathname === "/settings/public") return ok({ currency: country.currency, vat_rate: country.vat_rate,
     free_shipping_enabled: false, free_shipping_threshold: null, gift_wrap_enabled: false, gift_wrap_fee: 0,
     max_addresses_per_user: 5, max_cart_item_quantity: 10, otp_resend_cooldown_seconds: 60 });
   if (url.pathname === "/home") {
-    const city = cityRows.find((item) => String(item.id) === url.searchParams.get("city_id"));
-    if (!city && url.searchParams.has("city_id")) return fail(422, "city-country-mismatch");
     return ok({
       location: { in_coverage: !!city, city: city ? { id: city.id, name: city.name } : null,
         region: city ? { id: city.region_id, name: city.name } : null, warehouse_id: city?.id ?? null, message: null },
-      banners: [], categories: [], why_rafal: [{ key: "store", title: country.name, subtitle: country.name, icon_url: null }],
+      banners: [{ id: 1, title: country.name[language], image_url: "/images/hero-01.png", link_url: null, sort_order: 0, position: "hero" }],
+      categories: catalogue.categories, new_arrivals: catalogue.products, featured: catalogue.products.slice(0, 3),
+      why_rafal: [{ key: "store", title: country.name, subtitle: country.name, icon_url: null }],
     });
   }
-  if (url.pathname === "/categories") return ok([], { current_page: 1, last_page: 1, per_page: 15, total: 0 });
+  if (url.pathname === "/categories") return ok(catalogue.categories, pageMeta(catalogue.categories.length));
+  if (url.pathname === "/categories/jewelry") return ok(catalogue.categories[0]);
   if (url.pathname === "/auth/me") return fail(401, "mock-auth-unavailable");
   return fail(404, "mock-endpoint-unimplemented");
 });

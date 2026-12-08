@@ -436,6 +436,15 @@
     }
   },
   "productDetails": {
+    "countryCatalogue": {
+      "product": "Product",
+      "unavailable": "This product is not available in {country}",
+      "browseDescription": "Explore similar products available in the {country} store.",
+      "browse": "Browse products in {country}",
+      "similar": "Similar products available in {country}",
+      "complementary": "Pair it with",
+      "purchaseRestriction": "Online purchasing is not available in this store yet."
+    },
     "breadcrumbs": {
       "label": "Breadcrumb",
       "home": "Home"

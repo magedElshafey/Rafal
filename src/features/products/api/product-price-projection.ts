@@ -1,5 +1,6 @@
 import type { ProductVariantDto } from "@/features/products/api/product-dto";
 import type { ProductVariantPricing } from "@/features/products/types/product-details.types";
+import { legacyCatalogueCurrency } from "@/features/products/utils/catalogue-money";
 
 export type ProductPricePresentation = {
   current: number;
@@ -21,8 +22,9 @@ export function getVariantPricePresentation(
   );
   const discountedSource =
     variant.discounted_price_incl_vat ?? variant.discounted_price;
-  const discounted =
+  const candidate =
     discountedSource === null ? null : Number(discountedSource);
+  const discounted = candidate !== null && candidate < original ? candidate : null;
 
   return {
     current: discounted ?? original,
@@ -52,14 +54,15 @@ export function mapVariantPrice(
   variant: ProductVariantDto,
   discountPercentage: number | null,
   discountEndsAt: string | null,
+  currency = legacyCatalogueCurrency,
 ): ProductVariantPricing {
   const price = getVariantPricePresentation(variant);
   return {
-    current: { amount: price.current, currency: "SAR" },
+    current: { amount: price.current, currency },
     compareAt:
       price.original === null
         ? null
-        : { amount: price.original, currency: "SAR" },
+        : { amount: price.original, currency },
     promotion: price.hasDiscount
       ? { percentage: discountPercentage, endsAt: discountEndsAt }
       : null,

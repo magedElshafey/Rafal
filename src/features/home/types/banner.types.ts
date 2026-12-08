@@ -4,6 +4,7 @@ export type BannerDto = {
   id: number;
   title: string;
   image_url: string;
+  image_url_en?: string | null;
   link_url: string | null;
   product_id: number | null;
   category_id: number | null;

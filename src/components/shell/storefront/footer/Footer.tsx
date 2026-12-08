@@ -30,9 +30,10 @@ export type FooterShoppingLink = {
 
 type FooterProps = {
   shoppingLinks: Promise<FooterShoppingLink[]>;
+  catalogueOnly?: boolean;
 };
 
-export default async function Footer({ shoppingLinks }: FooterProps) {
+export default async function Footer({ shoppingLinks, catalogueOnly = false }: FooterProps) {
   const [t, resolvedShoppingLinks] = await Promise.all([
     getTranslations("Common.footer"),
     shoppingLinks,
@@ -64,13 +65,13 @@ export default async function Footer({ shoppingLinks }: FooterProps) {
           stores={stores}
         />
 
-        <Suspense fallback={<FooterLinksColumn
+        {!catalogueOnly && <Suspense fallback={<FooterLinksColumn
           id="footer-quick-links"
           title={t("quickLinks.title")}
           links={translatedQuickLinks}
         />}>
           <AffiliateFooterLinks title={t("quickLinks.title")} links={translatedQuickLinks} />
-        </Suspense>
+        </Suspense>}
 
         <FooterLinksColumn
           id="footer-shopping-links"
@@ -78,17 +79,17 @@ export default async function Footer({ shoppingLinks }: FooterProps) {
           links={resolvedShoppingLinks}
         />
 
-        <NewsLetter
+        {!catalogueOnly && <NewsLetter
           title={t("newsletter.title")}
           description={t("newsletter.description")}
           emailLabel={t("newsletter.emailLabel")}
           placeholder={t("newsletter.placeholder")}
           submitLabel={t("newsletter.submit")}
-        />
+        />}
       </Container>
 
       <FooterBottom
-        paymentMethods={t("bottom.paymentMethods")}
+        paymentMethods={catalogueOnly ? "" : t("bottom.paymentMethods")}
         copyright={t("bottom.copyright")}
       />
     </footer>

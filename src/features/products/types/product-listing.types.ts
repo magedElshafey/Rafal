@@ -44,6 +44,7 @@ export type ListingQuickAdd =
   | { kind: "customize" };
 
 export type ListingProduct = {
+  currency?: string;
   isWishlisted: boolean;
   badge?: "discount" | "new" | "personalization";
   /** Request-localized display labels from Laravel. Never inspect for logic. */

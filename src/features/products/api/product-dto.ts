@@ -15,6 +15,7 @@ export type ProductWarehouseStockDto = {
 export type ProductImageDto = string;
 
 export type ProductVariantDto = {
+  is_sellable?: boolean;
   id: number;
   sku: string;
   attributes: VariantAttributes;
@@ -27,6 +28,10 @@ export type ProductVariantDto = {
 };
 
 export type ProductDto = {
+  country_code?: string;
+  currency?: string;
+  vat_rate?: number | null;
+  available_countries?: readonly string[];
   id: number;
   /** Null or omitted means stock-only; zero prevents adding quantity. */
   max_cart_item_quantity?: number | null;

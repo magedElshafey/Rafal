@@ -21,9 +21,10 @@ type CategoriesListCopy = {
 type CategoriesListProps = {
   copy: CategoriesListCopy;
   locale: Locale;
+  scoped: boolean;
 };
 
-export function CategoriesList({ copy, locale }: CategoriesListProps) {
+export function CategoriesList({ copy, locale, scoped }: CategoriesListProps) {
   const {
     data,
     fetchNextPage,
@@ -35,7 +36,7 @@ export function CategoriesList({ copy, locale }: CategoriesListProps) {
   } = useInfiniteQuery({
     queryKey: categoriesQuery.key(locale),
     queryFn: ({ pageParam, signal }) =>
-      getCategoriesPageClient({ locale, page: pageParam, signal }),
+      getCategoriesPageClient({ locale, page: pageParam, scoped, signal }),
     initialPageParam: 1,
     getNextPageParam: categoriesQuery.getNextPageParam,
     retry: false,

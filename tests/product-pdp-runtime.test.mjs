@@ -8,6 +8,7 @@ import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { createMockCatalogue, listMockProducts } from "../scripts/mock-catalogue.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -73,6 +74,7 @@ function loadSource(relativePath) {
         return loadSource("src/features/products/api/parse-product-dto").parseProductDetailsResponse(response);
       },
     };
+    if (specifier === "@/features/products/api/get-catalogue-products.client") return {};
     if (specifier === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => ({ data: { lines: [] } }) };
     if (specifier === "@/features/cart/api/cart-query") return { currentCartQueryOptions: () => ({}), currentCartQueryKey: () => ["cart"] };
     if (specifier.startsWith("@/features/cart/")) return {};
@@ -82,6 +84,7 @@ function loadSource(relativePath) {
     if (specifier === "@/features/auth/server/auth-boundary") return { getCurrentUser: async () => null };
     if (specifier === "@/config/server-env") return { serverEnv: { siteUrl: new URL("https://rafal.shop"), apiBaseUrl: new URL("https://api.rafal.shop/api/v1") } };
     if (specifier === "@/lib/seo/alternates") return { getLocalizedAlternates: () => ({}) };
+    if (specifier === "@/features/location/api/store-directory") return { storeDirectoryEnabled: false };
     if (specifier === "@/i18n/navigation") return { useRouter: () => ({}), Link: ({ children }) => React.createElement("a", null, children) };
     if (specifier.startsWith("@/components/") || specifier.startsWith("@/features/reviews/") || specifier.startsWith("@/features/wishlist/")) return visualStub;
     if (specifier.startsWith("@/features/products/components/") &&
@@ -96,7 +99,7 @@ function loadSource(relativePath) {
   return loaded.exports;
 }
 
-const { parseProductDetailsResponse } = loadSource("src/features/products/api/parse-product-dto");
+const { parseProductDetailsResponse, parseProductListResponse } = loadSource("src/features/products/api/parse-product-dto");
 const { mapProductDetailsResponse } = loadSource("src/features/products/api/product-mappers");
 const { getProductDetailsBySlug } = loadSource("src/features/products/server/product-boundary");
 const { default: ProductPage, generateMetadata } = loadSource("src/app/[locale]/(storefront)/products/[slug]/page");
@@ -104,6 +107,54 @@ const { ProductPurchaseExperience } = loadSource("src/features/products/componen
 const { ProductPurchasePanel } = loadSource("src/features/products/components/product-details/product-purchase-panel");
 const { resolveProductVariant } = loadSource("src/features/products/utils/product-variant-resolver");
 const { assertProductConfiguration } = loadSource("src/features/products/utils/assert-product-configuration");
+const { catalogueMoneyFormatter } = loadSource("src/features/products/utils/catalogue-money");
+const { catalogueProductsQuery } = loadSource("src/features/products/api/catalogue-products-query");
+const { productSearchAutocompleteQuery } = loadSource("src/features/search/api/product-search-autocomplete-query");
+
+test("catalogue currencies format their ISO minor units without adding VAT", () => {
+  for (const currency of ["KWD", "BHD", "OMR"]) {
+    const formatter = catalogueMoneyFormatter("en-AE", currency);
+    assert.equal(formatter.formatToParts(15.125).find(({ type }) => type === "fraction").value, "125");
+  }
+  assert.match(catalogueMoneyFormatter("en-AE", "AED").format(157.5), /^AED\s157\.50$/);
+  assert.match(catalogueMoneyFormatter("ar-AE", "AED").format(157.5), /١٥٧٫٥٠/);
+});
+
+test("catalogue and autocomplete keys isolate countries, languages and cities", () => {
+  const scope = { accountId: null, locale: "en-AE", cityId: 101, search: "silver", filters: {}, sort: "relevance" };
+  for (const { key } of [catalogueProductsQuery, productSearchAutocompleteQuery]) {
+    assert.notDeepEqual(key(scope), key({ ...scope, locale: "en-SA" }));
+    assert.notDeepEqual(key(scope), key({ ...scope, locale: "ar-AE" }));
+    assert.notDeepEqual(key(scope), key({ ...scope, cityId: 102 }));
+  }
+});
+
+test("scoped catalogue fixtures project sellability and VAT-inclusive prices before pagination", () => {
+  const sa = { code: "SA", status: "live", currency: "SAR", vat_rate: 15 };
+  const ae = { code: "AE", status: "live", currency: "AED", vat_rate: 0 };
+  const saudi = createMockCatalogue([sa, ae], sa, "en", 1);
+  const dubai = createMockCatalogue([sa, ae], ae, "en", 101);
+  const abuDhabi = createMockCatalogue([sa, ae], ae, "en", 102);
+  const slug = "silver-name-necklace";
+  assert.equal(saudi.find(slug).id, dubai.find(slug).id);
+  assert.equal(saudi.find(slug).variants[0].effective_price_incl_vat, "161.00");
+  assert.equal(dubai.find(slug).variants[0].effective_price_incl_vat, "157.50");
+  assert.equal(dubai.find(slug).vat_rate, 0);
+  assert.equal(saudi.find("heart-necklace").variants[0].discounted_price_incl_vat, null);
+  assert.equal(dubai.find("heart-necklace").variants[0].discounted_price_incl_vat, "120.00");
+  assert.ok(dubai.find("dubai-edition"));
+  assert.equal(abuDhabi.find("dubai-edition"), undefined);
+  for (const unavailable of ["saudi-edition", "missing-uae-price", "unsupported-uae-rule"]) {
+    assert.equal(dubai.find(unavailable), undefined);
+    assert.ok(dubai.exists(unavailable));
+    assert.equal(listMockProducts(dubai.products, new URLSearchParams({ search: unavailable })).meta.total, 0);
+  }
+  const { rows, meta } = listMockProducts(dubai.products, new URLSearchParams({ per_page: "1", sort: "price_asc" }));
+  assert.equal(rows[0].slug, "heart-necklace");
+  const malformed = { ...rows[0], currency: "invalid" };
+  const unsellable = { ...rows[0], variants: rows[0].variants.map((item) => ({ ...item, is_sellable: false })) };
+  assert.equal(parseProductListResponse({ success: true, message: "OK", data: [...rows, malformed, unsellable], meta }, true).data.length, 1);
+});
 
 function elements(tree) {
   const result = [];

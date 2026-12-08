@@ -14,11 +14,23 @@ import {
 } from "@/features/products/utils/catalogue-listing-search-params";
 import { isListingPriceRangeValid } from "@/features/products/utils/listing-price-range";
 import { ApiError } from "@/lib/api/api-error";
+import { getLocalizedAlternates } from "@/lib/seo/alternates";
 
 type CategoryPageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ params }: Pick<CategoryPageProps, "params">) {
+  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
+  try {
+    const category = await getCategoryBySlug(slug, locale);
+    return { title: category.name, alternates: getLocalizedAlternates(locale, `/categories/${category.slug}`) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { robots: { index: false, follow: false } };
+    throw error;
+  }
+}
 
 export default async function CategoryPage({
   params,
@@ -30,11 +42,9 @@ export default async function CategoryPage({
     getLocale(),
     getTranslations("Common.productListing"),
   ]);
-  console.log("slug", slug);
   let category;
   try {
     category = await getCategoryBySlug(slug, locale);
-    console.log("category", category);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;

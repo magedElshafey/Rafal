@@ -32,7 +32,7 @@ export default async function StoreFontLayout({
   const foundationOnly = route.country !== mainStoreCode;
   if (!foundationOnly) await requireProfileCompletion(locale);
   const context = storeDirectoryEnabled ? await resolveStoreContext(locale) : null;
-  const categoriesPagePromise = foundationOnly ? Promise.resolve({ items: [] }) : getCategoriesPage(locale);
+  const categoriesPagePromise = getCategoriesPage(locale);
   const categoriesPromise = categoriesPagePromise.then(
     (page) => mapCategoryNavigation(page.items),
     () => [],
@@ -84,12 +84,11 @@ export default async function StoreFontLayout({
       }}
     >
       <div className="flex min-h-screen flex-col">
-      {!foundationOnly && <Header categories={categoriesPromise} />}
+      <Header categories={categoriesPromise} catalogueOnly={foundationOnly} />
       <QuickAccessHeader
         initialCity={initialCity}
         locale={locale}
         locationCopy={locationCopy}
-        hideSearch={foundationOnly || process.env.RAFAL_MULTI_COUNTRY_MOCK === "1"}
         locationControl={context?.store && <StoreLocationPicker key={locale} locale={locale}
           city={initialCity} stores={context.stores} copy={locationCopy} initialCountry={initialCountry} suggested={!!detected} />}
         searchCopy={{
@@ -110,12 +109,12 @@ export default async function StoreFontLayout({
       />}
       {/* Keep page-owned fixed purchase controls above positioned footer links. */}
       <main className="relative isolate mt-5 flex-1 max-md:has-[[data-cart-page]]:z-10 has-[[data-product-page]]:z-10">
-        {(notice === "unavailable" || notice === "paused" || notice === "foundation" || foundationOnly) &&
+        {(notice === "unavailable" || notice === "paused" || notice === "foundation") &&
           <p role="status" className="mx-auto max-w-5xl px-4 py-3 type-body">{pickerCopy(notice === "unavailable" || notice === "paused" ? notice : "foundation")}</p>}
         {children}
         <StorefrontSyncVeil />
       </main>
-      {!foundationOnly && <Footer shoppingLinks={footerShoppingLinksPromise} />}
+      <Footer shoppingLinks={footerShoppingLinksPromise} catalogueOnly={foundationOnly} />
       {!foundationOnly && <Suspense fallback={<MobileBottomNavigation categories={[]} />}>
         <MobileBottomNavigation categories={categoriesPromise} />
       </Suspense>}

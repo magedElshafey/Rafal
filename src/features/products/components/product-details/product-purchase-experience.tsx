@@ -102,6 +102,7 @@ export type ProductPurchaseExperienceCopy = {
 };
 
 type ProductPurchaseExperienceProps = {
+  purchaseRestriction?: string;
   availabilityByVariantId: VariantAvailabilityById;
   bnplInformation: ReactNode;
   copy: ProductPurchaseExperienceCopy;
@@ -173,6 +174,7 @@ function getAddToCartErrorMessage(
 }
 
 export function ProductPurchaseExperience({
+  purchaseRestriction,
   availabilityByVariantId,
   bnplInformation,
   copy,
@@ -188,8 +190,8 @@ export function ProductPurchaseExperience({
   const router = useRouter();
   const tCart = useTranslations("Common.productListing.quickAdd");
   const { committedCity, isChanging: cityTransitionLocked } = useBrowsingCity();
-  const canonical = useQuery({ ...currentCartQueryOptions(locale, null), select: (cart) => cart.maxCartItemQuantity });
-  const cartQuery = useCurrentCart(locale, committedCity?.id ?? null);
+  const canonical = useQuery({ ...currentCartQueryOptions(locale, null), enabled: !purchaseRestriction, select: (cart) => cart.maxCartItemQuantity });
+  const cartQuery = useCurrentCart(locale, committedCity?.id ?? null, undefined, !purchaseRestriction);
   const currentCart = cartQuery.data;
   const activationLockedRef = useRef(false);
   const restoreSurfaceRef = useRef<HTMLElement | null>(null);
@@ -353,6 +355,7 @@ export function ProductPurchaseExperience({
     (variantAvailability) => variantAvailability.status === "available",
   );
   const canAddToCart =
+    !purchaseRestriction &&
     !cityTransitionLocked &&
     !isRecovering && !canonical.isError && !cartQuery.isError &&
     productIsAvailable &&
@@ -548,7 +551,7 @@ export function ProductPurchaseExperience({
   };
   const ceiling = cartLine ? getPdpCartLineCeiling(currentCart && { ...currentCart, maxCartItemQuantity: canonical.data }, cartQuery.projectedCart, cartLine.id, cartQuery.fulfillmentCityId) : null;
   const cartBlocked = isEditingSelection || isAddingToCart || isRecovering || cityTransitionLocked || canonical.isError || cartQuery.isError;
-  const recoveryControl = (canonical.isError || cartQuery.isError || canonical.data == null) ? <button type="button" className="type-caption underline focus-visible:ring-2 focus-visible:ring-ring" disabled={isRecovering || isEditingSelection || isAddingToCart || cityTransitionLocked} onClick={() => {
+  const recoveryControl = !purchaseRestriction && (canonical.isError || cartQuery.isError || canonical.data == null) ? <button type="button" className="type-caption underline focus-visible:ring-2 focus-visible:ring-ring" disabled={isRecovering || isEditingSelection || isAddingToCart || cityTransitionLocked} onClick={() => {
     setIsRecovering(true);
     void reconcileCart().then(() => edit.reset()).catch(() => {}).finally(() => setIsRecovering(false));
   }}>{tCart("sheet.retry")}</button> : null;
@@ -613,6 +616,7 @@ export function ProductPurchaseExperience({
             shareActions={shareActions}
             variant={presentationVariant}
           />
+          {purchaseRestriction && <p className="mt-3 type-body-sm text-gray-600">{purchaseRestriction}</p>}
           {!cartLine && recoveryControl}
         </div>
       </div>
@@ -626,7 +630,7 @@ export function ProductPurchaseExperience({
         errorMessage={purchaseErrorMessage}
         formattedPrice={formattedSelectedPrice}
         isPending={isAddingToCart}
-        isVisible={isStickyPurchaseVisible}
+        isVisible={!purchaseRestriction && isStickyPurchaseVisible}
         mobileLabel={copy.purchase.sticky.mobileLabel}
         onAddToCart={handleAddToCart}
         productName={product.name}

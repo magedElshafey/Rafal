@@ -5,6 +5,7 @@ import { useTranslations, type Locale } from "next-intl";
 import { FieldFeedback } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 import type { PersonalizationLanguage, ProductDetails, ProductPersonalizationInput } from "@/features/products/types/product-details.types";
 import type { ProductPersonalizationValidationResult } from "@/features/products/utils/validate-product-personalization";
 
@@ -32,7 +33,7 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
     : error?.code === "unsupported-language" ? t("errors.unsupportedLanguage")
     : error?.code === "too-long" ? t("errors.tooLong", { max: error.maxLength }) : null;
   const fee = config.additionalFee ? t("additionalFee", {
-    amount: new Intl.NumberFormat(locale, { style: "currency", currency: config.additionalFee.currency }).format(config.additionalFee.amount),
+    amount: catalogueMoneyFormatter(locale, config.additionalFee.currency).format(config.additionalFee.amount),
   }) : null;
   return (
     <section aria-labelledby={`${id}-title`} className={compact ? "border-t border-gray-200 pt-4" : "rounded-lg border border-gray-200 bg-gray-50 p-4 sm:p-5"}>

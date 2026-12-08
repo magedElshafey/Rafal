@@ -66,6 +66,7 @@ export default async function CategoriesPage() {
         <HydrationBoundary state={dehydrate(queryClient)}>
           <CategoriesList
             locale={locale}
+            scoped={process.env.RAFAL_MULTI_COUNTRY === "1"}
             copy={{
               initialErrorTitle: t("initialErrorTitle"),
               initialErrorDescription: t("initialErrorDescription"),

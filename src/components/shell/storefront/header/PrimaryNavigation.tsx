@@ -4,8 +4,9 @@ import { getTranslations } from "next-intl/server";
 import type { CategoryNavigationItem } from "@/features/categories/utils/category-navigation";
 import { DesktopCategoryNavigation } from "./DesktopCategoryNavigation";
 
-const PrimaryNavigation = async ({ categories: categoryData }: {
+const PrimaryNavigation = async ({ categories: categoryData, catalogueOnly }: {
   categories: CategoryNavigationItem[] | Promise<CategoryNavigationItem[]>;
+  catalogueOnly?: boolean;
 }) => {
   const [t, categories] = await Promise.all([
     getTranslations("Common.nav"),
@@ -15,7 +16,7 @@ const PrimaryNavigation = async ({ categories: categoryData }: {
   return (
     <nav data-desktop-navigation aria-label={t("main_navigation")} className="hidden md:block">
       <ul className="flex items-center gap-1 lg:gap-5">
-        {primaryNavigationItems.map((item) => (
+        {primaryNavigationItems.filter((item) => !catalogueOnly || item.key === "home" || item.key === "categories").map((item) => (
           <li key={item.href}>
             {item.key === "categories" && categories.length > 0 ? (
               <DesktopCategoryNavigation

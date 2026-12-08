@@ -37,3 +37,14 @@ Dashboard fixture accounts use the password `rafal-local-only`. Use `sa-only@exa
 ## Manual QA Needed
 
 Run `$env:STORE_FOUNDATION_E2E='1'; npx playwright test tests/e2e/store-foundation.spec.ts` against the default live mock, then repeat with Egypt IP, draft UAE and paused UAE. At desktop and mobile widths, use keyboard and touch to open the picker, choose a country and city, cancel or confirm, and validate focus restoration. Check both text directions, country and currency labels, query/hash preservation, refreshing and navigating back, and city and Cart cookie isolation. Apply a normal network throttle and switch during city loading to check for stale city options. Verify real signed-in and consent-rejected sessions when the corresponding backend surfaces are available.
+
+## Sprint 02 — storefront catalogue
+
+- The existing proxy, regional layout and API adapters share a catalogue allowlist. With RAFAL_MULTI_COUNTRY enabled, the UAE shell exposes Home, categories, products and search. Catalogue reads vary by country and language, and include the selected city where applicable. Product list and autocomplete query keys include the regional locale and city. Scoped upstream reads bypass the shared fetch cache.
+- The product DTO parser requires confirmed sellability and a VAT-inclusive amount in scoped variants. The PDP, list cards, search suggestions, recommendations and Home shelves format the backend-provided amounts and currency. The PDP keeps the existing gallery, variant options, personalization and reviews. UAE purchase controls are restricted pending Sprint 03, including quick-add and checkout.
+- Known country-unavailable products show a localized state with alternatives. The PDP canonical uses its regional URL. Alternates use live stores and the backend's published availability. Country-unavailable products are excluded from indexing. UAE PDP structured data omits the Offer while UAE purchasing is gated.
+- The existing development mock serves one set of catalogue fixtures across surfaces. Use RAFAL_MOCK_UAE_ZERO_VAT=1 for the zero-tax presentation scenario. Production integration depends on confirmation of the provisional projection and error contract in BACKEND_HANDOFF.md.
+
+### Manual QA Needed
+
+Compare the UAE PDP and unavailable page with the supplied Arabic screenshots at desktop and mobile widths. Use keyboard and touch to confirm picker selection and focus behavior. Switch SA to AE on a shared PDP, then change language and confirm the destination city, prices and variant availability. Compare Arabic and English Home for a banner with Arabic artwork only. Check pagination and autocomplete after switching country or city, and use the zero-VAT fixture to confirm the tax label is absent. Validate staging with Laravel before enabling the new catalogue in production.
