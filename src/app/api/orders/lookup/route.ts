@@ -1,5 +1,5 @@
 import { hasLocale } from "next-intl";
-import { readReturnContext } from "@/features/order-returns/server/partial-returns.server";
+import { readReturnContext, readReturnHistory } from "@/features/order-returns/server/partial-returns.server";
 
 import {
   classifyGuestOrderLookupError,
@@ -37,9 +37,17 @@ export async function POST(request: Request) {
   try {
     const order = await lookupGuestOrder(locale, input, request.signal);
     let returnEligible = false;
-    try { const context = await readReturnContext(locale, order.orderNumber); returnEligible = context.eligibility.can_create && context.financial_data_status === "available"; } catch { /* Ordinary lookup never grants return access. */ }
+    let returnHistory;
+    let returnAccess = false;
+    try {
+      const context = await readReturnContext(locale, order.orderNumber);
+      returnAccess = true;
+      returnEligible = context.eligibility.can_create && context.financial_data_status === "available";
+      const focus = Number(new URL(request.url).searchParams.get("return_id"));
+      returnHistory = await readReturnHistory(locale, order.orderNumber, 1, Number.isSafeInteger(focus) && focus > 0 ? focus : undefined);
+    } catch { /* Ordinary lookup never grants return access. */ }
     return Response.json(
-      { ok: true, order, returnEligible },
+      { ok: true, order, returnEligible, returnHistoryUnavailable: returnAccess && !returnHistory, ...(returnHistory ? { returnHistory } : {}) },
       { headers: PRIVATE_NO_STORE_HEADERS },
     );
   } catch (error) {

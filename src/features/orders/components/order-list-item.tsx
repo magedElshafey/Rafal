@@ -1,3 +1,4 @@
+import { ReturnOrderLabel } from "@/features/order-returns/components/return-order-label";
 import type { Locale } from "next-intl";
 
 import { ChevronRightIcon } from "@/components/ui/icons";
@@ -45,6 +46,7 @@ export function OrderListItem({
         </div>
 
         <div className="sm:col-start-2 sm:row-start-1">
+          {order.returnSummary ? <ReturnOrderLabel summary={order.returnSummary} /> : null}
           <OrderStatusBadge
             label={
               order.statusLabel.trim().toLowerCase() === "confirmed"

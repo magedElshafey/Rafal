@@ -9,8 +9,10 @@ Phase 02-A–D implementation and executed verification are recorded in
 simulator owns the calculator and return lifecycle. Phase 03 now implements the
 customer request and submitted receipt; see the Phase 03 checkpoint in
 [implementation-status.md](implementation-status.md) for routes, coverage,
-browser evidence and remaining manual QA. Full tracking/cancellation remains
-Phase 07 and requires separate authorization.
+browser evidence and remaining manual QA. Phase 07 now implements US-158 customer
+tracking/cancellation and the targeted Phase 03 follow-up. See the Phase 07
+checkpoint in the same status document. Phase 08 final integration requires
+separate authorization.
 
 Phase 01-D candidate `PR-API-0.1.0-rc.2` is the accepted local implementation contract. See the [shared API contract](api-contract.md).
 

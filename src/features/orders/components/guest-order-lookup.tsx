@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReturnHistoryData } from "@/features/order-returns/server/partial-returns.server";
 import { useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -20,7 +21,7 @@ type FieldErrors = Readonly<{
   orderNumber?: "invalidOrderNumber";
 }>;
 
-export function GuestOrderLookup() {
+export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?: string; focusId?: number }) {
   const locale = useLocale() as Locale;
   const t = useTranslations("Common.guestOrderTracking");
   const details = useTranslations("Account.orders.details");
@@ -28,12 +29,14 @@ export function GuestOrderLookup() {
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const submittingRef = useRef(false);
   const [method, setMethod] = useState<GuestOrderLookupMethod>("email");
-  const [orderNumber, setOrderNumber] = useState("");
+  const [orderNumber, setOrderNumber] = useState(initialOrder);
   const [identities, setIdentities] = useState({ email: "", phone: "" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [responseError, setResponseError] = useState<"rateLimited" | "mismatch" | "service">();
   const [pending, setPending] = useState(false);
   const [order, setOrder] = useState<OrderDetails>();
+  const [returnHistoryUnavailable, setReturnHistoryUnavailable] = useState(false);
+  const [returnHistory, setReturnHistory] = useState<ReturnHistoryData>();
   const [returnEligible, setReturnEligible] = useState(false);
 
   const detailCopy: OrderDetailsContentCopy = {
@@ -133,7 +136,7 @@ export function GuestOrderLookup() {
     setFieldErrors({});
     setResponseError(undefined);
     try {
-      const result = await lookupGuestOrderFromBrowser(locale, input);
+      const result = await lookupGuestOrderFromBrowser(locale, input, undefined, input.orderNumber === initialOrder ? focusId : undefined);
       if (!result.ok) {
         setResponseError(
           result.code === "rate-limited"
@@ -144,6 +147,8 @@ export function GuestOrderLookup() {
         );
         return;
       }
+      setReturnHistoryUnavailable(result.returnHistoryUnavailable === true);
+      setReturnHistory(result.returnHistory);
       setOrder(result.order);
       setReturnEligible(result.returnEligible === true);
       requestAnimationFrame(() => resultHeadingRef.current?.focus());
@@ -158,6 +163,10 @@ export function GuestOrderLookup() {
   if (order) {
     return (
       <GuestOrderResult
+        returnHistoryUnavailable={returnHistoryUnavailable}
+        returnHistory={returnHistory}
+        focusId={order.orderNumber === initialOrder ? focusId : undefined}
+        onRefresh={async () => { const result = await lookupGuestOrderFromBrowser(locale, { orderNumber: order.orderNumber, method, identity: identities[method] }, undefined, focusId); if (result.ok) { setOrder(result.order); setReturnHistoryUnavailable(result.returnHistoryUnavailable === true); setReturnHistory(result.returnHistory); setReturnEligible(result.returnEligible === true); } else { setReturnHistory(undefined); setReturnEligible(false); } }}
         returnEligible={returnEligible}
         order={order}
         locale={locale}
@@ -165,6 +174,7 @@ export function GuestOrderLookup() {
         headingRef={resultHeadingRef}
         changeDetailsLabel={t("changeDetails")}
         onChangeDetails={() => {
+          setReturnHistory(undefined);
           setOrder(undefined);
           setResponseError(undefined);
           requestAnimationFrame(() => orderNumberRef.current?.focus());

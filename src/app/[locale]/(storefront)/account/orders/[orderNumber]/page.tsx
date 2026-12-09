@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { OrderReturnHistory } from "@/features/order-returns/components/order-return-history";
-import { PartialReturnEntry } from "@/features/order-returns/components/partial-return-entry";
+import { CustomerReturnHistory } from "@/features/order-returns/components/customer-return-history";
 import {
   OrderDetailsView,
   type OrderDetailsCopy,
@@ -15,11 +15,15 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type OrderDetailsPageProps = {
   params: Promise<{ orderNumber: string }>;
+  searchParams: Promise<{ return_id?: string }>;
 };
 
 export default async function OrderDetailsPage({
   params,
+  searchParams,
 }: OrderDetailsPageProps) {
+  const focus = Number((await searchParams).return_id);
+  const focusId = Number.isSafeInteger(focus) && focus > 0 ? focus : undefined;
   const [{ orderNumber }, locale] = await Promise.all([params, getLocale()]);
   const [result, t] = await Promise.all([
     getCurrentUserOrderDetails(locale, orderNumber),
@@ -167,14 +171,10 @@ export default async function OrderDetailsPage({
       order={result.order}
       locale={locale}
       copy={copy}
-      returnEntry={<Suspense fallback={null}><PartialReturnEntry locale={locale} order={result.order.orderNumber} /></Suspense>}
+      returnEntry={null}
       returnHistory={
         <Suspense fallback={null}>
-          <OrderReturnHistory
-            copy={copy.returnRequest}
-            locale={locale}
-            order={result.order}
-          />
+          {result.order.returnSummary ? <CustomerReturnHistory locale={locale} order={result.order.orderNumber} focusId={focusId} /> : <OrderReturnHistory copy={copy.returnRequest} locale={locale} order={result.order} />}
         </Suspense>
       }
     />

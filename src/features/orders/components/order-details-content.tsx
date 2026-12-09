@@ -1,3 +1,4 @@
+import { ReturnOrderLabel } from "@/features/order-returns/components/return-order-label";
 import type { ReactNode, Ref } from "react";
 import type { Locale } from "next-intl";
 
@@ -77,7 +78,7 @@ export function OrderDetailsHeader({
   locale,
   order,
 }: OrderDetailsHeaderProps) {
-  const customerStatus = normalizedStatus(order.customerStatus);
+  const customerStatus = normalizedStatus(order.returnSummary ? order.status : order.customerStatus);
   const Heading = headingLevel;
 
   return (
@@ -97,6 +98,7 @@ export function OrderDetailsHeader({
         </p>
       </div>
       <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
+        {order.returnSummary ? <ReturnOrderLabel summary={order.returnSummary} /> : null}
         <OrderStatusBadge
           status={customerStatus}
           label={statusLabel(customerStatus, copy.statusLabels)}
@@ -112,6 +114,7 @@ type OrderDetailsContentProps = {
   locale: Locale;
   order: OrderDetails;
   productReviewCopy?: OrderProductReviewCopy;
+  returnHistory?: ReactNode;
 };
 
 export function OrderDetailsContent({
@@ -119,6 +122,7 @@ export function OrderDetailsContent({
   locale,
   order,
   productReviewCopy,
+  returnHistory,
 }: OrderDetailsContentProps) {
   return (
     <>
@@ -134,6 +138,7 @@ export function OrderDetailsContent({
       <OrderItems
         title={copy.products.title}
         items={order.items}
+        returnLines={order.returnLines}
         locale={locale}
         currency={order.money.currency}
         attributeLabels={copy.products.attributeLabels}
@@ -142,6 +147,7 @@ export function OrderDetailsContent({
         unitPriceLabel={copy.products.unitPrice}
       />
 
+      {returnHistory}
       <div className="grid gap-5 md:grid-cols-2">
         <OrderAddress
           title={copy.shipping.title}
@@ -159,6 +165,7 @@ export function OrderDetailsContent({
           payment={order.payment}
           money={order.money}
           loyalty={order.loyalty}
+          returnSummary={order.returnSummary}
           methodLabel={copy.payment.method}
           statusLabel={copy.payment.status}
           paidAtLabel={copy.payment.paidAt}

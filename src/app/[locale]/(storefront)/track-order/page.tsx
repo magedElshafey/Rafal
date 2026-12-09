@@ -13,7 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function GuestOrderTrackingPage() {
+export default async function GuestOrderTrackingPage({ searchParams }: { searchParams: Promise<{ order?: string; return_id?: string }> }) {
+  const query = await searchParams;
+  const initialOrder = /^RF-[A-Za-z0-9-]+$/.test(query.order ?? "") ? query.order : undefined;
+  const id = Number(query.return_id);
+  const focusId = Number.isSafeInteger(id) && id > 0 ? id : undefined;
   const t = await getTranslations("Common.guestOrderTracking");
 
   return (
@@ -22,7 +26,7 @@ export default async function GuestOrderTrackingPage() {
         <h1 className="text-h2 font-bold text-gray-1000">{t("title")}</h1>
         <p className="mt-2 type-body text-gray-600">{t("description")}</p>
       </header>
-      <GuestOrderLookup />
+      <GuestOrderLookup key={`${initialOrder ?? ""}:${focusId ?? ""}`} initialOrder={initialOrder} focusId={focusId} />
     </Container>
   );
 }

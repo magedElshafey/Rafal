@@ -1,3 +1,4 @@
+import { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type {
   OrderDetailsDto,
   OrderLoyaltyDto,
@@ -175,7 +176,9 @@ function parseDetails(
 
   return {
     id: positiveInteger(source.id, `${path}.id`),
+    ...(source.return_lines === undefined ? {} : { return_lines: parseReturnLineAggregates(source.return_lines) }),
     loyalty: parseOrderLoyalty(source.loyalty, `${path}.loyalty`),
+    ...(source.return_summary === undefined ? {} : { return_summary: parseReturnAggregate(source.return_summary) }),
     ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(
       source.order_number,
@@ -399,6 +402,7 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {
+    ...(source.return_summary === undefined ? {} : { return_summary: parseReturnAggregate(source.return_summary) }),
     ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(
       source.order_number,

@@ -9,9 +9,10 @@ export async function lookupGuestOrderFromBrowser(
   locale: Locale,
   input: GuestOrderLookupInput,
   signal?: AbortSignal,
+  focusId?: number,
 ): Promise<GuestOrderLookupResult> {
   try {
-    const response = await fetch("/api/orders/lookup", {
+    const response = await fetch(`/api/orders/lookup${focusId ? `?${new URLSearchParams({ return_id: String(focusId) })}` : ""}`, {
       method: "POST",
       cache: "no-store",
       signal,

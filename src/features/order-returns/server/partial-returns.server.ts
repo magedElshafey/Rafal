@@ -5,7 +5,7 @@ import { getStoreRoute, routing } from "@/i18n/routing";
 import { serverApi } from "@/lib/api/server-api";
 import { ApiError } from "@/lib/api/api-error";
 import { returnGuestFixtureHeaders } from "./return-guest-fixture";
-import { parseCustomerReturn, parseReturnContext, unwrapReturn } from "../api/partial-return-dto";
+import { parseCustomerReturn, parseCustomerHistory, parseReturnContext, unwrapReturn } from "../api/partial-return-dto";
 import type { RequestConfig } from "@/lib/api/http-client";
 
 export async function returnRequest<T = unknown>(locale: Locale, order: string, suffix: string, config: Omit<RequestConfig, "path"> = {}) {
@@ -32,5 +32,21 @@ export function returnFailure(error: unknown) {
   const code = error instanceof ApiError ? error.code ?? "SERVICE_UNAVAILABLE" : "SERVICE_UNAVAILABLE";
   // Only field addresses cross the boundary, never backend messages or bank values.
   const fields = error instanceof ApiError && error.details && typeof error.details === "object" ? Object.keys(error.details) : [];
-  return { ok: false as const, code, status, fields };
+  const lineIds = error instanceof ApiError && Array.isArray(error.fieldErrors) ? error.fieldErrors.flatMap(field => {
+    if (!field || typeof field !== "object") return [];
+    const id = field.order_line_id; return Number.isSafeInteger(id) && id > 0 ? [id as number] : [];
+  }) : [];
+  return { ok: false as const, code, status, fields, lineIds };
 }
+
+export async function readReturnHistory(locale: Locale, order: string, page = 1, focusId?: number) {
+  if (!Number.isSafeInteger(page) || page < 1 || (focusId !== undefined && (!Number.isSafeInteger(focusId) || focusId < 1))) throw new Error("Invalid history query");
+  const context = await readReturnContext(locale, order);
+  const list = parseCustomerHistory(await returnRequest(locale, order, "returns", { query: { page, per_page: 5 } }));
+  if (list.data.some(r => r.order_number !== order || r.order_id !== context.order_id || (r.contract_kind === "partial_returns_v1" && r.country_code !== context.country_code))) throw new Error("Return identity mismatch");
+  const records = await Promise.all(list.data.map(r => readCustomerReturn(locale, order, r.id)));
+  const focused = focusId && !records.some(r => r.id === focusId) ? await readCustomerReturn(locale, order, focusId) : null;
+  for (const r of [...records, ...(focused ? [focused] : [])]) if (r.order_id !== context.order_id || (r.contract_kind === "partial_returns_v1" && r.lines.some(l => !context.lines.some(h => h.order_line_id === l.order_line_id)))) throw new Error("Historical line mismatch");
+  return { context, records, focused, meta: list.meta };
+}
+export type ReturnHistoryData = Awaited<ReturnType<typeof readReturnHistory>>;

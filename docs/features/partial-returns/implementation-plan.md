@@ -75,6 +75,11 @@ The future file-level table below remains historical planning context.
 
 ### Phase 07: Storefront US-158 tracking and cancellation
 
+Separately authorized and implemented on 2026-12-09 from `b6f4ad4`.
+The actual source paths, US-158 matrix, Phase 03 follow-up and executed browser
+and automated checks are in [implementation-status.md](implementation-status.md#phase-07-customer-tracking-and-cancellation).
+Phase 08 cross-repository final integration remains a separate task.
+
 - Display multiple sequential returns, independent return/order statuses, per-line returned quantities and cumulative refunded totals using authoritative data.
 - Show eligibility for another return only when allowed. Cancellation is available only in the approved Requested state; support stale-state errors and automatic-cancellation outcomes.
 - Preserve order detail, review and reorder behavior, account layout, country/session isolation and legacy singular history. Add localized notification destinations only against an agreed contract.

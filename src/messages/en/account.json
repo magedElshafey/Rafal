@@ -416,6 +416,27 @@
       "logout": "Sign out"
     }
   },
+  "returnTracking": {
+    "title": "Returns", "requestMore": "Request another return", "empty": "No return requests yet.",
+    "labels": { "processing": "Return in progress", "partial": "Partially returned", "full": "Fully returned" },
+    "statuses": { "requested": "Awaiting review", "pending": "Awaiting review", "approved": "Approved", "partially_approved": "Partially approved", "received": "Products received", "refunded": "Refunded", "rejected": "Rejected", "cancelled": "Cancelled", "unknown": "Status unavailable" },
+    "steps": { "0": "Submitted", "1": "Review", "2": "Received", "3": "Refund" },
+    "progress": "Return progress", "complete": "Completed", "notReached": "Not completed", "processing": "Your refund is being processed.",
+    "requested": "Requested: {count}", "approved": "Approved: {count}", "rejected": "Rejected: {count}", "refundedUnits": "Refunded units: {count}",
+    "returnedLine": "Refunded {count} of {total}", "refundedTotal": "Total refunded", "instructions": "Return instructions",
+    "receipt": "Received: {sellable} sellable, {damaged} damaged, {nonmatching} nonmatching. Missing: {missing}.",
+    "excluded": "Excluded: {count} — {reason}", "exclusions": { "used": "Used product", "customer_damage": "Customer damage", "nonmatching": "Product does not match", "other": "Other reason" },
+    "refunded": "Refunded {amount}", "vatIncluded": "Includes VAT of {amount}", "estimate": "Submission estimate: {amount}. Subject to review and inspection.",
+    "fees": { "shipping": "Shipping refund", "gift_wrap": "Gift wrapping refund" },
+    "legacy": "Historical return. Item quantities and refund details are unavailable.", "legacyReference": "Historical return #{id}",
+    "cancellation": { "customer_cancelled": "Cancelled by the customer.", "receipt_timeout": "Cancelled because the receipt deadline passed." },
+    "cancel": "Cancel return request", "cancelTitle": "Cancel this return request?", "cancelDescription": "Cancellation is available only before review. We will check the latest status before confirming.",
+    "confirmCancel": "Yes, cancel", "keep": "Keep request", "cancelling": "Cancelling…", "cancelledNotice": "The return was cancelled. Eligibility and history have been refreshed.",
+    "reviewConflict": "The return changed or was reviewed and could not be cancelled. Review its current status.", "cancelFailed": "Cancellation was not accepted. Refresh and review the request.",
+    "ambiguous": "The outcome is not confirmed. Check and retry the same cancellation; do not start a new command.", "retrySame": "Check and retry cancellation",
+    "loadFailed": "Return history could not be loaded. Please refresh.", "denied": "Return access has expired or is unavailable. Verify your identity again.",
+    "pagination": "Return history pages", "previous": "Previous", "next": "Next", "page": "Page {page} of {pages}", "refresh": "Refresh returns"
+  },
   "partialReturns": {
     "title": "Return request — {order}",
     "intro": "Return all or some of the units in your order. Refunds follow receipt and inspection.",

@@ -1,3 +1,4 @@
+import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { Language } from "@/i18n/routing";
 import type { VariantAttributes } from "@/lib/variant-attributes";
 
@@ -68,6 +69,7 @@ export type Order = {
 };
 
 export type OrderListItem = Readonly<{
+  returnSummary?: ReturnType<typeof parseReturnAggregate>;
   countryCode?: string;
   orderNumber: string;
   displayNumber: string;
@@ -94,6 +96,8 @@ export type OrdersPage = Readonly<{
 }>;
 
 export type OrderDetails = Readonly<{
+  returnSummary?: ReturnType<typeof parseReturnAggregate>;
+  returnLines?: ReturnType<typeof parseReturnLineAggregates>;
   countryCode?: string;
   loyalty?: Readonly<{
     pointsEarned: number | null;

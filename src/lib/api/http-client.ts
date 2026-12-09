@@ -192,6 +192,7 @@ export function createHttpClient({
                 `Request failed with status ${response.status}`,
             code: typeof envelope?.code === "string" ? envelope.code : undefined,
             details: envelope?.errors,
+            fieldErrors: envelope?.field_errors,
           });
         }
 

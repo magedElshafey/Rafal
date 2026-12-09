@@ -53,7 +53,7 @@ export function OrderDetailsView({
   const supportsOrderActions = (order.countryCode ?? "SA") === getStoreRoute(locale).country;
   const showReturnAction = returnEntry === undefined && supportsOrderActions && canCreateOrderReturn(order);
   const showReturnHistory =
-    supportsOrderActions && isCompletedCustomerOrder(order) && !showReturnAction;
+    supportsOrderActions && (returnEntry !== undefined || (isCompletedCustomerOrder(order) && !showReturnAction));
   const canCancel = supportsOrderActions && order.capabilities.canCancel;
   const showActions = canCancel || showReturnAction || returnEntry !== undefined;
 
@@ -95,12 +95,11 @@ export function OrderDetailsView({
         }
       />
 
-      {showReturnHistory ? returnHistory : null}
-
       <OrderDetailsContent
         copy={copy}
         locale={locale}
         order={order}
+        returnHistory={showReturnHistory ? returnHistory : null}
         productReviewCopy={
           supportsOrderActions && order.status.trim().toLowerCase() === "delivered"
             ? copy.productReview

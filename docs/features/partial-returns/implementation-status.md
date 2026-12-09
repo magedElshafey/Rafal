@@ -403,6 +403,149 @@ Real HEIC rendering, screen-reader announcements, tablet layouts, physical touch
 devices and slow-network layout/performance still require manual verification.
 Browser proof uses synthetic pixels and bank details only.
 
+## Phase 07 customer tracking and cancellation
+
+2026-12-09. Starting clean HEAD: `b6f4ad42671208e0a7c9f8a95bc03a2fdb7f7f24`.
+US-158 and the targeted Phase 03 follow-up were separately authorized. This phase
+extends existing features; no Dashboard, simulator, canonical artifact, dependency
+or production service was changed. Changes remain uncommitted.
+
+### Source paths and routes
+
+- `src/features/order-returns/api/partial-return-dto.ts`: extends the existing
+  customer parser with C2 summaries/pagination, complete safe C3 history, decisions,
+  receipt/exclusions, successful refund breakdown and capabilities. Legacy has its
+  own strict branch; unknown lifecycle is readable but never cancellable. Private
+  audit, attempts, gateway details and raw banking fields are not copied.
+- `server/partial-returns.server.ts` and `server/partial-return-actions.ts`: C2/C3
+  collection/detail reads, stable historical joins and order/country checks; C6
+  cancellation with original command key and explicit versions. Reads remain
+  no-store; mutations never retry automatically.
+- `components/customer-return-history.tsx`, `return-history-view.tsx`,
+  `return-order-label.tsx` and `utils/return-tracking.ts`: server-loaded history,
+  local interaction state, five-record server pages, linked-record highlighting,
+  safe four-stage progress and the existing ConfirmDialog for cancellation.
+  C1 remains the sole creation authority. Cancel success/conflict refetches C1/C2/C3;
+  the parent no-store order projection is refreshed after command resolution.
+  Ambiguous outcomes retain the same command/body and require an explicit retry.
+- Existing `src/features/orders/api/{orders-dto,parse-orders-dto,orders-mapper}.ts`
+  and order types retain additive O1 projections. `order-list-item.tsx`,
+  `order-details-content.tsx`, `order-items.tsx`, `order-payment-summary.tsx` and
+  `order-details-view.tsx` render independent return labels, refunded line counts
+  and cumulative refunds. The original paid total is unchanged.
+- Account order detail is still
+  `/sa-en/account/orders/{orderNumber}` (Arabic `/sa-ar`). Its return history sits
+  between products and payment/address cards, matching the inspected original
+  `references/designs/order-details-partially-returned.png`. Phase 03 creation
+  remains available alongside previous returns when C1 permits it.
+- Authorized guest history is on the existing `/sa-en/track-order` result, using
+  `guest-order-lookup.tsx`, `guest-order-result.tsx` and the existing lookup boundary.
+  Only a successful authorized C1/history read supplies history; ordinary lookup
+  does not grant C2/C3/C6 access. A failed authorized history load has retry feedback.
+  All subsequent actions recheck the existing protected guest grant. Refresh after
+  cancellation also reloads the guest order projection.
+- `src/features/notifications/api/return-notification-destination.ts` validates the
+  accepted destination object and resolves the order's country plus current
+  language. Account destination:
+  `/account/orders/RF-10517?return_id=201#return-201`; guest destination:
+  `/track-order?order=RF-10519&return_id=201`, still requiring verification.
+  A linked record outside the current server page is fetched through authorized
+  C3 and highlighted, not found by loading the entire history. No arbitrary URL
+  or credential is accepted. The existing empty-only inbox parser is unchanged;
+  production populated-envelope wiring and notification delivery remain pending.
+- Existing Arabic/English account messages cover statuses, terminal outcomes,
+  instructions, cancellation, errors and pagination. No separate notification
+  provider or new authentication mechanism was added.
+
+### US-158 acceptance evidence
+
+| Criterion | Implemented / verified result |
+| --- | --- |
+| AC-01 | Browser: R1 settled 162 SAR, O1 partial label, X refunded 2/5, safe mada mask and date; original order total remains 700 SAR. |
+| AC-02 | Browser: partial approval preserves requested/approved/rejected counts, customer-safe rejection reason and instructions. Parser tests also cover these fields. |
+| AC-03 | Browser: confirmed cancellation, ambiguous-response same-key replay and synchronous double-click guard; canonical Cancelled history and C1 creation eligibility restored. No optimistic quantity release. |
+| AC-04 | Capability and Requested status both required. Browser review-vs-cancel race reconciles Partially approved, displays feedback and removes cancellation. |
+| AC-05 | O1 parser tests cover full/partial/processing/none without recomputing labels. Existing actual HTTP full-settlement regressions remain green. Browser verifies partial label in account list and detail. |
+| AC-06 | Customer deep-link destination and authorized out-of-page record highlight implemented and browser-tested. Real SMS/push/email delivery and populated notification-envelope integration are backend dependencies; full delivery acceptance is not claimed. |
+| AS-01 | Actual staff HTTP review wins the browser cancellation race; server state is reloaded and the request is not silently resubmitted. |
+| AS-02 | Actual synthetic refund failure remains Received plus customer-safe processing; successful fresh staff attempt shows the actual settlement. Internal diagnostics are not rendered. |
+| AS-03 | Browser: existing protected guest lookup renders the same history, cancels and restores creation. Grant revocation removes protected history on refresh. Existing HTTP tests cover wrong order/country, expiry and account/guest isolation. |
+
+All seven states have progress tests. Rejected/Cancelled do not mark future stages
+complete. Refund is complete only with a successful settlement; received exclusions
+and shortages remain backend-owned. Existing domain/HTTP regressions cover sequential
+returns, rejection/cancellation release, retained units, expiry and zero availability.
+Legacy history retains its actual reason/comment/decision without manufactured
+quantity or monetary values. Only five summaries plus their details are requested
+per page, with one additional C3 read for an out-of-page notification target.
+
+### Targeted Phase 03 follow-up
+
+- Confirmed defect fixed: `ApiError`/`http-client.ts` previously dropped canonical
+  `field_errors`; the form only used positional paths. The additive `fieldErrors`
+  metadata now reaches the server boundary, which emits only validated stable
+  `order_line_id` values. The form prefers those IDs, retaining indexed-path
+  fallback only for older responses without them. Regression proves reordered
+  field identity and that backend message content does not cross this boundary.
+- `ReturnEvidenceInput.onSessionLoss` was already connected to the parent. No
+  replacement upload architecture was needed. Chromium verified DELETE 403 and
+  upload after the account cookie was removed: banking fields clear and submission
+  becomes disabled. Actual local API unauthorized handling is exercised for upload.
+- Chromium verified HEIC authorized download fallback, fifth-file rejection,
+  exact 5,000,001-byte rejection, recoverable deletion failure and successful retry.
+  These use synthetic signatures/bytes; real-device HEIC decoding remains manual QA.
+- Integration defect found during C6 browser verification: the existing country
+  transport matcher did not yet include `returns/{id}/cancel`. Its narrow extension
+  now preserves the country header. A focused SA/AE transport regression covers it.
+
+### Executed verification
+
+- **166 tests passed, 0 failed, 0 skipped**: prior 121 focused tests, 16 new tracking
+  tests and 29 order-filter/timeline, whole-order cancellation and notification
+  regressions. No investigation of the historical unrelated 69 failures.
+- `node tests/e2e/partial-returns-tracking.mjs`: passed against dedicated native
+  simulator/Next processes on localhost:3109. Staff review/receipt/refund fixtures
+  use real HTTP operations, including deliberate first-attempt payment failure.
+  Includes account list/detail, partial approval, replay/double submit, review race,
+  pagination, linked older record, legacy, Arabic RTL at 390px, protected guest
+  cancellation and grant revocation.
+- `node tests/e2e/partial-returns-tracking.mjs --evidence`: passed the targeted
+  upload/deletion checks above. Test processes are torn down; no shared Dashboard
+  process is reset. Deliberate interrupted requests can emit development-server
+  aborted-stream diagnostics; both successful launcher runs exited 0.
+- Screenshots are device-local, outside the product diff, in
+  `%TEMP%/rafal-phase07-browser/`: `partial-return-desktop.png`,
+  `partial-approval-mobile-rtl.png`, `guest-cancelled-mobile.png` and
+  `evidence-session-expiry.png`. Desktop/mobile captures were inspected separately
+  from unit evidence. Synthetic historical image URLs remain null.
+- Full repository ESLint and standalone TypeScript checks passed. Production
+  `next build --webpack` passed (95 static pages) against a dedicated loopback
+  mock with production fixture bypasses disabled. The default Turbopack attempt
+  failed because its child process resolved the machine's unconfigured Node shim;
+  this environment limitation is not counted as a passing build.
+- `git diff --check` passed. The final lifecycle browser rerun also passed after
+  the guest error-feedback, deep-link state and fulfillment-label corrections.
+- Canonical requirements and RC.2 contract keep their approved LF-normalized hashes
+  above. No changes to the shared simulator or canonical financial policies.
+
+### Readiness and remaining manual QA
+
+Ready for separately authorized Phase 08 final integration with the Dashboard
+consumer. Its UI was not used or modified; local lifecycle preparation used HTTP.
+Production guest verification, durable evidence security, banking safeguards,
+real payments/Odoo and SMS/push/email delivery retain their existing owners.
+The notification consumer helper/destination is ready, but the current inbox has
+no verified populated-envelope contract and was not expanded speculatively.
+
+Manual QA: compare real historical imagery and multi-record content to the original
+reference; test physical touch/tablet widths, screen-reader progress/error/dialog
+announcements and focus restoration, reduced motion, HEIC on actual devices, and
+throttled/interrupted network behavior. For cancellation, test Requested → dialog
+→ Escape/keep, confirm, lost response → explicit same-command retry, and review in
+another session before confirmation. On a notification URL, verify the highlighted
+record after login/guest verification, including an older page. Validate production
+notification delivery separately; it is not covered by local simulation.
+
 ## Boundaries and next task
 
 No production Finance, Security, PO, Laravel, Odoo or payment acceptance is implied.
@@ -414,8 +557,7 @@ New financial policies, loyalty/affiliate adjustments, credit notes and new
 multi-country refunds remain deferred. Existing unrelated order fixtures are not
 backfilled into the partial-return financial model.
 
-Stop after Phase 03. Next customer task is US-158 / Phase 07 tracking and
-cancellation, only when separately authorized.
+Stop after Phase 07. Phase 08 final integration requires separate authorization.
 
 ### Manual QA Needed
 

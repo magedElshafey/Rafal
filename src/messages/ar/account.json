@@ -416,6 +416,27 @@
       "logout": "تسجيل الخروج"
     }
   },
+  "returnTracking": {
+    "title": "المرتجعات", "requestMore": "طلب إرجاع منتجات أخرى", "empty": "لا توجد طلبات إرجاع بعد.",
+    "labels": { "processing": "إرجاع قيد المعالجة", "partial": "مرتجع جزئياً", "full": "مرتجع بالكامل" },
+    "statuses": { "requested": "بانتظار المراجعة", "pending": "بانتظار المراجعة", "approved": "تمت الموافقة", "partially_approved": "تمت الموافقة جزئياً", "received": "تم استلام المنتجات", "refunded": "تم الاسترداد", "rejected": "مرفوض", "cancelled": "ملغي", "unknown": "الحالة غير متاحة" },
+    "steps": { "0": "تم الإرسال", "1": "المراجعة", "2": "استلام المنتجات", "3": "الاسترداد" },
+    "progress": "مراحل الإرجاع", "complete": "مكتمل", "notReached": "غير مكتمل", "processing": "جارٍ معالجة الاسترداد.",
+    "requested": "مطلوب: {count}", "approved": "مقبول: {count}", "rejected": "مرفوض: {count}", "refundedUnits": "القطع المستردة: {count}",
+    "returnedLine": "تم إرجاع {count} من {total}", "refundedTotal": "المبلغ المسترد", "instructions": "تعليمات الإرجاع",
+    "receipt": "المستلم: {sellable} سليم، {damaged} تالف، {nonmatching} غير مطابق. غير المستلم: {missing}.",
+    "excluded": "مستبعد: {count} — {reason}", "exclusions": { "used": "منتج مستخدم", "customer_damage": "تلف بسبب العميل", "nonmatching": "منتج غير مطابق", "other": "سبب آخر" },
+    "refunded": "تم استرداد {amount}", "vatIncluded": "يشمل ضريبة بقيمة {amount}", "estimate": "تقدير وقت الطلب: {amount}. يخضع للمراجعة والفحص.",
+    "fees": { "shipping": "استرداد الشحن", "gift_wrap": "استرداد تغليف الهدية" },
+    "legacy": "إرجاع سابق. تفاصيل كميات المنتجات والاسترداد غير متاحة.", "legacyReference": "طلب إرجاع سابق #{id}",
+    "cancellation": { "customer_cancelled": "ألغى العميل الطلب.", "receipt_timeout": "أُلغي الطلب لانتهاء مهلة استلام المنتجات." },
+    "cancel": "إلغاء طلب الإرجاع", "cancelTitle": "هل تريد إلغاء طلب الإرجاع؟", "cancelDescription": "يمكن الإلغاء قبل المراجعة فقط. سنتحقق من آخر حالة قبل تأكيد الإلغاء.",
+    "confirmCancel": "نعم، إلغاء", "keep": "تراجع", "cancelling": "جارٍ الإلغاء…", "cancelledNotice": "أُلغي طلب الإرجاع وتم تحديث الأهلية والسجل.",
+    "reviewConflict": "تغيّر طلب الإرجاع أو تمت مراجعته ولا يمكن إلغاؤه. راجع حالته الحالية.", "cancelFailed": "لم يُقبل الإلغاء. حدّث الطلب وراجع تفاصيله.",
+    "ambiguous": "لم تتأكد النتيجة بعد. تحقق وأعد محاولة الإلغاء نفسه دون إنشاء أمر جديد.", "retrySame": "التحقق وإعادة محاولة الإلغاء",
+    "loadFailed": "تعذر تحميل سجل الإرجاع. يرجى التحديث.", "denied": "انتهت صلاحية الوصول إلى الإرجاع أو أصبح غير متاح. تحقق من هويتك مجدداً.",
+    "pagination": "صفحات سجل الإرجاع", "previous": "السابق", "next": "التالي", "page": "صفحة {page} من {pages}", "refresh": "تحديث المرتجعات"
+  },
   "partialReturns": {
     "title": "طلب إرجاع — {order}",
     "intro": "يمكنك إرجاع كل المنتجات أو بعض القطع من الطلب. يُسترد المبلغ بعد استلام المنتجات وفحصها.",

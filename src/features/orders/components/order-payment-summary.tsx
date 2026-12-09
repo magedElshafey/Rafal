@@ -14,6 +14,7 @@ type OrderPaymentSummaryProps = {
   methodLabels: Readonly<Record<string, string>>;
   money: OrderDetails["money"];
   loyalty?: OrderDetails["loyalty"];
+  returnSummary?: OrderDetails["returnSummary"];
   paidAtLabel: string;
   payment: OrderDetails["payment"];
   statusLabel: string;
@@ -36,6 +37,7 @@ export function OrderPaymentSummary({
   methodLabels,
   money,
   loyalty,
+  returnSummary,
   paidAtLabel,
   payment,
   statusLabel,
@@ -43,6 +45,7 @@ export function OrderPaymentSummary({
   title,
   totalLabel,
 }: OrderPaymentSummaryProps) {
+  const returns = useTranslations("Account.returnTracking");
   const normalizedStatus = payment.status.trim().toLowerCase();
   const t = useTranslations("Account.orders.details.loyalty");
   const financial = useTranslations("Account.orders.details");
@@ -56,6 +59,7 @@ export function OrderPaymentSummary({
     <section className="h-full rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-7">
       <h2 className="text-h4 font-bold text-gray-1000">{title}</h2>
       <dl className="mt-4 space-y-3 type-body">
+        {returnSummary ? <div className="flex justify-between gap-4 text-success"><dt>{returns("refundedTotal")}</dt><dd><bdi>{formatOrderMoney(locale, returnSummary.refunded_total, returnSummary.currency)}</bdi></dd></div> : null}
         {payment.method ? (
           <div className="flex items-start justify-between gap-4">
             <dt className="text-gray-500">{methodLabel}</dt>

@@ -82,7 +82,8 @@ export function PartialReturnForm({ initial, basePath }: { initial: ReturnContex
       if (result.status === 401 || result.status === 403) { setBank({ iban: "", account_holder: "" }); setSessionLost(true); setNotice("sessionLost"); }
       else {
         const next: Record<string, string> = {};
-        for (const field of result.fields) { const match = /^lines\.(\d+)\./.exec(field); if (match && selected[Number(match[1])]) next[selected[Number(match[1])].order_line_id] = "lineInvalid"; }
+        for (const id of result.lineIds) if (context.lines.some(l => l.order_line_id === id)) next[id] = "lineInvalid";
+        if (!result.lineIds.length) for (const field of result.fields) { const match = /^lines\.(\d+)\./.exec(field); if (match && selected[Number(match[1])]) next[selected[Number(match[1])].order_line_id] = "lineInvalid"; }
         setErrors(next); setNotice(result.code === "RETURN_WINDOW_EXPIRED" ? "expired" : result.status === 409 || conflicts.has(result.code) ? "changed" : "validationFailed");
         if (result.status === 409 || conflicts.has(result.code)) await reconcile();
       }

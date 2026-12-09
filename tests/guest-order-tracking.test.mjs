@@ -389,6 +389,7 @@ test("Guest result composes the shared Order Details presentation", () => {
 
 test("Guest result never renders Cancel even when capability is true", () => {
   const loader = createLoader({
+    "@/features/order-returns/components/return-history-view": { ReturnHistoryView: () => null },
     "next-intl": { useTranslations: () => key => key },
     "@/i18n/navigation": { Link: ({ children, ...props }) => React.createElement("a", props, children) },
     "@/components/ui/button": {
@@ -425,7 +426,7 @@ test("Guest return entry requires separately verified eligibility, never ordinar
   );
   assert.ok(!/reorder|canRequestReturn/i.test(source));
   assert.match(source, /returnEligible = false/);
-  assert.match(source, /returnEligible \? <Link/);
+  assert.match(source, /returnEligible && !returnHistory \? <Link/);
 });
 
 test("Guest historical attributes retain the shared swatch presentation path", () => {

@@ -545,7 +545,7 @@ test("Order Details renders creation only for the two-signal eligible state", ()
     },
     "@/features/orders/components/order-details-content": {
       OrderDetailsHeader: StubOrderDetailsHeader,
-      OrderDetailsContent: element("details"),
+      OrderDetailsContent: ({ returnHistory }) => React.createElement("div", null, "details", returnHistory),
     },
     "@/i18n/navigation": {
       Link: StubLink,

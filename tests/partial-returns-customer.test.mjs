@@ -145,7 +145,7 @@ test("transport binary evidence is opt-in and preserves normalized unauthorized 
   await assert.rejects(client.request({ path: "/evidence", responseType: "blob", retry: false }), e => e.status === 401 && e.code === "UNAUTHENTICATED");
 });
 test("legacy receipt remains a discriminated record without invented lines", () => {
-  const legacy = dto.parseCustomerReturn({ contract_kind: "legacy_return_v0", id: 91, order_number: "RF-10520", status: "pending" });
+  const legacy = dto.parseCustomerReturn({ contract_kind: "legacy_return_v0", id: 91, order_number: "RF-10520", status: "pending", order_id: 10520, reason: "other", comment: null, decision_note: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", workflow_available: false });
   assert.equal(legacy.contract_kind, "legacy_return_v0"); assert.equal(legacy.lines, undefined);
   assert.throws(() => dto.parseCustomerReturn({ contract_kind: "unknown" }));
 });

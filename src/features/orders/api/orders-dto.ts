@@ -1,3 +1,4 @@
+import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { VariantAttributes } from "@/lib/variant-attributes";
 
 export type OrderLoyaltyDto = {
@@ -12,6 +13,7 @@ export type OrderLoyaltyDto = {
 };
 
 export type OrderListItemDto = {
+  return_summary?: ReturnType<typeof parseReturnAggregate>;
   country_code?: string;
   order_number: string;
   display_number: string;
@@ -42,6 +44,8 @@ export type OrderDetailsDto<
   TProductId extends number | null = number,
 > = {
   id: number;
+  return_summary?: ReturnType<typeof parseReturnAggregate>;
+  return_lines?: ReturnType<typeof parseReturnLineAggregates>;
   country_code?: string;
   order_number: string;
   loyalty?: OrderLoyaltyDto | null;

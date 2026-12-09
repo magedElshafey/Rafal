@@ -49,16 +49,50 @@ export function parseCustomerQuote(v: unknown, snapshot = false) {
   };
 }
 export type CustomerQuote = ReturnType<typeof parseCustomerQuote>;
+export const returnStatuses = ["requested", "approved", "partially_approved", "received", "refunded", "rejected", "cancelled"] as const;
+const status = (v: unknown) => returnStatuses.includes(str(v) as typeof returnStatuses[number]) ? str(v) : "unknown";
+const nullableCount = (v: unknown) => v === null ? null : integer(v);
+function legacy(r: Record<string, unknown>) {
+  if (r.workflow_available !== false) throw invalid();
+  return { contract_kind: "legacy_return_v0" as const, id: integer(r.id, 1), order_id: integer(r.order_id, 1), order_number: str(r.order_number), status: str(r.status), reason: str(r.reason), comment: nil(r.comment), decision_note: nil(r.decision_note), created_at: timestamp(r.created_at), updated_at: timestamp(r.updated_at), workflow_available: false as const };
+}
+function refundLine(v: unknown) { const l = obj(v); return { order_line_id: integer(l.order_line_id, 1), quantity: integer(l.quantity), amount: money(l.amount), vat: money(l.vat) }; }
+function fee(v: unknown) { const f = obj(v); return { code: enumeration(f.code, ["shipping", "gift_wrap"]), amount: money(f.amount), vat: money(f.vat) }; }
 export function parseCustomerReturn(v: unknown) {
   const r = obj(v);
-  if (r.contract_kind === "legacy_return_v0") return { contract_kind: "legacy_return_v0" as const, id: integer(r.id, 1), order_number: str(r.order_number), status: str(r.status) };
+  if (r.contract_kind === "legacy_return_v0") return legacy(r);
   if (r.contract_kind !== "partial_returns_v1") throw invalid();
   return { contract_kind: "partial_returns_v1" as const, ...identity(r), id: integer(r.id, 1), reference: str(r.reference),
-    status: enumeration(r.status, ["requested", "approved", "partially_approved", "received", "refunded", "rejected", "cancelled"]),
+    status: status(r.status), version: integer(r.version, 1), order_version: integer(r.order_version, 1), created_at: timestamp(r.created_at), updated_at: timestamp(r.updated_at),
+    instructions: nil(r.instructions), cancellation_reason: r.cancellation_reason === null ? null : enumeration(r.cancellation_reason, ["customer_cancelled", "receipt_timeout"]),
+    closure_reason: r.closure_reason === null ? null : enumeration(r.closure_reason, ["review_rejected", "all_received_excluded"]),
+    receipt_confirmed_at: r.receipt_confirmed_at === null ? null : timestamp(r.receipt_confirmed_at),
+    refund_progress: enumeration(r.refund_progress, ["not_started", "processing", "complete"]), method: method(r.method),
+    capabilities: { can_cancel: bool(obj(r.capabilities).can_cancel) && r.status === "requested" },
+    history: list(r.history, v => { const h = obj(v); return { status: status(h.status), occurred_at: timestamp(h.occurred_at) }; }),
+    refund: r.refund === null ? null : (() => { const f = obj(r.refund); if (r.status !== "refunded") throw invalid(); return { amount: money(f.amount), vat: money(f.vat), refunded_at: timestamp(f.refunded_at), method: method(f.method), lines: unique(list(f.lines, refundLine)), fees: list(f.fees, fee) }; })(),
     submission_estimate: parseCustomerQuote(r.submission_estimate, true),
-    lines: unique(list(r.lines, v => { const l = obj(v); return { order_line_id: integer(l.order_line_id, 1), requested_quantity: integer(l.requested_quantity, 1), reason_code: reason(l.reason_code) }; })),
+    lines: unique(list(r.lines, v => { const l = obj(v); return { order_line_id: integer(l.order_line_id, 1), requested_quantity: integer(l.requested_quantity, 1), reason_code: reason(l.reason_code),
+      note: nil(l.note), approved_quantity: nullableCount(l.approved_quantity), rejected_quantity: nullableCount(l.rejected_quantity), rejection_reason: nil(l.rejection_reason), refunded_quantity: integer(l.refunded_quantity), refunded_amount: money(l.refunded_amount),
+      receipt: l.receipt === null ? null : (() => { const q = obj(l.receipt); return { sellable_quantity: integer(q.sellable_quantity), damaged_quantity: integer(q.damaged_quantity), nonmatching_quantity: integer(q.nonmatching_quantity), missing_quantity: integer(q.missing_quantity) }; })(),
+      exclusions: l.exclusions === null ? null : list(l.exclusions, v => { const e = obj(v); return { quantity: integer(e.quantity, 1), reason_code: enumeration(e.reason_code, ["used", "customer_damage", "nonmatching", "other"]), reason_text: nil(e.reason_text) }; }),
+    }; })),
   };
 }
+export type CustomerReturn = ReturnType<typeof parseCustomerReturn>;
+export function parseCustomerHistory(v: unknown) {
+  const r = obj(v), m = obj(r.meta); unwrapReturn(r);
+  const data = list(r.data, v => { const s = obj(v); if (s.contract_kind === "legacy_return_v0") return legacy(s);
+    if (s.contract_kind !== "partial_returns_v1") throw invalid();
+    return { contract_kind: "partial_returns_v1" as const, ...identity(s), id: integer(s.id, 1), reference: str(s.reference), status: status(s.status), version: integer(s.version, 1), created_at: timestamp(s.created_at), requested_quantity: integer(s.requested_quantity, 1), approved_quantity: nullableCount(s.approved_quantity), estimated_amount: money(s.estimated_amount), refunded_amount: money(s.refunded_amount) };
+  });
+  if (new Set(data.map(r => r.id)).size !== data.length) throw invalid();
+  return { data, meta: { current_page: integer(m.current_page, 1), per_page: integer(m.per_page, 1), last_page: integer(m.last_page, 1), total: integer(m.total) } };
+}
+export function parseReturnAggregate(v: unknown) {
+  const r = obj(v); return { order_version: integer(r.order_version, 1), label: enumeration(r.label, ["none", "processing", "partial", "full"]), open_return_id: r.open_return_id === null ? null : integer(r.open_return_id, 1), refunded_total: money(r.refunded_total), currency: enumeration(r.currency, ["SAR", "AED"]), can_request_return: bool(r.can_request_return), window_closes_at: r.window_closes_at === null ? null : timestamp(r.window_closes_at) };
+}
+export function parseReturnLineAggregates(v: unknown) { return unique(list(v, v => { const r = obj(v); return { order_line_id: integer(r.order_line_id, 1), delivered_quantity: integer(r.delivered_quantity), received_quantity: integer(r.received_quantity), refunded_quantity: integer(r.refunded_quantity), refunded_amount: money(r.refunded_amount) }; })); }
 export function parseReturnCommand(v: unknown) { const r = obj(v); return { return_id: integer(r.return_id, 1), order_id: integer(r.order_id, 1), reference: str(r.reference), order_version: integer(r.order_version, 1) }; }
 export function parseReturnEvidence(v: unknown) {
   const r = obj(v); if (r.purpose !== "customer_request" || r.condition !== null) throw invalid();

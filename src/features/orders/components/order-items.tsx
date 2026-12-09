@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Locale } from "next-intl";
 
 import { VariantAttributeValue } from "@/components/ui/variant-attribute-value";
@@ -16,6 +17,7 @@ type OrderItemsProps = {
   attributeLabels: Readonly<Record<string, string>>;
   currency: string;
   items: OrderDetails["items"];
+  returnLines?: OrderDetails["returnLines"];
   locale: Locale;
   quantityLabel: (count: number) => string;
   reviewCopy?: OrderProductReviewCopy;
@@ -27,12 +29,14 @@ export function OrderItems({
   attributeLabels,
   currency,
   items,
+  returnLines,
   locale,
   quantityLabel,
   reviewCopy,
   title,
   unitPriceLabel,
 }: OrderItemsProps) {
+  const t = useTranslations("Account.returnTracking");
   return (
     <section className="rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-7">
       <h2 className="text-h4 font-bold text-gray-1000">{title}</h2>
@@ -49,6 +53,7 @@ export function OrderItems({
                 <h3 className="type-body font-bold text-gray-1000">
                   {item.productName}
                 </h3>
+                {returnLines?.find(l => String(l.order_line_id) === item.orderItemId)?.refunded_quantity ? <p className="mt-1 type-caption text-gold-600">{t("returnedLine", { count: returnLines.find(l => String(l.order_line_id) === item.orderItemId)!.refunded_quantity, total: item.quantity })}</p> : null}
                 {attributes.length > 0 ? (
                   <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 type-caption text-gray-500">
                     {attributes.map(([name, value]) => (
