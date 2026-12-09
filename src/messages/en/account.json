@@ -152,6 +152,8 @@
         "delivered": "Order delivered",
         "cancelled": "Order cancelled",
         "returned": "Order returned",
+        "refunded": "Refunded",
+        "completed": "Completed",
         "paymentFailed": "Payment failed"
       },
       "timeline": {

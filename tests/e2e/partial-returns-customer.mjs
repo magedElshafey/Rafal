@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 
@@ -19,7 +20,8 @@ try {
   next.stderr.on("data", chunk => process.stderr.write(chunk));
   await waitOutput(next, /Ready/);
   browser = await chromium.launch({ headless: true });
-  await mkdir("artifacts/partial-returns-phase03", { recursive: true });
+  const artifacts = join(tmpdir(), "rafal-phase08-customer");
+  await mkdir(artifacts, { recursive: true });
   if (!process.argv.includes("--guest-only")) {
   const customer = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   await customer.addCookies([{ name: "rafal_auth_access_token", value: "rafal-local-customer-901", url: site, httpOnly: true, sameSite: "Lax" }]);
@@ -32,6 +34,12 @@ try {
   await customer.request.get(`${site}/api/orders/RF-10517/return-evidence/999`, { headers: { "Accept-Language": "en-SA" }, timeout: 120000 });
   await page.goto(`${site}/sa-en/account/orders/RF-10517/returns/new`, { waitUntil: "networkidle", timeout: 120000 });
   await page.getByRole("heading", { name: "Return request — RF-10517" }).waitFor();
+  await page.getByRole("checkbox", { name: "Select all products", exact: true }).check();
+  for (const [name, quantity] of [["X", "5"], ["Y", "2"]]) {
+    assert.equal(await page.getByRole("checkbox", { name: `Select Synthetic ${name}`, exact: true }).isChecked(), true);
+    assert.equal(await page.getByRole("region", { name: `Synthetic ${name}`, exact: true }).locator("output").textContent(), quantity);
+  }
+  await page.getByRole("checkbox", { name: "Select all products", exact: true }).uncheck();
   await page.getByRole("checkbox", { name: "Select Synthetic X", exact: true }).check();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Decrease quantity for Synthetic X" }).click();
   await page.getByLabel("Return reason", { exact: true }).first().selectOption("no_longer_needed");
@@ -67,7 +75,8 @@ try {
   await page.getByRole("textbox", { name: /Notes/ }).first().fill("Synthetic note");
   assert.equal(await confirm.isChecked(), false);
   await confirm.focus(); await page.keyboard.press("Space"); assert.equal(await confirm.isChecked(), true);
-  await page.screenshot({ path: `artifacts/partial-returns-phase03/${cod ? "cod" : "online"}-request-desktop.png`, fullPage: true });
+  // The COD form contains protected synthetic banking; never capture it populated.
+  if (!cod) await page.screenshot({ path: join(artifacts, "online-request-desktop.png"), fullPage: true });
   let lostResponse = false;
   if (!cod) await page.route("**/account/orders/RF-10517/returns/new", async route => {
     if (!lostResponse && route.request().method() === "POST" && route.request().postData()?.includes("bank_details")) {
@@ -85,7 +94,7 @@ try {
   await page.getByText("RF-10517-R1", { exact: true }).waitFor();
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Return request submitted" }).waitFor();
-  await page.screenshot({ path: `artifacts/partial-returns-phase03/${cod ? "cod" : "online"}-submitted.png`, fullPage: true });
+  await page.screenshot({ path: join(artifacts, `${cod ? "cod" : "online"}-submitted.png`), fullPage: true });
   const list = await (await fetch(`${base}/orders/RF-10517/returns`, { headers: { Authorization: "Bearer rafal-local-customer-901", "X-Country-Code": "SA" } })).json();
   assert.equal(list.data.length, 1);
   await page.goto(`${site}/sa-en/account/orders/RF-10517`); await page.getByText("A return is already in progress for this order.", { exact: true }).waitFor();
@@ -110,7 +119,7 @@ try {
   await mobile.bringToFront();
   await mobile.getByRole("checkbox", { name: /راجعت المنتجات/ }).check();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await mobile.screenshot({ path: `artifacts/partial-returns-phase03/${cod ? "cod-run" : "online-run"}-guest-mobile-rtl.png`, fullPage: true });
+  await mobile.screenshot({ path: join(artifacts, `${cod ? "cod-run" : "online-run"}-guest-mobile-rtl.png`), fullPage: true });
   await competing.bringToFront();
   await competing.getByRole("checkbox", { name: "اختيار Synthetic X", exact: true }).check();
   await competing.getByLabel("سبب الإرجاع", { exact: true }).selectOption("no_longer_needed");

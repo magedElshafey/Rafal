@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { createReturnHttp, returnStaff } from "./partial-returns/http.mjs";
+import { applyReturnQaFixture } from "./partial-returns/qa-fixtures.mjs";
 import { mockCustomerRequest } from "./mock-customer.mjs";
 import { mockHomeContent, mockBannerRecords } from "./mock-home.mjs";
 import { mockCommerceRequest } from "./mock-commerce.mjs";
@@ -12,6 +13,7 @@ if (process.env.NODE_ENV === "production") throw new Error("Development mock onl
 const returnOutcome = process.env.RAFAL_RETURN_PAYMENT_OUTCOME ?? "succeeded";
 if (!["succeeded", "failed", "unknown", "processing"].includes(returnOutcome)) throw new Error("Invalid synthetic return outcome.");
 const partialReturns = createReturnHttp({ outcomes: (_order, record) => returnOutcome === "failed" && record.attempts.length ? "succeeded" : returnOutcome });
+applyReturnQaFixture(partialReturns.domain.ledger.get("RF-10517"), process.env.RAFAL_RETURN_QA_FIXTURE);
 if (process.env.RAFAL_RETURN_TENDER === "cod") {
   partialReturns.domain.ledger.get("RF-10517").method = { kind: "bank_transfer", provider_label: null, masked_destination: null };
 } else if (process.env.RAFAL_RETURN_TENDER && process.env.RAFAL_RETURN_TENDER !== "online") throw new Error("Invalid synthetic return tender.");

@@ -118,6 +118,8 @@ export default async function OrderDetailsPage({
       delivered: t("currentStatus.delivered"),
       cancelled: t("currentStatus.cancelled"),
       returned: t("currentStatus.returned"),
+      refunded: t("currentStatus.refunded"),
+      completed: t("currentStatus.completed"),
       payment_failed: t("currentStatus.paymentFailed"),
     },
     timeline: {

@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { allocateFixedDiscount, allocatePercentageDiscount, calculateRefund, minor, money } from "../scripts/partial-returns/calculator.mjs";
+import { referenceOrder } from "../scripts/partial-returns/domain.mjs";
+import { applyReturnQaFixture } from "../scripts/partial-returns/qa-fixtures.mjs";
+
+for (const name of ["necklace", "fees"]) test(`canonical ${name} full-fault worked example`, () => {
+  const order = referenceOrder(); applyReturnQaFixture(order, name);
+  const quote = calculateRefund(order, [{ order_line_id: 101, quantity: 1, rafal_fault: true }]);
+  assert.equal(quote.amount, name === "necklace" ? "175.00" : "190.00");
+  assert.equal(quote.vat, name === "necklace" ? "22.83" : "24.79");
+  assert.deepEqual(quote.fees.map(f => [f.code, f.amount]), name === "necklace" ? [["shipping", "25.00"]] : [["shipping", "25.00"], ["gift_wrap", "15.00"]]);
+  assert.equal(order.paid_total, name === "necklace" ? "175.00" : "200.00");
+});
 
 export function financialOrder() {
   return { currency: "SAR", paid_total: "700.00", settlements: [],

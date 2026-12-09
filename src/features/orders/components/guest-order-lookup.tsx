@@ -50,6 +50,8 @@ export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?
       delivered: details("currentStatus.delivered"),
       cancelled: details("currentStatus.cancelled"),
       returned: details("currentStatus.returned"),
+      refunded: details("currentStatus.refunded"),
+      completed: details("currentStatus.completed"),
       payment_failed: details("currentStatus.paymentFailed"),
     },
     timeline: {

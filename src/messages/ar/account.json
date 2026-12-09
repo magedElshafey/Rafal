@@ -152,6 +152,8 @@
         "delivered": "تم توصيل الطلب",
         "cancelled": "تم إلغاء الطلب",
         "returned": "تم إرجاع الطلب",
+        "refunded": "تم الاسترداد",
+        "completed": "مكتمل",
         "paymentFailed": "فشل الدفع"
       },
       "timeline": {

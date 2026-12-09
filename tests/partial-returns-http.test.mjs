@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import test from "node:test";
 import { createReturnHttp } from "../scripts/partial-returns/http.mjs";
 import { referenceOrder } from "../scripts/partial-returns/domain.mjs";
+import { applyReturnQaFixture } from "../scripts/partial-returns/qa-fixtures.mjs";
 
 async function harness(t, options = {}) {
   const service = createReturnHttp(options);
@@ -48,6 +49,26 @@ async function harness(t, options = {}) {
   }
   return { service, request, context, detail, versions, create, approve, receive, refundBody, base, server };
 }
+
+test("US-159 exact 150 SAR necklace cap rejection preserves 150 proposal against 100 balance", async t => {
+  const order = referenceOrder(); applyReturnQaFixture(order, "necklace");
+  const h = await harness(t, { orders: [order] });
+  const r = await h.receive(await h.approve(await h.create(1)));
+  h.service.domain.ledger.get("RF-10517").paid_total = "100.00";
+  const selection = { stage: "final", ...h.versions(r), lines: [{ order_line_id: 101, exclusions: [] }] };
+  const quote = await h.request(`/dashboard/return-requests/${r.id}/quote`, { actor: "staff-7", body: selection });
+  assert.equal(quote.body.data.amount, "150.00"); assert.equal(quote.body.data.cap_passed, false);
+  assert.equal(quote.body.data.remaining_paid, "100.00");
+  const body = await h.refundBody(r), key = randomUUID();
+  for (let i = 0; i < 2; i++) {
+    const result = await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body, key });
+    assert.equal(result.status, 422); assert.equal(result.body.code, "FINANCIAL_CAP_EXCEEDED");
+  }
+  assert.equal(h.service.domain.returns.get(r.id).attempts.length, 0);
+  assert.equal(h.service.domain.ledger.get("RF-10517").settlements.length, 0);
+  assert.equal(h.service.domain.effects.filter(e => e.code === "FINANCIAL_CAP_EXCEEDED").length, 1);
+  assert.equal((await h.detail(r.id)).status, "received");
+});
 test("HTTP customer/staff share one ledger through partial approval, shortage, settlement and sequential return", async t => {
   const h = await harness(t); let r = await h.create(4); r = await h.approve(r, 3); r = await h.receive(r, 2);
   const body = await h.refundBody(r), key = randomUUID();
@@ -217,6 +238,14 @@ for (const expireCapability of [false, true]) test(`synthetic COD protected reve
     assert.equal(expiredCapability.body.code, "BANK_DETAILS_ACCESS_DENIED");
     assert.equal((await h.detail(r.id)).status, "received");
   } else {
+    // A backend destination revision invalidates the earlier reveal even before expiry.
+    // Test-local state injection only; no public mutation or clock endpoint is added.
+    h.service.domain.returns.get(r.id).destination_revision += 1;
+    body = { ...await h.refundBody(r), transfer_record: body.transfer_record };
+    const changedDestination = await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body });
+    assert.equal(changedDestination.body.code, "BANK_DETAILS_ACCESS_DENIED");
+    assert.equal((await h.detail(r.id)).status, "received");
+    assert.equal((await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-7" })).status, 200);
     assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body })).body.data.status, "refunded");
   }
 });

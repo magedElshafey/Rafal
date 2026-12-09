@@ -582,3 +582,58 @@ Stop after Phase 07. Phase 08 final integration requires separate authorization.
 - In COD mode use only `SA1000000000000000000000` and `SYNTHETIC TEST HOLDER`.
   Confirm bad checksums are rejected, bank input clears after success/session
   denial, and the receipt can refresh without another request.
+
+## Phase 08 — cross-application verification and targeted stabilization (2026-12-09)
+
+Authoritative evidence, scenario results, all six stories' AC/alternative coverage,
+executed commands, defects and final verdict are maintained in
+[the single Phase 08 QA matrix](phase-08-qa.md). Dashboard references that same matrix.
+
+Storefront started clean on `dev` at `780f94c855af9df5ea082f3453d79740a001bf56`;
+Dashboard started clean on `dev` at `526db6772b536a2349358b03ebbbfc056685ec30`.
+Tested revisions are those HEADs plus the uncommitted Phase 08 diffs documented in
+the matrix. No commits, branch changes, pushes or merges were performed.
+The shared native simulator's seven-file LF-normalized SHA-256 is
+`35558ac9518e1081f9447e3ffc9635a3e32c5b044b0d7c27387847866fab0028`.
+Both canonical requirements/RC.2 hashes remain unchanged in both repositories.
+
+The actual four-actor browser journey and sequential R1/R2/R3 passed: 162.00,
+378.00 and 135.00 SAR; cumulative 675.00 against unchanged paid 700.00, with no
+shipping refund or duplicate success. Separate necklace/COD fee examples settled
+175.00/190.00 correctly. Browser evidence also covers failed/unknown/processing,
+lost-response recovery, exact frozen-command replay, competing finance tabs,
+protected COD, receipt evidence, exclusions/S8 and customer tracking. Layered
+HTTP/component tests cover authorization, caps, zero-value units, stale versions,
+reveal expiry/destination revision, sensitive-state cleanup and historical facts.
+
+Confirmed fixes: P08-01 Storefront low-severity raw terminal status labels;
+P08-02 Dashboard low-severity equivalent labels; P08-03 Dashboard medium-severity
+fractional VAT rate shown as 0.15% instead of 15%. Monetary facts and policy are
+unchanged. Storefront adds isolated startup-only worked-example fixtures, shared
+browser orchestration and financial/security regression assertions.
+
+Final focused Storefront tests: 144 passed. Broad Storefront: 928 passed / 70
+failed; 69 match the previous baseline identities, and the additional product
+review/Intl-provider failure reproduces from an untouched current HEAD snapshot.
+Dashboard Returns/Orders/Warehouses: 412 passed / the same three historical
+warehouse-management failures; shared HTTP: 12 passed. See the matrix for build,
+lint, typecheck, browser commands and exact test-layer limits. No broad green
+regression claim is made.
+
+### Manual QA Needed
+
+Physical touch devices, actual screen readers, real-device HEIC, final Product
+Owner approval of the consolidated request layout, and broader slow-network
+permutations remain unexecuted. Production notifications, guest proof, secure
+storage/banking, durable financial transactions, provider reconciliation and
+Phase 1 Odoo receipt integration remain owner/backend dependencies. P-16 remains
+open: local R2 VAT 49.31 does not amend source 49.30 or constitute Finance approval.
+Product Phase 2 is excluded. Phase 09 has not started.
+
+Final static checks: Storefront full ESLint, standalone TypeScript and Webpack
+production build (95 static pages) passed. Dashboard changed-file formatting/lint,
+TypeScript and Vite production build passed with the existing chunk warning.
+Both diffs pass whitespace validation. Final customer browser and scoped runner
+lint passed; temporary screenshot artifacts are excluded from the product diff.
+**Phase 08 accepted for local simulator scope; ready for separately authorized
+Phase 09 Backend Handoff**, with the manual/production exclusions above.
