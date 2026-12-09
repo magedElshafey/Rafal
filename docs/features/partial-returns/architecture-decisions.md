@@ -38,16 +38,28 @@ Product-phase clarification (BR-16, US-136): production Odoo return creation on 
 
 Preserve the literal three-step flow in requirements.md. Record PO confirmation and any agreed accessibility/focus/error behavior before implementing the final interaction. The screenshots do not specify every mobile, failure or COD state.
 
+## Accepted development-only simulation policies
+
+These choices apply to the local simulator and frontend development. Production decisions remain with their named owners.
+
+- Retain approved-but-unreceived quantities on terminal closure and always retain physically received excluded units. Keep the shortage choice in terminal allocation logic.
+- Protect validated low-value line rounding as described in section 8 of the contract. Reject over-cap order totals in full. A zero total with nonexcluded refundable units stays Received with ZERO_VALUE_SETTLEMENT_REQUIRES_REVIEW. S8 applies only when all received units are excluded.
+- Use per-line half-up VAT locally. R2 is 49.31 SAR locally and the source example remains 49.30 SAR under P-16.
+- Use exact M/F permissions for country reads and W for explicitly assigned warehouses. Seed warehouse assignments, limit read-only financial data to authorized scope and apply no implicit Super Admin bypass.
+- Exclude nonmatching units. Use fault-related reasons for personalized products, a two-business-day review SLA and auto-cancellation fourteen days after applicable approval when no receipt is confirmed. Use the bounded staff instruction field for mixed fault. Leave uncertain fees conditional and outside the numeric estimate.
+- Use the bounded in-memory evidence policy, synthetic bank information and narrowly authorized finance reveal and transfer recording.
+- Provision the protected browser guest fixture through the local test launcher as described in [the contract](api-contract.md#development-guest-browser-fixture).
+
 ## Pending business and contract decisions
 
 None of the following is promoted to a confirmed Product Owner decision by the technical selection above.
 
 | ID | Unresolved decision / source | Required owner or review |
 | --- | --- | --- |
-| P-01 | Production guest-return authorization (US-044/158, US-022): order-scoped authority, lifetime, verification and permitted operations. Existing lookup is not a mutation grant. The current simulator has no protected guest-session/proof producer, so an executable browser guest mutation remains blocked unless an approved existing OTP/order-verification integration or explicit development fixture supplies it. | Backend/security/engineering; simulation credential must not imply production approval. |
+| P-01 | Production guest-return proof, protected session and order-scoped grant policy. Phase 01-D authorizes the isolated fixture for local browser development. | Backend / security / engineering. |
 | P-02 | Review time of two business days and auto-cancellation after 14 days: proposed configurable values, trigger/review calendar and partially approved cases. Source §3.1, BR-14, A3. | PO / operations. |
 | P-03 | Engraved/personalized items restricted to Rafal-fault reasons (BR-06, A1); matching published policy. | Rafal management / PO. |
-| P-04 | Approved but unreceived units after closure: either retain them to prevent duplicate entitlement, or release only the physically unreceived units after closure while the original eligibility window remains open. Received/excluded units never release. rc.1 provisionally retains shortages for simulation safety; neither policy is PO-approved (BR-02/08). | PO / operations / backend. |
+| P-04 | Approved but unreceived units after closure: either retain them to prevent duplicate entitlement, or release only the physically unreceived units after closure while the original eligibility window remains open. Received/excluded units never release. Phase 01-D accepts retention locally. Production selection stays pending (BR-02/08). | PO / operations / backend. |
 | P-05 | Nonmatching units excluded by default (BR-08, US-075/159): whether/when staff may override, evidence and permission. | PO / finance / operations. |
 | P-06 | Mixed-fault return instructions and collection responsibility where lines require different handling (BR-07/10, US-051). | Operations / PO. |
 | P-07 | Historical paid-amount backfill, irreconcilable discounts and finance flagging (US-160 AS-01, A7). No frontend inference. | Tech lead / finance. |
@@ -60,7 +72,7 @@ None of the following is promoted to a confirmed Product Owner decision by the t
 | P-14 | Quote fee estimates before staff fault confirmation, request snapshot freshness, atomic conflicts and duplicate-submit reconciliation. | Finance/backend/engineering. |
 | P-15 | Specific-return notification targets and historical cross-country access. Retain current country/session boundaries until agreed. | Backend/engineering. |
 | P-16 | R2 worked-example VAT of 49.30 SAR conflicts with US-160 per-line rounding, which totals 49.31 SAR. See calculation below. | Finance/backend clarification pending. |
-| P-17 | Low-value sequential refunds can exhaust a line's paid amount before all units settle (for example L=0.02 SAR, n=4). The source formula and cumulative caps yield later zero-value refundable units, but do not define their terminal transition. rc.1 conservatively retains Received and requires review rather than fabricating exclusions or provider payment. | Finance / PO / backend. |
+| P-17 | Low-value sequential refunds can exhaust a line's paid amount before all units settle (for example L=0.02 SAR, n=4). The source formula and cumulative caps yield later zero-value refundable units, but do not define their terminal transition. Local simulation retains Received and requires review rather than fabricating exclusions or provider payment. | Finance / PO / backend. |
 
 Confirmed source PO decisions remain D-01–D-04, dated 30 November 2026: Phase 1 partial returns; order-fee rule; sequential returns with one open; per-line staff review. Source Appendix D O1–O4 remains out of scope: staff-created returns, exchanges, partial pre-shipment cancellation, automated collections/waybills.
 
@@ -79,4 +91,4 @@ The difference is **0.01 SAR**. Finance/backend must clarify the intended reconc
 
 ## Approval gate
 
-Phase 01-C supplies review candidate `PR-API-0.1.0-rc.1`; it is awaiting final independent engineering approval. This document selects implementation direction and records unresolved policies only. Endpoint names, DTO versions, wire enums, guest credentials, upload strategy and mutation concurrency semantics are not production-approved here. No runtime infrastructure was created in this documentation work, and Phase 02 must not start from this register alone.
+The [rc.2 candidate](api-contract.md) awaits synchronization and engineering acceptance. The local defaults above apply once that gate is complete. Production approvals remain with the decision owners.

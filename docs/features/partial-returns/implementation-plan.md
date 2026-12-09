@@ -2,7 +2,7 @@
 
 Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 
-**Only Phase 00 is authorized and completed by this documentation request. Phases 01–09 are a plan, not implementation or approval claims.** Canonical scope: [requirements.md](requirements.md). Selected direction and unresolved gates: [architecture-decisions.md](architecture-decisions.md). Existing evidence: [audit-report.md](audit-report.md).
+Phase 00 and the Phase 01-D documentation revision are complete. Phases 02–09 remain planned. See the [canonical scope](requirements.md), [decision register](architecture-decisions.md) and [audit evidence](audit-report.md).
 
 ## Ordered execution
 
@@ -13,6 +13,8 @@ Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 - Verify source coverage, copied-file integrity, local links and documentation-only changes. Stop before implementation.
 
 ### Phase 01: shared API contract
+
+Phase 01-D produced [rc.2](api-contract.md). Synchronization and engineering acceptance are pending. The [decision register](architecture-decisions.md#accepted-development-only-simulation-policies) records the accepted local defaults.
 
 - Receive and approve the separately supplied shared contract across Storefront, Dashboard and backend. Do not infer final paths from capability names in this plan.
 - Resolve order-line identities, eligibility/deadline, available quantities, original paid allocation, separate lifecycle/status labels, return collection/detail, review, receipt, cancellation, refund and legacy representations.
@@ -27,7 +29,7 @@ Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 - Centralize integer minor-unit calculations and explicit rounding. Preserve original paid unit allocations, engraving, discounts, historical VAT and previously refunded amounts. Last-unit reconciliation must never exceed the original paid line amount.
 - Implement approved eligibility/transition/concurrency rules in the simulation, not UI adapters. Include deterministic fixtures and minimal synthetic payment/warehouse/downstream events; no live provider or real banking information.
 - Keep state across browser refresh while the process runs; restart reset is sufficient. Preserve existing mock startup, production exclusion, loopback/CORS and safe request limits. Upload handling must be deliberately bounded rather than removing the existing body limit globally.
-- Deliver US-160 calculator tests and state-transition/ownership tests. Dependencies: Phase 01 approved arithmetic, statuses, fee policy, settlement semantics and sensitive-data contract. Product Phase 1 Odoo receipt/stock integration and Product Phase 2 loyalty/affiliate/Odoo credit-note effects are represented by synthetic events only in the simulator; this does not defer production receipt integration.
+- Deliver US-160 calculator and state-transition/ownership tests after synchronization and engineering acceptance. Verify the order cap rejection and alert replay, the accepted local rounding/quantity policies and the protected guest fixture. Product Phase 1 Odoo receipt/stock integration is represented locally by a synthetic receipt effect. Odoo credit notes, loyalty/affiliate effects and new multi-country refunds remain Product Phase 2.
 
 ### Phase 03: Storefront US-044 request flow
 
@@ -35,7 +37,7 @@ Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 - Implement line selection, available quantities, per-line reasons, notes, engraving restrictions, required photos and authoritative refund estimate; all requirements of the written three-step flow apply to the proposed consolidated form.
 - Render COD instructions/details only through the approved contract. Submit once; handle stale eligibility, duplicate/lost-response outcomes and validation failures without inventing successful data or retrying automatically.
 - Present submission identity, selected lines and estimate from server responses. Minimal submitted receipt is part of this phase; full history/tracking/cancellation remains Phase 07.
-- Dependencies: Phase 02 and approved UX, guest access, upload and COD decisions. A simulation-only guest fixture is not production authorization. Preserve legacy returns without manufactured line records.
+- Dependencies: Phase 02 and approved UX. Exercise guest, evidence and COD with accepted local fixture policies. Production guest verification, storage and banking decisions stay with their owners. Preserve legacy returns without manufactured line records.
 
 ### Phase 04: Dashboard US-051 review
 
