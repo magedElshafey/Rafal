@@ -637,3 +637,43 @@ Both diffs pass whitespace validation. Final customer browser and scoped runner
 lint passed; temporary screenshot artifacts are excluded from the product diff.
 **Phase 08 accepted for local simulator scope; ready for separately authorized
 Phase 09 Backend Handoff**, with the manual/production exclusions above.
+
+## Phase 09 — final backend integration handoff
+
+Completed 9 December 2026 for the authorized documentation/integration-artifact scope. Phase 08 remains accepted for local simulation; production readiness is not complete. Storefront owns the [backend handoff](backend-handoff/README.md). It includes the implementation guide, 25-operation inventory, lifecycle/permissions, financial/security specifications, 50-request Postman collection and empty environment, frontend migration guide, 43 AC/15 alternative checklist, 18-owner-decision register and validation report.
+
+Entry revisions (both clean, containing Phase 08): Storefront dev `5beb4bbc86649c34448353eaeba00b328ab29943`; Dashboard dev `59f4f500be68c199ba7c2aef22547b19dbf6ca09`. No Phase 09 runtime changes or new broad QA revision. The targeted handoff checks use those runtime revisions and the working-tree documentation: Postman CLI 1.73.0, 50 requests linted with zero errors/warnings; one fresh shared simulator lifecycle, 13 requests/30 assertions passed; calculator 10/10 passed. Artifact validation checks exact paths, JSON/scripts, links, credentials and coverage. Portable export additionally repeats the dependency-free calculator checks and validates its manifest.
+
+Unchanged canonical LF-normalized SHA-256 in both repositories:
+- PR-REQ-0.1.0: `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`.
+- PR-API-0.1.0-rc.2: `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E`.
+
+The external ZIP is `rafal-partial-returns-backend-handoff-2026-12-09.zip` in the task's temporary export directory, not a repository artifact. It contains explicitly labelled portable sharing views, exact canonical text snapshots, the Phase 08 matrix, runnable financial evidence and a SHA-256 manifest. Original artwork/DOCX is omitted because profile/contact/media metadata is not certified fictional; requirements text is complete. See the handoff validation report for scope and privacy handling.
+
+H-01 (conflicting warehouse line completeness) and H-02 (invalid canonical S10 positive IBAN example) require Backend/Security clarification; canonical artifacts are unchanged. P-01–P-17 and UX-01 remain open, including P-16 source VAT 49.30 versus local 49.31. Backend production schema/locking/auth/evidence/banking, provider reconciliation, notifications and Phase 1 Odoo receipt remain dependencies; Frontend guest proof integration and production confirmation copy need approved contracts. Product Phase 2 is excluded.
+
+Historical broad failures remain Storefront 70 (928 pass), Dashboard three (412 pass); focused evidence remains Storefront 144, Dashboard Returns/Orders 374, shared HTTP 12 and ten browser modes. No broad suite was repeated.
+
+### Manual QA Needed
+
+Physical touch devices, screen readers, real-device HEIC, broader slow-network permutations and Product Owner layout approval remain. Backend/QA must execute staging, provider-sandbox, concurrency/recovery and security acceptance; Finance/Security/Product/Operations must provide the approvals listed in the register. No commit, push, merge, deployment or phase after Phase 09 was performed.
+
+## Phase 09 â€” final backend integration handoff
+
+Completed 9 December 2026 for the authorized documentation/integration-artifact scope. Phase 08 remains accepted for local simulation; production readiness is not complete. Storefront owns the [backend handoff](backend-handoff/README.md). It includes the implementation guide, 25-operation inventory, lifecycle/permissions, financial/security specifications, 50-request Postman collection and empty environment, frontend migration guide, 43 AC/15 alternative checklist, 18-owner-decision register and validation report.
+
+Entry revisions (both clean, containing Phase 08): Storefront dev `5beb4bbc86649c34448353eaeba00b328ab29943`; Dashboard dev `59f4f500be68c199ba7c2aef22547b19dbf6ca09`. No Phase 09 runtime changes or new broad QA revision. The targeted handoff checks use those runtime revisions and the working-tree documentation: Postman CLI 1.73.0, 50 requests linted with zero errors/warnings; one fresh shared simulator lifecycle, 13 requests/30 assertions passed; calculator 10/10 passed. Artifact validation checks exact paths, JSON/scripts, links, credentials and coverage. Portable export additionally repeats the dependency-free calculator checks and validates its manifest.
+
+Unchanged canonical LF-normalized SHA-256 in both repositories:
+- PR-REQ-0.1.0: `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`.
+- PR-API-0.1.0-rc.2: `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E`.
+
+The external ZIP is `rafal-partial-returns-backend-handoff-2026-12-09.zip` in the task's temporary export directory, not a repository artifact. It contains explicitly labelled portable sharing views, exact canonical text snapshots, the Phase 08 matrix, runnable financial evidence and a SHA-256 manifest. Original artwork/DOCX is omitted because profile/contact/media metadata is not certified fictional; requirements text is complete. See the handoff validation report for scope and privacy handling.
+
+H-01 (conflicting warehouse line completeness) and H-02 (invalid canonical S10 positive IBAN example) require Backend/Security clarification; canonical artifacts are unchanged. P-01â€“P-17 and UX-01 remain open, including P-16 source VAT 49.30 versus local 49.31. Backend production schema/locking/auth/evidence/banking, provider reconciliation, notifications and Phase 1 Odoo receipt remain dependencies; Frontend guest proof integration and production confirmation copy need approved contracts. Product Phase 2 is excluded.
+
+Historical broad failures remain Storefront 70 (928 pass), Dashboard three (412 pass); focused evidence remains Storefront 144, Dashboard Returns/Orders 374, shared HTTP 12 and ten browser modes. No broad suite was repeated.
+
+### Manual QA Needed
+
+Physical touch devices, screen readers, real-device HEIC, broader slow-network permutations and Product Owner layout approval remain. Backend/QA must execute staging, provider-sandbox, concurrency/recovery and security acceptance; Finance/Security/Product/Operations must provide the approvals listed in the register. No commit, push, merge, deployment or phase after Phase 09 was performed.

@@ -4,15 +4,12 @@ Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-R
 
 **Phase 01-E is accepted for local frontend development and simulation.**
 
-Phase 02-A–D implementation and executed verification are recorded in
-[implementation-status.md](implementation-status.md). The shared native HTTP
-simulator owns the calculator and return lifecycle. Phase 03 now implements the
-customer request and submitted receipt; see the Phase 03 checkpoint in
-[implementation-status.md](implementation-status.md) for routes, coverage,
-browser evidence and remaining manual QA. Phase 07 now implements US-158 customer
-tracking/cancellation and the targeted Phase 03 follow-up. See the Phase 07
-checkpoint in the same status document. Phase 08 final integration requires
-separate authorization.
+**Phase 08 is accepted for local simulation; Phase 09 backend handoff is complete.**
+Start with the [Storefront-owned backend handoff](backend-handoff/README.md),
+then the [Phase 08 QA matrix](phase-08-qa.md) and
+[implementation status](implementation-status.md). Production backend acceptance,
+manual QA and owner decisions remain pending. Earlier phase checkpoints below are
+historical records, not current execution gates.
 
 Phase 01-D candidate `PR-API-0.1.0-rc.2` is the accepted local implementation contract. See the [shared API contract](api-contract.md).
 
