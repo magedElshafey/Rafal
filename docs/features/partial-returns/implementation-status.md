@@ -77,7 +77,7 @@ node scripts/storefront-mock.mjs
 Tests inject clocks/outcomes directly into the same service factory for unresolved
 and failure branches; there is no public outcome override endpoint.
 Set `RAFAL_RETURN_TENDER=cod` before startup for the RF-10517 COD fixture.
-Only `SA5300000000000000000000` / `SYNTHETIC TEST HOLDER` is accepted as synthetic
+Only `SA1000000000000000000000` / `SYNTHETIC TEST HOLDER` is accepted as synthetic
 bank input. The seeded protected finance session lasts one hour from mock startup;
 S10 reveal lasts five minutes; S6 also requires a transfer reference/date.
 No bank transfer or provider request is made.
@@ -263,6 +263,146 @@ No known Storefront P1 blocker remains. The Dashboard cross-repository rerun
 is still pending; the prior 10/2 result is not claimed as a new 12/0 result.
 No commits, pushes, merges or Phase 03 work were performed.
 
+## Phase 03 customer request and submitted receipt
+
+2026-12-09. Base HEAD `638e0f9c829622fae8a420e575bac36f7adf591e`.
+The user accepted the previous shared integration result: 12 passed, zero
+failures/skips. Phase 03 was separately authorized. Changes remain uncommitted.
+
+### Implemented routes and source ownership
+
+- Account: `/sa-en/account/orders/{orderNumber}/returns/new` and
+  `/sa-en/account/orders/{orderNumber}/returns/{returnId}/submitted`.
+- Protected guest: `/sa-en/orders/{orderNumber}/returns/new` and
+  `/sa-en/orders/{orderNumber}/returns/{returnId}/submitted`.
+- `/sa-ar` is the Arabic equivalent; locale/country routing remains canonical.
+  AE routes preserve their country scope and fail closed on unavailable refunds.
+- The four pages are Server Components. Account pages retain the existing
+  authenticated account layout. Guest pages reuse Container and the same feature
+  page; ordinary lookup alone does not grant access.
+- `src/features/order-returns/api/partial-return-dto.ts`: focused handwritten
+  runtime parsers using existing validators; customer context, quote, receipt,
+  command acknowledgement and evidence metadata. Legacy is a discriminated read.
+- `server/partial-returns.server.ts`, `server/partial-return-actions.ts`: existing
+  serverApi/session boundary for C1/C3/C4/C5, no-store, no mutation retries,
+  order/country identity checks and safe errors. Banking never enters logs/URLs.
+- `components/partial-return-entry.tsx`, `partial-return-page.tsx`,
+  `partial-return-form.tsx`, `return-evidence-input.tsx`,
+  `utils/partial-return-form.ts`: authoritative entry, consolidated local draft,
+  line validation, quote generation guards, explicit confirmation and receipt.
+- `api/return-evidence-client.ts` and
+  `src/app/api/orders/[orderNumber]/return-evidence/[[...evidence]]/route.ts`:
+  bounded authenticated E1–E4 mediation, real upload progress, per-file retry,
+  staged removal, authorized blob preview/download and HEIC fallback. The shared
+  HTTP client gains opt-in binary response handling; JSON behavior is unchanged.
+- Existing account order detail and guest result provide entry points. Guest
+  lookup exposes only a boolean obtained from an authorized C1 read, never proof
+  or fixture credentials. The existing fixture helper permits exact-host,
+  same-origin read navigation only in its explicitly enabled local environment;
+  mutations still require Origin, and account/fixture credentials never combine.
+- Existing Arabic/English account messages, country route/API gates and relevant
+  tests were extended. No dependency, Dashboard source or financial calculator
+  was added or changed.
+
+### US-044 coverage
+
+| Criterion | Implementation and evidence |
+| --- | --- |
+| AC-01 / AS-01 | C1 controls entry and deadline; backend rechecks C5. Expiry reconciles context, preserves draft and clears confirmation. Domain expiry tests and customer eligibility validation pass. |
+| AC-02 | C4 provides 162.00 SAR for two X units; both browser tender runs verified it. No client refund arithmetic. |
+| AC-03 / AS-02 | Quantity controls and validation use available_quantity by historical line ID. Three-unit bound is unit-tested; domain/HTTP sequential refunds remain green. Conflicts reload C1 without silently resubmitting. |
+| AC-04 | Select-all selects each available line at its full authoritative quantity; unavailable lines stay disabled. |
+| AC-05 | Reasons come from each historical line's allowed_reason_codes; browser verifies the three personalized-product reasons. |
+| AC-06 / AS-03 | Required photos, four-file/5,000,000-byte limit, note rules, unresolved upload blocking and individual retry/removal. Browser verifies missing-evidence rejection, upload failure/retry and protected preview. |
+| AC-07 | C1 open-return state hides creation; order detail shows processing. Simulator enforces one open request atomically. |
+| AC-08 | General SA format/modulo-97 and holder validation, transient input, masked post-submit method. COD browser verifies invalid checksum and synthetic successful submission. |
+| AC-09 | C5 acknowledgement navigates to C3-backed submitted receipt with actual reference, lines and retained estimate. Refresh is read-only; browser checks exactly one record. Notifications remain simulator/backend responsibilities. |
+| AS-04 | Zero availability disables selection and suppresses new creation through C1. Full order tracking labels remain Phase 07. |
+
+Quote identity is bound to normalized financial selection and order version.
+Outdated responses are discarded by generation; notes/evidence/bank edits clear
+confirmation while preserving a valid calculation. Quotes do not invent a local
+TTL. An ambiguous C5 result locks the draft and permits only explicit same-key,
+same-body replay. A synchronous guard prevents double submission. Scope changes
+remount the form; confirmed completion/session denial clears bank input.
+
+### Visual reference alignment
+
+All three original PNGs were inspected. Request/submitted are the primary
+references; order detail was used only for entry/integration. The consolidated
+form retains the account sidebar, existing header/footer, white bordered cards,
+historical product details, adjacent desktop summary and centered submitted
+receipt. Mobile stacks the summary after the selection; logical layout supports
+Arabic RTL. Existing typography, controls, radii and semantic colors are reused.
+No decorative animation or new global state was introduced. PO confirmation of
+the consolidated interpretation remains pending as previously recorded.
+
+RC.2 C1 exposes historical paid line totals, not an exact allocated paid amount
+for each individual unit. The form labels that total honestly and uses C4's
+per-selection estimate; it does not divide money in React or reprice catalogue
+data. Synthetic historical image URLs are null, so screenshots show placeholders;
+real historical public URLs use Next Image.
+
+### Simulator fixture correction
+
+The previous synthetic `SA5300000000000000000000` was not checksum-valid:
+rearranged digits modulo 97 equal 44. The equivalent all-zero synthetic account
+uses `SA1000000000000000000000` (remainder 1). Only the simulator allowlisted
+literal, HTTP fixtures and local setup documentation changed. Customer validation
+accepts general valid SA IBANs; it has no synthetic allowlist. Existing canonical
+examples are preserved unchanged and this discrepancy is documented here.
+Dashboard/local COD reruns must use the corrected value with
+`SYNTHETIC TEST HOLDER`. No real bank account or transfer was used.
+Current simulator domain Git source fingerprint: `de0774b11cf64b318be066e1b8ca1fb4573940c6`.
+The HTTP adapter remains `ff6de95fedf9eb3b7b4c6e68c7b37cd860e5a0ab`.
+
+### Verification
+
+- Focused simulator plus customer, legacy return, guest tracking, country-feature
+  and localization command: **121 tests passed, 0 failed**. This includes 14 new
+  customer parser/validation/transport/security tests and the previous 56
+  calculator/domain/HTTP/mock tests. The unrelated historical 69 failures were
+  not investigated or repaired.
+- Full repository ESLint: passed with no warnings. Standalone `tsc --noEmit`
+  and production-build TypeScript: passed. `git diff --check`: passed.
+- Production `next build --webpack`: passed, including all four new pages and
+  the evidence boundary, against a dedicated loopback simulator. The default
+  Turbopack attempt failed before compilation due to this machine's unconfigured
+  Node shim in the CSS subprocess. No project bundler configuration was changed.
+  Production correctly rejects RAFAL_MULTI_COUNTRY_MOCK=1; successful build uses
+  0 while the API URL remains loopback.
+- Chromium runner: `node tests/e2e/partial-returns-customer.mjs`, plus `--cod`.
+  It starts dedicated processes, uses localhost:3108 and the existing isolated
+  Next output directory, provisions guest proof through IPC/HttpOnly cookies,
+  and tears down its own processes. The Dashboard process is not restarted.
+- Captured artifacts are in `artifacts/partial-returns-phase03/`: online/COD
+  request and submitted desktop PNGs and guest mobile RTL PNGs. Desktop and
+  mobile screenshots were visually inspected. Browser assertions cover the
+  authoritative estimate, reasons, required evidence, upload recovery, preview,
+  keyboard confirmation, invalidation, submission, refresh without duplication,
+  guest proof, mobile overflow and foreign/anonymous access denial.
+  The signed-in online run also drops the successful C5 response, verifies the
+  locked ambiguous state and explicit same-command replay with two synchronous
+  submit attempts; the ledger still contains exactly one return. Upload removal
+  and re-upload passed in both tender flows.
+  Final isolated `--guest-only` run passed two-tab conflict reconciliation with
+  preserved notes and cleared confirmation. Tabs are explicitly activated before
+  interacting; receipt navigation allows local cold-compilation time. Earlier
+  combined-run timeouts were corrected in the harness. No application workaround
+  was introduced for those browser timing/locator failures.
+- Canonical requirements and contract retain the approved LF-normalized hashes
+  recorded above. No canonical edit, commit, push or merge was performed.
+
+### Remaining limitations and manual QA
+
+Production guest verification, durable/private evidence storage and scanning,
+bank encryption/retention, notification delivery and Laravel/payment/Odoo work
+remain with the existing production owners. Local implementation does not certify
+those systems. Full customer tracking/cancellation is intentionally not present.
+Real HEIC rendering, screen-reader announcements, tablet layouts, physical touch
+devices and slow-network layout/performance still require manual verification.
+Browser proof uses synthetic pixels and bank details only.
+
 ## Boundaries and next task
 
 No production Finance, Security, PO, Laravel, Odoo or payment acceptance is implied.
@@ -274,8 +414,8 @@ New financial policies, loyalty/affiliate adjustments, credit notes and new
 multi-country refunds remain deferred. Existing unrelated order fixtures are not
 backfilled into the partial-return financial model.
 
-Next authorized boundary: stop after Phase 02. Phase 03 customer UI, its full new
-DTO consumption and browser upload interface require the next execution task.
+Stop after Phase 03. Next customer task is US-158 / Phase 07 tracking and
+cancellation, only when separately authorized.
 
 ### Manual QA Needed
 
@@ -284,6 +424,19 @@ DTO consumption and browser upload interface require the next execution task.
 - Verify the new negotiated consumer's display of partial approvals, shortages,
   exclusions, failed/unknown attempts and masked COD data. Check S10 data never
   enters persistent/query caches or browser logs.
-- Future Phase 03 UI: Arabic/RTL, mobile/touch, keyboard/focus, reduced motion,
-  slow/failed network, evidence preview/download and quote-confirmation invalidation.
-  No customer-facing return UI was introduced in Phase 02.
+- Run the dedicated browser launcher above with online and COD modes. On
+  `/sa-en/account/orders/RF-10517/returns/new`, select X quantity 2 and
+  no_longer_needed: expect 162.00 SAR. Select one Y with engraving_error: sending
+  must remain blocked until a photo uploads and confirmation is checked.
+- Test four images, a fifth rejection, a 5,000,001-byte rejection, real HEIC
+  download fallback, deletion failure/retry and session expiry during upload.
+  Confirm file IDs, not local URLs, are sent; evidence requires authorization.
+- On mobile/tablet, test `/sa-ar` RTL and `/sa-en` LTR, physical touch steppers,
+  tab order, focus on errors, screen readers and reduced-motion preference.
+  Inspect pending/failed network states and layout stability under throttling.
+- Edit quantity/reason and observe a new estimate; edit notes/evidence/COD and
+  observe only confirmation invalidation. Race two tabs and verify authoritative
+  conflict feedback, preserved input and no automatic changed-request replay.
+- In COD mode use only `SA1000000000000000000000` and `SYNTHETIC TEST HOLDER`.
+  Confirm bad checksums are rejected, bank input clears after success/session
+  denial, and the receipt can refresh without another request.

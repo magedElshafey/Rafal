@@ -15,5 +15,5 @@ export type GuestOrderLookupErrorCode =
   | "service-unavailable";
 
 export type GuestOrderLookupResult =
-  | Readonly<{ ok: true; order: OrderDetails }>
+  | Readonly<{ ok: true; order: OrderDetails; returnEligible?: boolean }>
   | Readonly<{ ok: false; code: GuestOrderLookupErrorCode }>;

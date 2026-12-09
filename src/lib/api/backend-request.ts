@@ -31,7 +31,8 @@ export function backendRequest<TBody>(
   const sharedRead = read && /^(?:blog(?:\/[^/]+)?|notifications)$/.test(path);
   const countryOperation = (request.method === "POST" && /^(?:contact-messages|products\/\d+\/reviews|orders\/RF-[A-Za-z0-9-]+\/(?:cancel|return-request))$/.test(path)) ||
     (read && /^orders\/RF-[A-Za-z0-9-]+\/return-request$/.test(path)) ||
-    (request.method === "POST" && /^orders\/RF-[A-Za-z0-9-]+\/return-access-grants$/.test(path));
+    (request.method === "POST" && /^orders\/RF-[A-Za-z0-9-]+\/return-access-grants$/.test(path)) ||
+    /^orders\/RF-[A-Za-z0-9-]+\/(?:return-context|returns(?:\/(?:quote|\d+))?|return-evidence(?:\/\d+(?:\/content)?)?)$/.test(path);
   const commerce = /^(?:cart(?:\/(?:items(?:\/\d+)?|gift|coupon|merge))?|addresses(?:\/\d+)?|wishlist(?:\/(?:\d+|count))?|locations\/resolve|checkout\/(?:quote|place|payment-methods|orders\/[^/]+\/verify)|orders(?:\/(?:countries|lookup|RF-[A-Za-z0-9-]+))?)$/.test(path);
   if (country && (country !== store.country || !foundation)) throw new Error("Invalid store request context.");
   if (store.country !== mainStoreCode &&
@@ -41,7 +42,7 @@ export function backendRequest<TBody>(
   headers.set("Accept-Language", store.language);
   headers.set("X-Locale", store.language);
   headers.delete("X-Country-Code");
-  if (country || ((commerce || countryOperation) && catalogueEnabled) || (read && (isCatalogueRead(path) || path === "regions") && (catalogueEnabled || store.country !== mainStoreCode))) {
+  if (country || (countryOperation && /\/(?:return-context|returns|return-evidence)/.test(path)) || ((commerce || countryOperation) && catalogueEnabled) || (read && (isCatalogueRead(path) || path === "regions") && (catalogueEnabled || store.country !== mainStoreCode))) {
     headers.set("X-Country-Code", country ?? store.country);
   }
   return { ...request, headers, ...(headers.has("X-Country-Code") && { cache: "no-store" }) };

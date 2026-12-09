@@ -41,6 +41,11 @@ documented in [implementation-status.md](implementation-status.md):
 
 ### Phase 03: Storefront US-044 request flow
 
+Separately authorized on 2026-12-09 and implemented in the existing feature.
+Actual routes, source files and verification are recorded in
+[implementation-status.md](implementation-status.md#phase-03-customer-request-and-submitted-receipt).
+The future file-level table below remains historical planning context.
+
 - Extend the existing return feature/API/server boundaries. Reuse account layout and UI primitives, current locale types, phone OTP and existing guest lookup architecture.
 - Implement line selection, available quantities, per-line reasons, notes, engraving restrictions, required photos and authoritative refund estimate; all requirements of the written three-step flow apply to the proposed consolidated form.
 - Render COD instructions/details only through the approved contract. Submit once; handle stale eligibility, duplicate/lost-response outcomes and validation failures without inventing successful data or retrying automatically.

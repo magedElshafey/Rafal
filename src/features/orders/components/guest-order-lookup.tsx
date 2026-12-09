@@ -34,6 +34,7 @@ export function GuestOrderLookup() {
   const [responseError, setResponseError] = useState<"rateLimited" | "mismatch" | "service">();
   const [pending, setPending] = useState(false);
   const [order, setOrder] = useState<OrderDetails>();
+  const [returnEligible, setReturnEligible] = useState(false);
 
   const detailCopy: OrderDetailsContentCopy = {
     orderLabel: details("orderLabel"),
@@ -144,6 +145,7 @@ export function GuestOrderLookup() {
         return;
       }
       setOrder(result.order);
+      setReturnEligible(result.returnEligible === true);
       requestAnimationFrame(() => resultHeadingRef.current?.focus());
     } catch {
       setResponseError("service");
@@ -156,6 +158,7 @@ export function GuestOrderLookup() {
   if (order) {
     return (
       <GuestOrderResult
+        returnEligible={returnEligible}
         order={order}
         locale={locale}
         copy={detailCopy}

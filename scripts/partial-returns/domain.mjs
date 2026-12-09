@@ -187,7 +187,7 @@ export function createReturnDomain({ orders = [], now = () => Date.now(), outcom
       else {
         fields(body.bank_details, ["iban", "account_holder"], "bank_details");
         // Simulation never accepts arbitrary banking data.
-        demand(body.bank_details.iban === "SA5300000000000000000000" && body.bank_details.account_holder === "SYNTHETIC TEST HOLDER", 422, "INVALID_IBAN", "bank_details.iban");
+        demand(body.bank_details.iban === "SA1000000000000000000000" && body.bank_details.account_holder === "SYNTHETIC TEST HOLDER", 422, "INVALID_IBAN", "bank_details.iban");
       }
       const id = nextReturn++, time = stamp();
       const r = { contract_kind: "partial_returns_v1", id, reference: `${o.order_number}-R${records(o).length + 1}`, order_id: o.order_id,

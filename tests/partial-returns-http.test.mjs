@@ -192,17 +192,17 @@ for (const expireCapability of [false, true]) test(`synthetic COD protected reve
   const lines = [{ order_line_id: 101, quantity: 1, reason_code: "no_longer_needed" }];
   const quote = await h.request("/orders/RF-10517/returns/quote", { body: { expected_order_version: c.order_version, lines } });
   const created = await h.request("/orders/RF-10517/returns", { body: { expected_order_version: c.order_version, quote_token: quote.body.data.quote_token,
-    lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })), bank_details: { iban: "SA5300000000000000000000", account_holder: "SYNTHETIC TEST HOLDER" } } });
+    lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })), bank_details: { iban: "SA1000000000000000000000", account_holder: "SYNTHETIC TEST HOLDER" } } });
   assert.equal(created.status, 201);
   const r = await h.receive(await h.approve(await h.detail(created.body.data.return_id)));
   let body = await h.refundBody(r); body.transfer_record = { reference: "SYNTHETIC-TRANSFER-1", transferred_on: new Date(now).toISOString().slice(0, 10) };
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body })).body.code, "BANK_DETAILS_ACCESS_DENIED");
   const normal = await h.request(`/dashboard/return-requests/${r.id}?contract=partial_returns_v1`, { actor: "staff-7" });
-  assert.ok(!JSON.stringify(normal.body).includes("SA5300000000000000000000"));
+  assert.ok(!JSON.stringify(normal.body).includes("SA1000000000000000000000"));
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-5" })).status, 403);
   const reveal = await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-7" });
   assert.equal(reveal.status, 200);
-  assert.equal(reveal.body.data.iban, "SA5300000000000000000000"); assert.equal(reveal.headers.get("cache-control"), "private, no-store");
+  assert.equal(reveal.body.data.iban, "SA1000000000000000000000"); assert.equal(reveal.headers.get("cache-control"), "private, no-store");
   now += 300000;
   // Refresh the quote so expiry denial proves the protected reveal has expired.
   body = { ...await h.refundBody(r), transfer_record: body.transfer_record };

@@ -7,12 +7,14 @@ import { serverEnv } from "@/config/server-env";
 import { serverApi } from "@/lib/api/server-api";
 
 // Explicit local test-launcher opt-in. Never an account session or production proof producer.
-export async function returnGuestFixtureHeaders(): Promise<Record<string, string>> {
+export async function returnGuestFixtureHeaders(readOnly = false): Promise<Record<string, string>> {
   if (process.env.NODE_ENV !== "development" || process.env.RAFAL_RETURN_GUEST_FIXTURE !== "1") return {};
   const api = serverEnv.apiBaseUrl, site = serverEnv.siteUrl;
   if (api.protocol !== "http:" || api.hostname !== "127.0.0.1" || site.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(site.hostname)) return {};
   const incoming = await headers();
-  if (incoming.get("origin") !== site.origin || incoming.get("host") !== site.host) return {};
+  const sameOrigin = incoming.get("origin") === site.origin;
+  const navigation = readOnly && !incoming.get("origin") && ["same-origin", "none"].includes(incoming.get("sec-fetch-site") ?? "");
+  if ((!sameOrigin && !navigation) || incoming.get("host") !== site.host) return {};
   const cookieStore = await cookies();
   // Account and fixture credentials must never be combined.
   if (cookieStore.get("rafal_auth_access_token")?.value) return {};

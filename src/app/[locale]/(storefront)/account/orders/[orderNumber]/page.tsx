@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { OrderReturnHistory } from "@/features/order-returns/components/order-return-history";
+import { PartialReturnEntry } from "@/features/order-returns/components/partial-return-entry";
 import {
   OrderDetailsView,
   type OrderDetailsCopy,
@@ -166,6 +167,7 @@ export default async function OrderDetailsPage({
       order={result.order}
       locale={locale}
       copy={copy}
+      returnEntry={<Suspense fallback={null}><PartialReturnEntry locale={locale} order={result.order.orderNumber} /></Suspense>}
       returnHistory={
         <Suspense fallback={null}>
           <OrderReturnHistory

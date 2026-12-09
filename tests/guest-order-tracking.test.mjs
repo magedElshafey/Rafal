@@ -389,6 +389,8 @@ test("Guest result composes the shared Order Details presentation", () => {
 
 test("Guest result never renders Cancel even when capability is true", () => {
   const loader = createLoader({
+    "next-intl": { useTranslations: () => key => key },
+    "@/i18n/navigation": { Link: ({ children, ...props }) => React.createElement("a", props, children) },
     "@/components/ui/button": {
       Button: ({ children, ...props }) => React.createElement("button", props, children),
     },
@@ -413,14 +415,17 @@ test("Guest result never renders Cancel even when capability is true", () => {
   );
   assert.ok(html.includes("shared-content"));
   assert.ok(!html.includes("Cancel"));
+  assert.ok(!html.includes("requestReturn"));
 });
 
-test("Guest presentation contains no Reorder or Return action", () => {
+test("Guest return entry requires separately verified eligibility, never ordinary lookup capabilities", () => {
   const source = readFileSync(
     path.join(root, "src/features/orders/components/guest-order-result.tsx"),
     "utf8",
   );
-  assert.ok(!/reorder|requestReturn|canRequestReturn/i.test(source));
+  assert.ok(!/reorder|canRequestReturn/i.test(source));
+  assert.match(source, /returnEligible = false/);
+  assert.match(source, /returnEligible \? <Link/);
 });
 
 test("Guest historical attributes retain the shared swatch presentation path", () => {

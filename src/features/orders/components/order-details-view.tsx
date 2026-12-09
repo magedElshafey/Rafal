@@ -40,6 +40,7 @@ type OrderDetailsViewProps = {
   locale: Locale;
   order: OrderDetails;
   returnHistory?: ReactNode;
+  returnEntry?: ReactNode;
 };
 
 export function OrderDetailsView({
@@ -47,13 +48,14 @@ export function OrderDetailsView({
   locale,
   order,
   returnHistory,
+  returnEntry,
 }: OrderDetailsViewProps) {
   const supportsOrderActions = (order.countryCode ?? "SA") === getStoreRoute(locale).country;
-  const showReturnAction = supportsOrderActions && canCreateOrderReturn(order);
+  const showReturnAction = returnEntry === undefined && supportsOrderActions && canCreateOrderReturn(order);
   const showReturnHistory =
     supportsOrderActions && isCompletedCustomerOrder(order) && !showReturnAction;
   const canCancel = supportsOrderActions && order.capabilities.canCancel;
-  const showActions = canCancel || showReturnAction;
+  const showActions = canCancel || showReturnAction || returnEntry !== undefined;
 
   return (
     <div className="space-y-5">
@@ -73,6 +75,7 @@ export function OrderDetailsView({
         actions={
           showActions ? (
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+              {returnEntry}
               {showReturnAction ? (
                 <OrderReturnAction
                   copy={copy.returnRequest}

@@ -20,6 +20,8 @@ export type RequestConfig<TBody = unknown> = {
   cache?: RequestCache;
   /** Explicit caller opt-out; the default GET retry policy is unchanged. */
   retry?: false;
+  /** Authorized binary evidence reads; JSON remains the default. */
+  responseType?: "blob";
   /** Optional status-only diagnostics; observer failures never affect requests. */
   onResponseStatus?: (status: number) => void;
 };
@@ -120,6 +122,7 @@ export function createHttpClient({
     cache,
     retry,
     onResponseStatus,
+    responseType,
   }: RequestConfig<TBody>): Promise<TResponse> {
     const url = buildUrl(path, baseUrl, query);
 
@@ -192,6 +195,7 @@ export function createHttpClient({
           });
         }
 
+        if (responseType === "blob") return await response.blob() as TResponse;
         return parseResponse<TResponse>(response);
       } catch (error) {
         if (isAbortOrTimeoutError(error)) {
