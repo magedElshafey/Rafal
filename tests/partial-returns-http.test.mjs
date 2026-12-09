@@ -81,7 +81,6 @@ test("warehouse assignment and read projections conceal customer, banking, attem
   const w = await h.request(`/dashboard/return-requests/${r.id}?contract=partial_returns_v1`, { actor: "staff-6" });
   for (const key of ["customer", "bank_details", "attempts", "audit", "submission_estimate", "method"]) assert.equal(w.body.data[key], undefined);
   assert.equal(w.body.data.projection, "warehouse");
-  const profile = await h.request("/dashboard/auth/profile", { actor: "staff-6" }); assert.deepEqual(profile.body.data.return_access.warehouse_ids, [1]);
   const expected = await h.request("/dashboard/return-requests?contract=partial_returns_v1&view=expected&warehouse_id=1", { actor: "staff-6" });
   assert.equal(expected.body.data.length, 1); assert.equal(expected.body.data[0].projection, "warehouse");
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/approve`, { actor: "staff-5", body: {} })).body.code, "LEGACY_WORKFLOW_UNSUPPORTED");
@@ -186,23 +185,40 @@ test("zero-value nonexcluded units remain Received and cannot use all-excluded c
   assert.equal((await h.detail(r.id)).status, "received"); assert.equal(h.service.domain.returns.get(r.id).attempts.length, 0);
 });
 
-test("synthetic COD requires finance reveal and a transfer record; normal projections never disclose IBAN", async t => {
-  const order = referenceOrder(); order.method = { kind: "bank_transfer", provider_label: null, masked_destination: null };
-  const h = await harness(t, { orders: [order] }); const c = await h.context();
+for (const expireCapability of [false, true]) test(`synthetic COD protected reveal expiry, ${expireCapability ? "expired finance capability" : "valid settlement"} and masked projections`, async t => {
+  let now = Date.parse("2026-12-09T09:00:00Z");
+  const order = referenceOrder({ now }); order.method = { kind: "bank_transfer", provider_label: null, masked_destination: null };
+  const h = await harness(t, { orders: [order], now: () => now }); const c = await h.context();
   const lines = [{ order_line_id: 101, quantity: 1, reason_code: "no_longer_needed" }];
   const quote = await h.request("/orders/RF-10517/returns/quote", { body: { expected_order_version: c.order_version, lines } });
   const created = await h.request("/orders/RF-10517/returns", { body: { expected_order_version: c.order_version, quote_token: quote.body.data.quote_token,
     lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })), bank_details: { iban: "SA5300000000000000000000", account_holder: "SYNTHETIC TEST HOLDER" } } });
   assert.equal(created.status, 201);
   const r = await h.receive(await h.approve(await h.detail(created.body.data.return_id)));
-  const body = await h.refundBody(r); body.transfer_record = { reference: "SYNTHETIC-TRANSFER-1", transferred_on: new Date().toISOString().slice(0, 10) };
+  let body = await h.refundBody(r); body.transfer_record = { reference: "SYNTHETIC-TRANSFER-1", transferred_on: new Date(now).toISOString().slice(0, 10) };
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body })).body.code, "BANK_DETAILS_ACCESS_DENIED");
   const normal = await h.request(`/dashboard/return-requests/${r.id}?contract=partial_returns_v1`, { actor: "staff-7" });
   assert.ok(!JSON.stringify(normal.body).includes("SA5300000000000000000000"));
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-5" })).status, 403);
   const reveal = await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-7" });
+  assert.equal(reveal.status, 200);
   assert.equal(reveal.body.data.iban, "SA5300000000000000000000"); assert.equal(reveal.headers.get("cache-control"), "private, no-store");
-  assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body })).body.data.status, "refunded");
+  now += 300000;
+  // Refresh the quote so expiry denial proves the protected reveal has expired.
+  body = { ...await h.refundBody(r), transfer_record: body.transfer_record };
+  const expired = await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body });
+  assert.equal(expired.status, 403); assert.equal(expired.body.code, "BANK_DETAILS_ACCESS_DENIED");
+  assert.equal((await h.detail(r.id)).status, "received");
+  assert.equal((await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-7" })).status, 200);
+  if (expireCapability) {
+    now += 3300000;
+    const expiredCapability = await h.request(`/dashboard/return-requests/${r.id}/bank-details?purpose=refund_transfer`, { actor: "staff-7" });
+    assert.equal(expiredCapability.status, 403);
+    assert.equal(expiredCapability.body.code, "BANK_DETAILS_ACCESS_DENIED");
+    assert.equal((await h.detail(r.id)).status, "received");
+  } else {
+    assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body })).body.data.status, "refunded");
+  }
 });
 
 test("legacy union, pending decisions and new-command protections", async t => {

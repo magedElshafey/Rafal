@@ -3,6 +3,58 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 
+for (const [id, role, permission, scope, warehouses] of [
+  [5, "manager", "returns.manage", "country", []],
+  [6, "warehouse", "returns.receive", "assigned_warehouses", [1]],
+  [7, "finance", "orders.refund", "country", []],
+  [8, "unassigned warehouse", "returns.receive", "assigned_warehouses", []],
+]) test(`P1 standalone ${role} preserves the complete country contract and return access`, async t => {
+  const request = await startMock(t, "live");
+  const profile = async actor => {
+    const response = await request("/dashboard/auth/profile", { headers: { Authorization: `Bearer rafal-local-staff-${actor}` } });
+    assert.equal(response.status, 200);
+    const envelope = await response.json(); assert.equal(envelope.success, true);
+    return envelope.data;
+  };
+  const baseline = await profile(1), actual = await profile(id);
+  assert.deepEqual(actual.assigned_countries, baseline.assigned_countries);
+  assert.deepEqual(actual.assigned_countries, [{ code: "SA", name: { ar: "السعودية", en: "Saudi Arabia" }, currency: "SAR",
+    currency_decimals: 2, dial_code: "+966", status: "live", is_main: true, vat_rate: 15, languages: ["ar", "en"] }]);
+  assert.deepEqual(actual.country_access, { mode: "specific", country_codes: ["SA"] });
+  assert.deepEqual(actual.admin.country_access, actual.country_access);
+  assert.equal(actual.default_country_code, "SA"); assert.equal(actual.admin.id, id);
+  assert.deepEqual(actual.roles, []); assert.deepEqual(actual.admin.roles, []);
+  assert.deepEqual(actual.permissions, [permission]);
+  assert.deepEqual(actual.return_access, { read_scope: scope, warehouse_ids: warehouses });
+});
+
+test("P1 standalone preserves non-return staff country access and permissions", async t => {
+  const request = await startMock(t, "paused");
+  for (const [id, codes, permissions, access] of [
+    [1, ["SA"], [], { mode: "specific", country_codes: ["SA"] }],
+    [2, ["SA", "AE"], ["countries.manage"], { mode: "all" }],
+    [3, [], [], { mode: "specific", country_codes: [] }],
+  ]) {
+    const response = await request("/dashboard/auth/profile", { headers: { Authorization: `Bearer rafal-local-staff-${id}` } });
+    assert.equal(response.status, 200);
+    const { data } = await response.json();
+    assert.deepEqual(data.assigned_countries.map(c => c.code), codes);
+    assert.deepEqual(data.country_access, access); assert.equal(data.default_country_code, codes[0] ?? null);
+    assert.deepEqual(data.permissions, permissions); assert.deepEqual(data.roles, ["Super Admin"]);
+    assert.deepEqual(data.return_access, { read_scope: "none", warehouse_ids: [] });
+    if (id === 2) assert.equal(data.assigned_countries[1].status, "paused");
+  }
+});
+
+test("P1 standalone rejects unauthorized profiles", async t => {
+  const request = await startMock(t, "live");
+  for (const authorization of [undefined, "Bearer rafal-local-staff-99", "Bearer rafal-local-customer-901", "Bearer invalid"]) {
+    const response = await request("/dashboard/auth/profile", { headers: authorization ? { Authorization: authorization } : {} });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).success, false);
+  }
+});
+
 test("dashboard banner edit maps public English artwork and isolates countries", async t => {
   const request = await startMock(t, "live");
   const headers = { Authorization: "Bearer rafal-local-staff-2", "X-Country-Code": "AE" };

@@ -201,6 +201,68 @@ Changing customer failure progress would likewise require an explicit contract
 revision; consumers must use staff attempts/capabilities to distinguish failure.
 Production approvals and simulation limitations below remain unchanged.
 
+## Phase 02-E P1 integration blocker correction — 2026-12-09
+
+This checkpoint supersedes the earlier integration-readiness statement above.
+Dashboard reported 10 passing / 2 failing cross-repository checks, both blocked
+by the return simulator's replacement P1 profile omitting six required country
+fields. Read-only inspection of Dashboard `country-contract.ts` and
+`profile.service.ts` confirmed the required fields and runtime validation.
+
+Correction: P1 now falls through to the existing standalone Dashboard profile
+handler, which uses `allowedCountries(admin)` and the complete existing country
+fixtures. The returns module supplies only the additive `returnAccess(id)`
+projection. No separate country configuration remains in the returns module.
+Existing admin, roles, exact permissions, country scope, default country and
+explicit warehouse assignments are preserved; actor 8 still has no warehouses.
+Dashboard source and validation are unchanged.
+
+Changed files: `scripts/partial-returns/http.mjs`,
+`scripts/storefront-mock.mjs`, `tests/partial-returns-http.test.mjs`,
+`tests/storefront-mock.test.mjs`, and this checkpoint.
+
+Executed verification:
+
+- Six new **standalone process HTTP** P1 tests passed: manager 5, warehouse 6,
+  finance 7, unassigned warehouse 8, existing staff 1/2/3, and unauthorized
+  requests. Complete SA country fields and values match the normal profile;
+  permissions, access modes, default country and return access are asserted.
+  Regional paused-country and empty-assignment semantics are preserved.
+- Two injected-clock HTTP COD scenarios passed: S6 before reveal denied;
+  authorized finance S10 reveals synthetic bank details with no-store;
+  five-minute reveal expiry denies S6 using a fresh quote; a renewed reveal
+  permits settlement; one-hour finance capability expiry denies S10 while the
+  return remains Received. Ordinary projections remain masked. No wall-clock
+  waiting, public clock controls or real banking operations were introduced.
+- `node --test tests/partial-returns-calculator.test.mjs tests/partial-returns-domain.test.mjs tests/partial-returns-http.test.mjs tests/storefront-mock.test.mjs`:
+  **56 passed, 0 failed** (8 calculator, 8 domain, 23 HTTP, 17 standalone mock).
+- `node node_modules/typescript/bin/tsc --noEmit`: exit 0.
+- `node node_modules/eslint/bin/eslint.js scripts/partial-returns scripts/storefront-mock.mjs tests/partial-returns-calculator.test.mjs tests/partial-returns-domain.test.mjs tests/partial-returns-http.test.mjs tests/storefront-mock.test.mjs`:
+  exit 0, no warnings.
+- `git diff --check`: passed. Canonical LF-normalized SHA-256 remains unchanged:
+  requirements `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`;
+  API contract `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E`.
+  No unrelated historical-failure investigation or application build was rerun;
+  changes are confined to the standalone mock, tests and this record.
+
+Simulator identity for rerun: base HEAD
+`4fac71056f1a0753f266a522fbdc6bcb8de33ff0` plus this uncommitted patch.
+Git source blob fingerprints (`git hash-object`, without writing objects):
+
+- `scripts/partial-returns/http.mjs`: `ff6de95fedf9eb3b7b4c6e68c7b37cd860e5a0ab`
+- `scripts/storefront-mock.mjs`: `d9345a01e271df3939096aa5508cd0c31d832764`
+
+Restart the shared process from this working tree with
+`node scripts/storefront-mock.mjs`; use `http://127.0.0.1:3111`, existing login
+fixtures, `X-Country-Code: SA`, and IDs 5/6/7 (negative warehouse 8).
+For protected COD integration, set startup-only `RAFAL_RETURN_TENDER=cod`
+before launching a fresh process. The restart resets the synthetic ledger and
+one-hour finance capability. All other existing startup settings remain valid.
+
+No known Storefront P1 blocker remains. The Dashboard cross-repository rerun
+is still pending; the prior 10/2 result is not claimed as a new 12/0 result.
+No commits, pushes, merges or Phase 03 work were performed.
+
 ## Boundaries and next task
 
 No production Finance, Security, PO, Laravel, Odoo or payment acceptance is implied.

@@ -43,12 +43,10 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
     }
     throw new DomainError(401, "UNAUTHENTICATED");
   }
-  function profile(id) {
+  function returnAccess(id) {
     const staff = returnStaff.find(s => s.id === id);
     if (!staff) return null;
-    return { admin: { id, name: staff.name, email: staff.email, roles: [], country_access: { mode: "specific", country_codes: ["SA"] } }, roles: [], permissions: staff.permissions,
-      country_access: { mode: "specific", country_codes: ["SA"] }, assigned_countries: [{ code: "SA", name: { ar: "السعودية", en: "Saudi Arabia" }, currency: "SAR" }], default_country_code: "SA",
-      return_access: { read_scope: staff.permissions.includes("returns.receive") ? "assigned_warehouses" : "country", warehouse_ids: staff.warehouses } };
+    return { read_scope: staff.permissions.includes("returns.receive") ? "assigned_warehouses" : "country", warehouse_ids: staff.warehouses };
   }
   function checkQuery(url, keys) {
     for (const key of url.searchParams.keys()) demand(keys.includes(key) && (key.endsWith("[]") || url.searchParams.getAll(key).length === 1), 400, "INVALID_REQUEST", key);
@@ -109,12 +107,10 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
     const notePath = /^\/dashboard\/orders\/(\d+)\/return-parcel-notes$/.exec(path);
     const orderPath = /^\/(dashboard\/)?orders\/([^/]+)$/.exec(path);
     const historicalOrder = orderPath && [...d.ledger.values()].find(o => orderPath[1] ? String(o.order_id) === orderPath[2] : o.order_number === decodeURIComponent(orderPath[2]));
-    const staffProfile = path === "/dashboard/auth/profile" && /^Bearer rafal-local-staff-[5-8]$/.test(request.headers.authorization ?? "");
-    if (!customerPath && !staffPath && !reconcilePath && !notePath && !historicalOrder && !staffProfile) return false;
+    if (!customerPath && !staffPath && !reconcilePath && !notePath && !historicalOrder) return false;
     let o, r, authorized = false;
     try {
       const a = actor(request, customerPath?.[2] === "return-access-grants"), uuid = request.headers["idempotency-key"];
-      if (staffProfile) { send(response, d.success(profile(a.id))); return true; }
       if (historicalOrder) { o = historicalOrder; d.authorize(o, a); authorized = true; checkQuery(url, []); demand(method === "GET", 409, "INVALID_TRANSITION"); send(response, d.success(p.order(o, !!orderPath[1]))); return true; }
       if (customerPath) {
         o = d.ledger.get(decodeURIComponent(customerPath[1])); d.authorize(o, a); authorized = true; d.expire(o);
@@ -313,7 +309,7 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
     const all = [...original, ...additions], page = Number(url.searchParams.get("page") ?? 1), perPage = meta?.per_page ?? 15;
     return { data: all.slice((page - 1) * perPage, page * perPage), meta: meta ? { ...meta, current_page: page, total: all.length, last_page: Math.max(1, Math.ceil(all.length / perPage)) } : undefined };
   }
-  return { domain: d, evidence, projections: p, handle, profile, provisionGuest, orderList,
+  return { domain: d, evidence, projections: p, handle, returnAccess, provisionGuest, orderList,
     revokeGuest: credential => { const guest = guests.get(credential); if (guest) guest.revoked = true; },
     actor, send };
 }

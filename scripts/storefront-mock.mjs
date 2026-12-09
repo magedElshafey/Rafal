@@ -101,7 +101,7 @@ async function dashboard(request, url, language, ok, fail) {
   if (!admin) return fail(401, "fixture-auth-required");
   const assigned = allowedCountries(admin);
   if (method === "GET" && path === "/dashboard/auth/profile") {
-    return ok({ admin, roles: admin.roles, permissions: permissions(admin), return_access: { read_scope: "none", warehouse_ids: [] }, country_access: admin.country_access,
+    return ok({ admin, roles: admin.roles, permissions: permissions(admin), return_access: partialReturns.returnAccess(admin.id) ?? { read_scope: "none", warehouse_ids: [] }, country_access: admin.country_access,
       assigned_countries: assigned, default_country_code: assigned[0]?.code ?? null });
   }
   if (!assigned.length) return fail(403, "country-access-required");
