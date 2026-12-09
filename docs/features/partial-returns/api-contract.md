@@ -1,8 +1,8 @@
 # Partial Returns shared API contract
 
-**Version: PR-API-0.1.0-draft**  
-**Status: PROPOSED — NOT APPROVED FOR IMPLEMENTATION**  
-Requirements baseline: **PR-REQ-0.1.0** · Owner: Storefront · 2026-12-08.
+**Version: PR-API-0.1.0-rc.1**
+**Status: REVISED — AWAITING FINAL ENGINEERING APPROVAL**
+Requirements baseline: **PR-REQ-0.1.0** · Owner: Storefront · 2026-12-09.
 
 ## 1. Scope, authority and evidence
 
@@ -10,9 +10,11 @@ This is a reviewable design for US-044, US-158, US-051, US-075, US-159 and US-16
 
 Authority: original specification and confirmed PO decisions → [canonical requirements](requirements.md) → [selected architecture](architecture-decisions.md) → observed implementation → proposals below. Business proposals remain proposals even where concrete wire defaults make this draft reviewable. All new wire names, permission read rules and transport extensions require approval.
 
-Canonical absolute path: `D:\personal-projects\Rafal\docs\features\partial-returns\requirements.md`. SHA-256 verified before drafting:
+Canonical repository-relative path: `docs/features/partial-returns/requirements.md`. SHA-256 verified before drafting:
 `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`.
 All 873 non-empty DOCX body paragraphs are present, including tables. Requirements and original examples remain unchanged. Storefront owns the canonical text; Dashboard is a synchronized consumer.
+
+Checkpoint integrity for this review: the requirements hash above is the LF-normalized SHA-256 and still matches. The checked-out `PR-API-0.1.0-draft` at Storefront `80b7f596d2d8c22b9652fcf45a98e081dd10d077` had raw CRLF SHA-256 `DE976902C614FA822D9F3E3870CC43ACCB1B019B083947E74EDCFEE3D4266CF9` and LF-normalized SHA-256 `8E539875A78B75884B6DF1AD933F8C0CE2B9C3382D56581FA8A26A840D23FA12`, not the handoff's expected `6EFA2CE61837626461BF0E4B7B4344F1F614C5675B92A6733781C571FC196EAB`. Git contains that contract in only the `80b7f59` checkpoint and it was unmodified when review began. This rc.1 therefore records the actual reviewed baseline rather than claiming the unmatched hash was verified; CHK-01 remains provenance evidence for final reviewers, not a reason to overwrite a potentially newer artifact.
 
 References: [original DOCX](references/user-stories-v0.1.docx), [request artwork](references/designs/return-request.png), [submitted artwork](references/designs/return-request-submitted.png), [order artwork](references/designs/order-details-partially-returned.png), [audit](audit-report.md), [plan](implementation-plan.md), [API evidence](references/api-reference.md). Screenshots do not approve replacement designs or resolve the three-step/single-page question.
 
@@ -31,6 +33,23 @@ All feature Markdown references were consulted; original DOCX was compared with 
 
 Product Phase 1 includes Odoo return creation on **confirmed warehouse receipt**, sellable → stock, damaged → damaged-returns, nonmatching excluded (BR-16/US-136). Product Phase 2 includes refund credit notes, loyalty/affiliate effects and new multi-country refund behavior. Existing country/session/currency isolation must be preserved in both phases; supporting country fields does not enable unapproved UAE refunds. Engineering Phase 02 is merely the planned shared simulation, not Product Phase 2.
 
+### Phase 01-C targeted review changelog
+
+This is a focused revision of the checked-out draft, not a regenerated contract and not implementation authorization.
+
+| Finding | Source reviewer | Affected sections / operations | Applied correction | Remaining decision or limitation |
+| --- | --- | --- | --- | --- |
+| CHK-01 | Dashboard consumer review | Document identity | Recorded both actual baseline hashes, commit and mismatch instead of asserting the unavailable expected artifact. | Final reviewer must accept this provenance or supply the intended baseline. |
+| ER-01 / DEC-01 | Independent engineering; Dashboard | 8, 16, 18; S6/S8 | Preserved US-160 half-up/remainder formula, added cumulative caps and explicit low-value/zero-value behavior. | Finance/PO must approve zero-value settlement; P-16 remains open. |
+| ER-02 / FIN-01 | Independent engineering; Dashboard | 3.4, C4/C5, S3/S6/S8, 8, 11, 12 | Added a stateless opaque quote token plus normalized selection echo and command binding; server still recalculates. | Protocol proves quote identity, not that a human actually viewed it. |
+| ER-03 / LEG-01/02 / TRN-01 | Independent engineering; Dashboard | 2, S1/S2, 13 | Replaced custom read header negotiation with `contract=partial_returns_v1`; defined exact legacy staff DTOs and legacy action capabilities. | Dashboard must add the discriminated parser; command headers still require a narrow transport option. |
+| ER-04 / DEC-01 | Independent engineering; Dashboard | 5, 16, 18 | Recorded retain/release shortage alternatives and kept retention as the explicit provisional simulation default. | PO/operations/backend approval required before Phase 02 shortage fixtures. |
+| ER-05 | Independent engineering | G1, 9, 18 | Defined the seeded proof/session checks and documented the missing executable guest-session producer. | Guest mutation UI remains locally blocked until an approved protected proof producer exists. |
+| ER-06 | Independent engineering | 10, 14, 19, 20 | Split minimum observable simulation behavior from production obligations and deferred Product Phase 2 effects. | No durable jobs/storage/banking/providers are authorized locally. |
+| ER-07 | Independent engineering | 3.1–3.3, S2, 15 | Made historical `order_line_id` joins authoritative and sufficient for return cards/detail without catalogue lookup or a new endpoint. | Missing legacy line facts remain unrenderable, never fabricated. |
+| ER-08 / AUTH-01–04 / DTO-01 / ERR-01 / OPS-01 | Independent engineering; Dashboard | 3.3–3.4, S2/S5/S9/S10, 9, 11, 15 | Added parcel-note reads, evidence/read matrices, COD capability rules, non-overlap validation, receipt input cleanup and precise errors. | Staff read/bypass, assignment and COD production policies still need owners. |
+| CACHE-01 | Dashboard consumer review | 6, 9, P1 | Made actor/session/permission/assignment cache isolation mandatory for return/order financial reads. | Dashboard implementation is a later phase. |
+
 ## 2. Design conventions
 
 - Extend current feature/module ownership. Storefront Server Components/server boundaries call the existing HTTP infrastructure; web mutations use the established safe server mediation. Dashboard services use $http/Axios and existing scoped query hooks. No new gateway, frontend calculator, global store or shared npm package.
@@ -40,8 +59,8 @@ Product Phase 1 includes Odoo return creation on **confirmed warehouse receipt**
 - Money is a nonnegative decimal string with exactly two fractional digits for SAR/AED; negative ledger adjustments are not accepted as refund inputs. Currency ISO code and historical tax rate (decimal fraction string, e.g. "0.15") travel with calculations. Internal simulation arithmetic is integer minor units with rational half-up rounding.
 - UTC ISO timestamps with Z; date-only inputs YYYY-MM-DD. Deadline uses Asia/Riyadh, with an **exclusive** next-midnight timestamp: delivery 1 December → submit before 9 December 00:00 Riyadh, i.e. 2026-12-08T21:00:00Z. Server clock wins; late review/receipt/refund remains possible.
 - New DTO discriminator `contract_kind:"partial_returns_v1"`. `legacy_return_v0` is a separate read union, never a fabricated new record. Draft version and discriminator are separate concepts.
-- Existing Dashboard return GETs opt into the new representation with `X-Return-Contract: partial_returns_v1`; server sends `Vary: X-Return-Contract, Accept-Language, X-Country-Code` and private/no-store. Without this header legacy GET behavior remains. New customer plural paths need no negotiation; new commands require this header to make accidental legacy calls fail clearly.
-- Request headers common to every operation: Accept: application/json, Accept-Language from the existing locale, X-Country-Code matching the order's country. JSON bodies use Content-Type: application/json; uploads use browser-generated multipart boundary. Normal auth uses the existing customer/staff mechanism; never expose Storefront server bearer secrets. All sensitive responses private/no-store.
+- Existing Dashboard S1/S2 GETs opt into the new representation with the query parameter `contract=partial_returns_v1`; the parameter is part of the TanStack Query cache identity. Without it, the existing legacy response remains byte-shape compatible. New customer plural paths and S3–S10 commands are already unambiguous and do not negotiate. This avoids custom-header/CORS and `Vary` complexity while keeping strict discriminated parsers at the migration boundary.
+- Request headers common to every operation: Accept: application/json, Accept-Language from the existing locale, X-Country-Code matching the order's country. JSON bodies use Content-Type: application/json; uploads use browser-generated multipart boundary. Mutations additionally use `Idempotency-Key` where specified; E3 uses an image-compatible Accept value. Dashboard must add a narrow arbitrary-headers option to its existing `$http` wrapper for these standard command/content headers rather than replace the transport. Normal auth uses the existing customer/staff mechanism; never expose Storefront server bearer secrets. All sensitive responses private/no-store.
 - Unknown write fields are rejected with INVALID_REQUEST; responses may add optional fields compatibly, never silently change enum meaning. Clients fail closed on unknown capabilities/status for actions while retaining safe readable history.
 - No automatic mutation retries. Quote POSTs are read-only calculations but also use caller-managed cancellation rather than automatic mutation policies.
 
@@ -67,7 +86,7 @@ Schema notation below is normative for this draft: fields are **required and non
 | refund_method | Method | Historical tender, safe mask only |
 | policy | Policy | Server configuration / reason rules, not business approval |
 
-HistoricalLine fields: `order_line_id:ID, product_id:ID|null, name:text, image_url:string|null, variant:string|null, engraving_text:string|null, is_personalized:boolean, purchased_quantity:integer>=1, delivered_quantity:integer>=0, paid_line_amount:Money|null, engraving_unit_amount:Money|null, allocated_discount:Money|null, vat_rate:decimal-string|null, quantities:Quantities, allowed_reason_codes:Reason[]`. Historical name/variant/engraving are snapshots. Missing historical finance is null, never zero/backfilled by the UI. Image URLs are approved historical public product assets, not private evidence.
+HistoricalLine fields: `order_line_id:ID, product_id:ID|null, name:text, image_url:string|null, variant:string|null, engraving_text:string|null, is_personalized:boolean, purchased_quantity:integer>=1, delivered_quantity:integer>=0, paid_line_amount:Money|null, engraving_unit_amount:Money|null, allocated_discount:Money|null, vat_rate:decimal-string|null, quantities:Quantities, allowed_reason_codes:Reason[]`. Historical name/variant/engraving are snapshots. Missing historical finance is null, never zero/backfilled by the UI. Image URLs are approved historical public product assets, not private evidence. `order_line_id` is the canonical join between return lines, OrderContext, StaffReturn/WarehouseReturn `order_lines` and O1 `return_lines`; current catalogue data is never required to render historical return cards.
 
 Eligibility: `can_create:boolean, blockers:ErrorCode[], open_return_id:ID|null, window_open:boolean`. Quantities:
 `available_quantity, open_reserved_quantity, closed_retained_quantity, received_unrefunded_quantity, refunded_quantity`, each nonnegative integer generated by the backend. These are projections, not all additive (see section 5).
@@ -76,7 +95,7 @@ Policy: `review_business_days:integer|null, auto_cancel_days:integer|null, max_c
 ReasonRule: `code:Reason, requires_note:boolean, requires_evidence:boolean, suggested_rafal_fault:boolean`.
 Reason wire enums: `damaged, not_as_described, engraving_error, no_longer_needed, other`. Do not mechanically map legacy wrong_item/changed_mind into new evidence-bearing lines. Customer fault suggestion is not staff confirmation.
 
-Method: `kind:original_payment|bank_transfer, provider_label:string|null, masked_destination:string|null`. No PAN, full IBAN, holder name or provider transaction identifier in customer/general staff data.
+Method: `kind:original_payment|bank_transfer, provider_label:string|null, masked_destination:string|null, account_holder_display:string|null`. `account_holder_display` is the submitted holder name for bank transfer and null for original payment; it is safe display data required by US-159, not account authority. No PAN, full IBAN or provider transaction identifier appears in customer/general staff data. Full IBAN remains S10-only.
 
 ### 3.2 CustomerReturn
 
@@ -98,13 +117,13 @@ Method: `kind:original_payment|bank_transfer, provider_label:string|null, masked
 | method | Method | All |
 | history | HistoryEvent[] | chronological safe lifecycle changes, no private staff identities |
 | capabilities | {can_cancel:boolean, can_view_evidence:boolean} | Live actor/state projection |
-| submission_estimate | Quote | Create-time estimate snapshot for receipt UI; not a financial entitlement |
+| submission_estimate | QuoteSnapshot | Create-time estimate snapshot for receipt UI; not a financial entitlement or reusable command token |
 
 ReturnLine:
 `id:ID, order_line_id:ID, requested_quantity:int>=1, reason_code:Reason, note:text<=500|null, evidence_ids:ID[], approved_quantity:int|null, rejected_quantity:int|null, rejection_reason:text<=250|null, rafal_fault:boolean|null, receipt:ReceiptLine|null, exclusions:Exclusion[]|null, refunded_quantity:int>=0, refunded_amount:Money, refunded_vat:Money`.
 Customer can write selection/reason/note/evidence only at creation. Review counts/fault/reason are null before review; approved + rejected = requested after review. If approved=0, fault=null. Customer reason never overwritten.
 ReceiptLine: `sellable_quantity:int>=0, damaged_quantity:int>=0, nonmatching_quantity:int>=0, missing_quantity:int>=0`. Customer sees counts, not warehouse private notes/evidence by default.
-Exclusion: `quantity:int>=1, reason_code:used|customer_damage|nonmatching|other, reason_text:text<=250|null`; other requires text, every exclusion has a customer-safe reason. Null before a finalized refund/zero closure; proposal drafts are not persisted as committed exclusions.
+Exclusion: `receipt_condition:sellable|damaged|nonmatching, quantity:int>=1, reason_code:used|customer_damage|nonmatching|other, reason_text:text<=250|null`; other requires text, every exclusion has a customer-safe reason. Within a line, the server normalizes/aggregates identical condition/reason buckets, rejects overlapping duplicate accounting, and requires each condition's excluded total to be no greater than that condition's received quantity. Under the provisional no-override rule, all nonmatching units must be covered by nonmatching exclusions. Null before a finalized refund/zero closure; proposal drafts are not persisted as committed exclusions.
 SuccessfulRefund: `amount:Money, vat:Money, refunded_at:timestamp, method:Method, lines:QuoteLine[], fees:FeeQuote[]`.
 HistoryEvent: `status:ReturnStatus, occurred_at:timestamp`; actor IDs and internal annotations are deliberately absent.
 
@@ -112,24 +131,27 @@ Stage invariants: Requested has no decision/receipt/refund; Approved/Partially a
 
 ### 3.3 Staff and warehouse projections
 
-StaffReturn is CustomerReturn plus `original_warehouse_id:ID, order_lines:OrderLineDisplay[], customer:{id:ID|null,display_name:text}, review_estimate:Quote|null, receipt_evidence:WarehouseEvidence[]|null, receipt_note:text<=500|null, attempts:Attempt[], audit:StaffAudit[], staff_capabilities:StaffCapabilities`.
+StaffReturn is CustomerReturn plus `original_warehouse_id:ID, order_lines:OrderLineDisplay[], customer:{id:ID|null,display_name:text}, review_estimate:QuoteSnapshot|null, receipt_evidence:WarehouseEvidence[]|null, receipt_note:text<=500|null, parcel_notes:OrderNote[], attempts:Attempt[], audit:StaffAudit[], staff_capabilities:StaffCapabilities`.
 No full customer email/mobile by default. Expected-return search can match a normalized buyer mobile server-side without echoing it in results. Customer name is necessary for authorized return management; examples use "Synthetic buyer".
 
 OrderLineDisplay fields are required server-owned historical snapshots: `order_line_id:ID, name:text, image_url:string|null, variant:string|null, engraving_text:string|null, purchased_quantity:int>=1`. Both StaffReturn and WarehouseReturn include order_lines for every order line, so assigned warehouse staff do not need broad order-read permission or customer-only C1. Missing optional historical display values stay null; never fill them from current catalogue. This is a read projection of the same order, not duplicate authoritative state. Earlier returns are read through S1 filtered by order_id under the same actor scope.
 WarehouseEvidence: `order_line_id:ID, condition:damaged|nonmatching, evidence_ids:ID[], note:text<=500`. Warehouse-only notes/evidence are readable by authorized receiving/managing/refunding staff, never automatically by customer.
+ReceiptEvidenceInput: `condition:damaged|nonmatching, evidence_ids:ID[], note:text<=500`; it is nested under one ReceiptInput and deliberately omits a duplicate `order_line_id`. Every evidence ID must already be bound to the outer receipt line, return and condition; mismatches are rejected as INVALID_ATTACHMENT.
 StaffAudit: `action:string, actor_id:ID|null, occurred_at:timestamp`; no raw gateway diagnostics.
-StaffCapabilities: `can_review, can_receive, can_quote_refund, can_execute_refund, can_reconcile, can_close_without_refund, can_view_bank_details`, all booleans from server. Financial viewers can see safe breakdown without execute permission (US-159 AS-01).
+StaffCapabilities: `can_review, can_receive, can_quote_refund, can_execute_refund, can_reconcile, can_close_without_refund, can_view_bank_details`, all booleans from server. Financial viewers can see safe breakdown without execute permission (US-159 AS-01). For COD, `can_execute_refund` is true only when the actor has F, the restricted bank-transfer workflow is enabled, unexpired bank details exist and the actor can perform the protected reveal/step-up required by S10; S6 rechecks those conditions and the external transfer record at execution time.
 
-Warehouse users receive a restricted StaffReturn view **WarehouseReturn**: CustomerReturn plus original_warehouse_id, order_lines, receipt_evidence, receipt_note and staff_capabilities; omit customer identity, attempts, audit and review_estimate. They retain required order/product/approval/instruction context. Quotes already visible in customer return contain no banking secrets.
+Warehouse users receive a restricted StaffReturn view **WarehouseReturn**: CustomerReturn plus original_warehouse_id, order_lines, receipt_evidence, receipt_note, parcel_notes and staff_capabilities; omit customer identity, attempts, audit and review_estimate. They retain required order/product/approval/instruction context. Quotes already visible in customer return contain no banking secrets. `parcel_notes` contains only notes for this return and is empty when none are authorized; S9 is therefore not write-only.
 
 Attempt: `id:ID, status:processing|succeeded|failed|unknown, created_at:timestamp, completed_at:timestamp|null, amount:Money, vat:Money, safe_code:ErrorCode|null, reconciliation_required:boolean, transfer_record:{reference:text,transferred_on:date}|null`. Restricted to orders.refund for transfer_record; other authorized staff receive null there. No provider raw error/object. Frozen quote and command identity are retained internally across uncertain outcomes. A new attempt can follow definitive failure, never unknown/processing. A return can have many attempts but at most one successful refund.
 
 ### 3.4 Quotes, command results and related schemas
 
-Quote: `stage:customer|review|final, order_version:int, return_version:int|null, currency:Currency, lines:QuoteLine[], fees:FeeQuote[], amount:Money, vat:Money, prior_refunded_total:Money, remaining_paid:Money, cap_passed:boolean, fees_eligibility:confirmed|conditional|ineligible, method:Method`.
+Quote: `stage:customer|review|final, order_version:int, return_version:int|null, quoted_at:timestamp, quote_token:string, selection:QuoteSelection, currency:Currency, lines:QuoteLine[], fees:FeeQuote[], amount:Money, vat:Money, prior_refunded_total:Money, remaining_paid:Money, cap_passed:boolean, fees_eligibility:confirmed|conditional|ineligible, method:Method`.
+`QuoteSelection` echoes the normalized calculation input: customer `{lines:Selection[]}`, review `{lines:ReviewLine[]}`, final `{lines:RefundSelection[]}`. `quote_token` is an opaque, integrity-protected, stateless binding to actor/session scope, country, order/return, stage, both versions, normalized selection, calculated lines/fees/amount/VAT/method and `quoted_at`. It is not a persisted quote ID and creates no quote service or expiry job. C5, S6 and S8 send the token with the same normalized selection; the server verifies the binding, then recalculates under the lock. The protocol establishes which server quote was confirmed, but cannot prove the UI actually presented it to a human.
+QuoteSnapshot is Quote without `quote_token`; it preserves `quoted_at` and normalized `selection` for historical display but cannot authorize a later command.
 QuoteLine: `order_line_id:ID, quantity:int>=0, amount:Money, vat:Money`.
 FeeQuote: `code:shipping|gift_wrap, amount:Money, vat:Money`. Omit zero/ineligible fees; never include cod_fee.
-No persisted quote ID, expiry job or separate financial service. Quotes are reproducible version-bound calculations. Create returns a submission_estimate snapshot; final execution alone stores financial settlement. Staff review does not become a successful refund.
+No persisted quote ID, expiry job or separate financial service. Tokens may have a short validation age enforced directly from `quoted_at`, but any asynchronous invalidation that changes calculation inputs must also advance the relevant version. Quotes are reproducible version-and-selection-bound calculations. Create returns a submission_estimate snapshot without a reusable command token; final execution alone stores financial settlement. Staff review does not become a successful refund.
 
 CommandResult: `operation_id:string, return_id:ID, reference:string, status:ReturnStatus, version:int, order_id:ID, order_version:int, attempt_id:ID|null`. This is a complete acknowledgement, not a partial CustomerReturn. Clients fetch canonical detail after it; do not pretend it replaces full detail.
 
@@ -171,19 +193,19 @@ Use disjoint reservations/retained allocations per order line internally, not a 
 4. `available = delivered - open_reserved - closed_retained`. All operands represent disjoint allocations, with nonnegative result. Availability is quantity-only; eligibility additionally checks deadline/open-return/status.
 5. `received_unrefunded_quantity` counts physically received units without successful refund, including permanently excluded units; it overlaps retained/reserved counts and MUST NOT be subtracted again. `refunded_quantity` is successful unit settlement only and also overlaps retained.
 6. One open return per order (requested/approved/partially_approved/received) is enforced atomically regardless of available count. Terminal review rejection/cancellation releases appropriate units; all-excluded receipt does not.
-7. Provisional P-04/U05: keep missing approved units retained after a one-time receipt closes, until an approved backend resolution; do not automatically release them. Alternative: release them on closure if PO approves. Neither approach fabricates received units. This choice must be accepted for shared simulation tests; it is not a confirmed PO rule.
+7. P-04/U05 has two unapproved alternatives. **Retain**: approved-but-unreceived units move to closed retained allocation when the one-time receipt closes; this prevents a second return/refund but may strand an otherwise eligible customer quantity and requires an operational resolution. **Release**: those physically unreceived units become available again only after closure and only while the original eligibility window remains open; this improves customer recovery but permits a later request for units previously approved and requires careful audit/race handling. Received units—whether refundable or excluded—remain retained under both alternatives. The rc.1 provisional simulation default is **retain**, because it cannot create a duplicate financial entitlement; PO/operations/backend approval is required before Phase 02 treats either outcome as accepted behavior.
 8. Multiple returns on the same product must use order_line_id to separate variants/personalization and historical allocations. Sum of successful refunded quantities cannot exceed purchased quantity; cap applies independently to amounts.
 
 ## 6. Operation conventions and inventory
 
 Every operation in section 7 inherits these explicit rules:
 - Customer actor C: authenticated order owner or server-bound verified order/buyer grant; correct country. Staff R: proposed read policy described in section 9. M=returns.manage; W=returns.receive plus original-warehouse assignment; F=orders.refund. No role-name or Super Admin bypass.
-- No body for GET/DELETE unless stated; no query parameters except listed. All IDs/path scopes validated. Common failures: 400 INVALID_REQUEST, 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND/RETURN_NOT_FOUND, 429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE. Hide cross-owner existence with 404; explicit authorized-actor warehouse violations use 403 WAREHOUSE_SCOPE_VIOLATION.
+- No body for GET/DELETE unless stated; no query parameters except listed. Arrays use repeated bracketed keys (`status[]=requested&status[]=received`), never comma-joined values; booleans/numbers use their ordinary scalar form and omitted values are absent. All IDs/path scopes validated. Common failures: 400 INVALID_REQUEST, 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 ORDER_NOT_FOUND/RETURN_NOT_FOUND, 429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE. Hide cross-owner existence with 404; explicit authorized-actor warehouse violations use 403 WAREHOUSE_SCOPE_VIOLATION.
 - Field errors are addressed as section 11, including indices + order_line_id. Each operation lists additional validations/errors.
 - Mutating commands require Idempotency-Key (UUID), expected_order_version and, for existing returns, expected_return_version. Quote/read operations require no idempotency key. Upload/remove/note/grant have narrower rules below.
 - Mutation success acknowledgements use CommandResult; GET detail supplies full projections. Status codes and example payloads are shown per operation. Examples are complete instances of their designated response schema; they are independent snapshots unless explicitly sequential.
 - Refetch R1: Storefront fetch current return + order/context/collection through existing boundaries after acknowledgement; local draft reset only after confirmed success. Refresh server-rendered data only where required by current rendering; no unconditional global router.refresh policy.
-- Refetch R2: Dashboard replace/refetch country-scoped detail, invalidate affected returns/expected-return lists and order detail/list aggregates using existing query patterns. Cancel stale reads; late responses after actor/country switch cannot populate another scope. No optimistic financial settlement.
+- Refetch R2: Dashboard replace/refetch actor/session/country-scoped detail, invalidate affected returns/expected-return lists and order detail/list aggregates using existing query patterns. Return and order query keys include a non-secret session identity/authorization generation, or those domains are synchronously evicted on login, logout, permission or warehouse-assignment change. Cancel stale reads; late responses after actor/country/authorization switch cannot populate another scope. No optimistic financial settlement.
 - R3: uploads/grants/restricted reads/quotes do not invalidate order lists; reconcile only their local metadata/estimate/session. R4: conflict → fetch authoritative versions, keep draft for comparison, require review/confirmation. Neither app polls by default; navigation/manual refresh reconciles other app's commands.
 
 | ID | Method / path | Classification | Story |
@@ -213,6 +235,8 @@ Every operation in section 7 inherits these explicit rules:
 | O1 | GET /orders; GET /orders/{orderNumber}; GET /dashboard/orders; GET /dashboard/orders/{id} | Existing with additive return projections (section 15) | 158/049 |
 | L1 | GET/POST /orders/{orderNumber}/return-request; POST /dashboard/return-requests/{id}/approve or /reject | Legacy endpoint requiring compatibility handling | Legacy only |
 | U1 | POST /orders/lookup; existing verification adapter; PATCH /dashboard/orders/{id}/status; GET /dashboard/orders/statuses; whole-order cancellation | Existing and unchanged, outside new command design | Preserve |
+
+Inventory check: C1–C6, E1–E4, G1 and S3–S10 are **19 proposed new endpoints**. S1, S2, P1 and the four O1 routes are **seven extended existing endpoints**. L1/U1 are compatibility-preserved operations, not additions to either count.
 
 Expected Returns is S1 with view=expected and warehouse_id, not a second collection. Retry uses S6 with a fresh key only after definitive failure. Read outcome uses S2/attempts; no generic operation-service infrastructure. S7 exists because reconciliation is not a second refund. E3 binary transport is the deliberate exception to JSON success envelopes; errors remain JSON. U1 and legacy unchanged payloads remain their existing repository contracts, not newly asserted full backend specifications. Historical POST /orders/{orderNumber}/verify is unverified supplied context; do not assume it grants mutation authority.
 
@@ -314,7 +338,8 @@ Success: **200**, complete example:
     "refund_method": {
       "kind": "original_payment",
       "provider_label": "mada",
-      "masked_destination": "•••• 0000"
+      "masked_destination": "•••• 0000",
+      "account_holder_display": null
     },
     "policy": {
       "review_business_days": 2,
@@ -452,7 +477,8 @@ Success: **200**, complete example:
     "method": {
       "kind": "original_payment",
       "provider_label": "mada",
-      "masked_destination": "•••• 0000"
+      "masked_destination": "•••• 0000",
+      "account_holder_display": null
     },
     "history": [
       {
@@ -468,6 +494,18 @@ Success: **200**, complete example:
       "stage": "customer",
       "order_version": 1,
       "return_version": null,
+      "quoted_at": "2026-12-02T08:59:00Z",
+      "selection": {
+        "lines": [
+          {
+            "order_line_id": 101,
+            "quantity": 2,
+            "reason_code": "no_longer_needed",
+            "note": null,
+            "evidence_ids": []
+          }
+        ]
+      },
       "currency": "SAR",
       "lines": [
         {
@@ -487,7 +525,8 @@ Success: **200**, complete example:
       "method": {
         "kind": "original_payment",
         "provider_label": "mada",
-        "masked_destination": "•••• 0000"
+        "masked_destination": "•••• 0000",
+        "account_holder_display": null
       }
     }
   }
@@ -497,7 +536,7 @@ Success: **200**, complete example:
 
 ### C4. POST /orders/{orderNumber}/returns/quote
 
-C actor; no query. Body {expected_order_version:int,lines:Selection[]}; Selection is order_line_id, quantity>=1, reason_code, note nullable<=500, evidence_ids:ID[]<=4; unique line IDs, at least one. Reasons/quantities required; quote may precede photo/bank completion and does not require evidence yet. No client amounts. Window/open/quantity/finance checked; 409 STALE_RESOURCE_VERSION/OPEN_RETURN_EXISTS/QUANTITY_CHANGED, 422 INVALID_QUANTITY/INVALID_RETURN_REASON/RETURN_WINDOW_EXPIRED/HISTORICAL_FINANCIAL_DATA_UNAVAILABLE. No state change/reservation/key. Returns Quote stage customer, return_version null. R3/R4; US-044 AC-02, US-160 AC-01–06/AS-02.
+C actor; no query. Body {expected_order_version:int,lines:Selection[]}; Selection is order_line_id, quantity>=1, reason_code, note nullable<=500, evidence_ids:ID[]<=4; unique line IDs, at least one. Reasons/quantities required; quote may precede photo/bank completion and does not require evidence yet. No client amounts. Window/open/quantity/finance checked; 409 STALE_RESOURCE_VERSION/OPEN_RETURN_EXISTS/QUANTITY_CHANGED, 422 INVALID_QUANTITY/INVALID_RETURN_REASON/RETURN_WINDOW_EXPIRED/HISTORICAL_FINANCIAL_DATA_UNAVAILABLE. No state change/reservation/key. Returns Quote stage customer, return_version null, normalized selection and stateless quote token. R3/R4; US-044 AC-02, US-160 AC-01–06/AS-02.
 
 Request example (schema defined above/by the operation fields):
 
@@ -526,6 +565,19 @@ Success: **200**, complete example:
     "stage": "customer",
     "order_version": 1,
     "return_version": null,
+    "quoted_at": "2026-12-02T08:59:00Z",
+    "quote_token": "quote-customer-example-01",
+    "selection": {
+      "lines": [
+        {
+          "order_line_id": 101,
+          "quantity": 2,
+          "reason_code": "no_longer_needed",
+          "note": null,
+          "evidence_ids": []
+        }
+      ]
+    },
     "currency": "SAR",
     "lines": [
       {
@@ -545,7 +597,8 @@ Success: **200**, complete example:
     "method": {
       "kind": "original_payment",
       "provider_label": "mada",
-      "masked_destination": "•••• 0000"
+      "masked_destination": "•••• 0000",
+      "account_holder_display": null
     }
   }
 }
@@ -554,13 +607,14 @@ Success: **200**, complete example:
 
 ### C5. POST /orders/{orderNumber}/returns
 
-C actor; no query. Body {expected_order_version:int,lines:Selection[],bank_details: {iban:string,account_holder:text<=70}|null}; online requires null; COD requires nonblank holder and country-prefix/checksum-valid IBAN. Raw input never echoed. All selected lines must pass evidence/notes/reason/quantity checks now. Key mandatory. Delivered, window open, no open return, finance available. 422 REQUIRED_EVIDENCE_MISSING/INVALID_ATTACHMENT/INVALID_IBAN/INVALID_RETURN_REASON/INVALID_QUANTITY/RETURN_WINDOW_EXPIRED; 409 stale/open/changed quantities/key conflict. Creates Requested, attaches uploads, reserves units, versions, audit/notifications. 201 CommandResult then C3 for submission summary. R1/R4. US-044 AC-01–09 and AS-01–04.
+C actor; no query. Body {expected_order_version:int,quote_token:string,lines:Selection[],bank_details: {iban:string,account_holder:text<=70}|null}; online requires null; COD requires nonblank holder and country-prefix/checksum-valid IBAN. Raw input never echoed. All selected lines must pass evidence/notes/reason/quantity checks now. Key mandatory. Delivered, window open, no open return, finance available. The token must bind the same normalized selection and order version; the server recalculates before creation. 422 REQUIRED_EVIDENCE_MISSING/INVALID_ATTACHMENT/INVALID_IBAN/INVALID_RETURN_REASON/INVALID_QUANTITY/RETURN_WINDOW_EXPIRED; 409 INVALID_QUOTE/STALE_QUOTE/stale/open/changed quantities/key conflict. Creates Requested, attaches uploads, reserves units, versions, audit/notifications. 201 CommandResult then C3 for submission summary. R1/R4. US-044 AC-01–09 and AS-01–04.
 
 Request example (schema defined above/by the operation fields):
 
 ```json
 {
   "expected_order_version": 1,
+  "quote_token": "quote-customer-example-01",
   "lines": [
     {
       "order_line_id": 101,
@@ -751,7 +805,7 @@ Success: **201**, complete example:
 
 ### S1. GET /dashboard/return-requests
 
-R actor; opt-in header required for new DTO. Query page/per_page, status[] (new enums), order_id ID, warehouse_id ID, date_from/date_to date range on created_at inclusive store-calendar dates, sort_by created_at|status, sort_dir asc|desc; defaults created_at asc,id asc tie-break. Optional view=expected restricts to approved/partially_approved and requires W plus warehouse_id in verified assignment. Optional q<=100 in expected view matches reference/order/mobile server-side, not returned raw. Ordinary list warehouse filter does not grant assignment. Existing filters remain supported. No body/mutation/key/version. 400 INVALID_REQUEST fields for invalid filter/date, 403 WAREHOUSE_SCOPE_VIOLATION. Response paginated StaffSummary|LegacySummary; expected view excludes legacy without known routing/approved lines. R3; US-051 main flow, US-075 expected returns.
+R actor; `contract=partial_returns_v1` required for the new DTO. Query page/per_page, contract, status[] (new enums), order_id ID, warehouse_id ID, date_from/date_to date range on created_at inclusive store-calendar dates, sort_by created_at|status, sort_dir asc|desc; defaults created_at asc,id asc tie-break. Optional view=expected restricts to approved/partially_approved and requires W plus warehouse_id in verified assignment. Optional q<=100 in expected view matches reference/order/mobile server-side, not returned raw. Ordinary list warehouse filter does not grant assignment. Existing filters remain supported. No body/mutation/key/version. 400 INVALID_REQUEST fields for invalid filter/date/contract, 403 WAREHOUSE_SCOPE_VIOLATION. Response paginated StaffSummary|StaffLegacySummary; expected view excludes legacy without known routing/approved lines. Without `contract`, the existing legacy list shape remains unchanged and cannot represent new records. R3; US-051 main flow, US-075 expected returns.
 
 Request body: none.
 
@@ -794,7 +848,7 @@ Success: **200**, complete example:
 
 ### S2. GET /dashboard/return-requests/{id}
 
-R actor; opt-in representation, no query/body. StaffReturn for managing/refunding readers, WarehouseReturn for assignment-only readers. No mutation; no key/version. 404 missing/inaccessible; 403 warehouse violation where known authorized scope. Includes canonical attempts for lost-response discovery. R3; all staff detail workflows, US-159 AS-01. Example is a managing actor reading Requested; no refund permission implied.
+R actor; query `contract=partial_returns_v1`, no body. StaffReturn for managing/refunding readers, WarehouseReturn for assignment-only readers, or StaffLegacyReturn for an authorized legacy record. No mutation; no key/version. 404 missing/inaccessible; 403 warehouse violation where known authorized scope; 400 INVALID_REQUEST for an unsupported contract value. Includes canonical attempts for lost-response discovery and authorized `parcel_notes` history. Without `contract`, the existing legacy detail shape remains unchanged. R3; all staff detail workflows, US-159 AS-01. Example is a managing actor reading Requested; no refund permission implied.
 
 Request body: none.
 
@@ -847,7 +901,8 @@ Success: **200**, complete example:
                  "method":  {
                                 "kind":  "original_payment",
                                 "provider_label":  "mada",
-                                "masked_destination":  "•••• 0000"
+                                "masked_destination":  "•••• 0000",
+                                "account_holder_display":  null
                             },
                  "history":  [
                                  {
@@ -863,6 +918,18 @@ Success: **200**, complete example:
                                              "stage":  "customer",
                                              "order_version":  1,
                                              "return_version":  null,
+                                             "quoted_at":  "2026-12-02T08:59:00Z",
+                                             "selection":  {
+                                                               "lines":  [
+                                                                             {
+                                                                               "order_line_id":  101,
+                                                                               "quantity":  2,
+                                                                               "reason_code":  "no_longer_needed",
+                                                                               "note":  null,
+                                                                               "evidence_ids":  []
+                                                                             }
+                                                                           ]
+                                                           },
                                              "currency":  "SAR",
                                              "lines":  [
                                                            {
@@ -884,7 +951,8 @@ Success: **200**, complete example:
                                              "method":  {
                                                             "kind":  "original_payment",
                                                             "provider_label":  "mada",
-                                                            "masked_destination":  "•••• 0000"
+                                                            "masked_destination":  "•••• 0000",
+                                                            "account_holder_display":  null
                                                         }
                                          },
                  "original_warehouse_id":  1,
@@ -895,6 +963,9 @@ Success: **200**, complete example:
                  "review_estimate":  null,
                  "receipt_evidence":  null,
                  "receipt_note":  null,
+                 "parcel_notes":  [
+
+                                  ],
                  "attempts":  [
 
                               ],
@@ -939,7 +1010,7 @@ Success: **200**, complete example:
 
 ### S3. POST /dashboard/return-requests/{id}/quote
 
-R actor for final read-only breakdown (AS-01); M for editable review draft. Body discriminated union: review {stage:review,expected_order_version,expected_return_version,lines:ReviewLine[]}; final {stage:final,expected_order_version,expected_return_version,lines:RefundSelection[]}. ReviewLine fields shown below; final fields defined S6. For R without F final lines must exactly match stored/default exclusions; edits require F. Review requires Requested; final requires Received. Unique lines cover every requested line for review and every received line for final. No key/reservation/persisted quote. Full save validation (instructions/evidence) remains command-owned. 409 stale/transition; 422 invalid quantity/FINANCIAL_CAP_EXCEEDED/HISTORICAL_FINANCIAL_DATA_UNAVAILABLE. Quote stage/version identifies read context. R3/R4; US-051 AC-06, US-159 AS-01, US-160. Example review stage; final stage uses same Quote fields with final quantities and return_version.
+R actor for final read-only breakdown (AS-01); M for editable review draft. Body discriminated union: review {stage:review,expected_order_version,expected_return_version,lines:ReviewLine[]}; final {stage:final,expected_order_version,expected_return_version,lines:RefundSelection[]}. ReviewLine fields shown below; final fields defined S6. For R without F final lines must exactly match stored/default exclusions; edits require F. Review requires Requested; final requires Received. Unique lines cover every requested line for review and every received line for final. No key/reservation/persisted quote record; response includes normalized selection and a stateless quote token. Full save validation (instructions/evidence) remains command-owned. 409 stale/transition; 422 invalid quantity/FINANCIAL_CAP_EXCEEDED/HISTORICAL_FINANCIAL_DATA_UNAVAILABLE. Quote stage/version/selection identifies read context. Clients bind responses to a local form revision plus returned versions, abort stale requests where possible and discard late mismatched responses. R3/R4; US-051 AC-06, US-159 AS-01, US-160. Example review stage; final stage uses the same Quote fields with final quantities and return_version.
 
 Request example (schema defined above/by the operation fields):
 
@@ -969,6 +1040,18 @@ Success: **200**, complete example:
     "stage": "review",
     "order_version": 2,
     "return_version": 1,
+    "quoted_at": "2026-12-02T10:00:00Z",
+    "quote_token": "quote-review-example-01",
+    "selection": {
+      "lines": [
+        {
+          "order_line_id": 101,
+          "approved_quantity": 2,
+          "rejection_reason": null,
+          "rafal_fault": false
+        }
+      ]
+    },
     "currency": "SAR",
     "lines": [
       {
@@ -988,7 +1071,8 @@ Success: **200**, complete example:
     "method": {
       "kind": "original_payment",
       "provider_label": "mada",
-      "masked_destination": "•••• 0000"
+      "masked_destination": "•••• 0000",
+      "account_holder_display": null
     }
   }
 }
@@ -1039,7 +1123,7 @@ Success: **200**, complete example:
 
 ### S5. POST /dashboard/return-requests/{id}/receipt
 
-W actor, verified original warehouse assignment. Body {expected_order_version,expected_return_version,lines:ReceiptInput[],note:text<=500|null}; ReceiptInput={order_line_id,sellable_quantity,damaged_quantity,nonmatching_quantity,evidence:WarehouseEvidence[]}. Cover each positively approved line once; zeros allowed per line; total received>=1; each line sum<=approved; missing derived. Required condition photo+note when damaged/nonmatching>0; max 4 distinct files per line across conditions provisionally. Key required; Approved/Partially approved only; no prior receipt. 422 INVALID_QUANTITY/REQUIRED_EVIDENCE_MISSING/INVALID_ATTACHMENT; 403 scope; 409 duplicate/stale/transition. Record once, version, Received; synthetic Odoo receipt/audit/notifications. R2/R4; US-075 AC-01–05. Extras/late parcels use S9, never inflate approved quantity.
+W actor, verified original warehouse assignment. Body {expected_order_version,expected_return_version,lines:ReceiptInput[],note:text<=500|null}; ReceiptInput={order_line_id,sellable_quantity,damaged_quantity,nonmatching_quantity,evidence:ReceiptEvidenceInput[]}. Cover each positively approved line once; zeros allowed per line; total received>=1; each line sum<=approved; missing derived. Required condition photo+note when damaged/nonmatching>0; max 4 distinct files per line across conditions provisionally. Key required; Approved/Partially approved only; no prior receipt. 422 INVALID_QUANTITY/REQUIRED_EVIDENCE_MISSING/INVALID_ATTACHMENT; 403 scope; 409 duplicate/stale/transition. Record once, version, Received; synthetic Odoo receipt/audit/notifications. R2/R4; US-075 AC-01–05. Extras/late parcels use S9, never inflate approved quantity.
 
 Request example (schema defined above/by the operation fields):
 
@@ -1082,7 +1166,7 @@ Success: **200**, complete example:
 
 ### S6. POST /dashboard/return-requests/{id}/refund
 
-F actor. Body {expected_order_version,expected_return_version,lines:RefundSelection[],transfer_record:{reference:text<=100,transferred_on:date}|null}. RefundSelection={order_line_id,exclusions:Exclusion[]}; complete received lines, unique IDs; exclusion totals<=received and >=nonmatching under provisional no-override rule. No client amount accepted. Required key, Received only, final quote must have been displayed for exactly these versions/selections; server recalculates. Online transfer_record=null; COD nonblank reference/date required (not future, proposed) and recorded after authorized external transfer, never triggers bank execution. Default positive result 200 CommandResult; attempt acknowledged but still processing/unknown returns 202 same schema with status received. Definitive gateway failure 502 REFUND_FAILED safe error with attempt/current versions; no money committed. Unknown is 202 not a failure eligible for retry. Other 409 stale/REFUND_RECONCILIATION_REQUIRED/INVALID_TRANSITION; 422 cap/quantity/EXCLUSION_REASON_REQUIRED/INVALID_TRANSFER_RECORD; 409 LEGACY_WORKFLOW_UNSUPPORTED. Successful settlement freezes financial lines/fees and increments versions exactly once. R2/R4; US-159 AC-01–07, US-160. Explicit retry reuses this operation with a NEW key and fresh versions only after definitive failure.
+F actor. Body {expected_order_version,expected_return_version,quote_token:string,lines:RefundSelection[],transfer_record:{reference:text<=100,transferred_on:date}|null}. RefundSelection={order_line_id,exclusions:Exclusion[]}; complete received lines, unique IDs; exclusion totals are validated per receipt condition and all nonmatching units are excluded under the provisional no-override rule. No client amount accepted. Required key, Received only; token stage/actor/versions/normalized exclusions/amount must match, then the server recalculates and caps under the execution lock. A token proves quote identity, not human presentation. Online transfer_record=null; COD requires F, the S10 protected-bank capability and a nonblank reference/date (not future, proposed) recorded after authorized external transfer; this endpoint never triggers a bank transfer. Default positive result 200 CommandResult; attempt acknowledged but still processing/unknown returns 202 same schema with status received. Definitive gateway failure 502 REFUND_FAILED safe error with attempt/current versions; no money committed. Unknown is 202 not a failure eligible for retry. Other 409 INVALID_QUOTE/STALE_QUOTE/stale/REFUND_RECONCILIATION_REQUIRED/INVALID_TRANSITION/ZERO_VALUE_SETTLEMENT_REQUIRES_REVIEW; 422 cap/quantity/EXCLUSION_REASON_REQUIRED/INVALID_TRANSFER_RECORD; 409 LEGACY_WORKFLOW_UNSUPPORTED. Successful settlement freezes financial lines/fees and increments versions exactly once. R2/R4; US-159 AC-01–07, US-160. Explicit retry reuses this operation with a NEW key and fresh versions only after definitive failure.
 
 Request example (schema defined above/by the operation fields):
 
@@ -1090,6 +1174,7 @@ Request example (schema defined above/by the operation fields):
 {
   "expected_order_version": 4,
   "expected_return_version": 3,
+  "quote_token": "quote-final-example-01",
   "lines": [
     {
       "order_line_id": 101,
@@ -1155,7 +1240,7 @@ Success: **200**, complete example:
 
 ### S8. POST /dashboard/return-requests/{id}/close-without-refund
 
-F actor; expected versions, lines:RefundSelection[]. Key required; Received, no processing/unknown/succeeded attempt; every received unit excluded with reason. Recalculate zero, no provider call. Zero monetary value alone is insufficient if any unit remains refundable. 422 ALL_RECEIVED_UNITS_MUST_BE_EXCLUDED/EXCLUSION_REASON_REQUIRED; 409 stale/transition/reconciliation required. Rejected closure_reason all_received_excluded; received units remain retained. R2/R4; US-159 AS-02 and AC-05. Independent branch after R1 receipt.
+F actor; expected versions, quote_token and lines:RefundSelection[]. Key required; Received, no processing/unknown/succeeded attempt; every received unit excluded with reason. Token must be a final zero quote for the same normalized exclusions and versions; server recalculates zero under the lock, no provider call. Zero monetary value alone is insufficient if any unit remains refundable. 422 ALL_RECEIVED_UNITS_MUST_BE_EXCLUDED/EXCLUSION_REASON_REQUIRED; 409 INVALID_QUOTE/STALE_QUOTE/stale/transition/reconciliation required. Rejected closure_reason all_received_excluded; received units remain retained. R2/R4; US-159 AS-02 and AC-05. Independent branch after R1 receipt.
 
 Request example (schema defined above/by the operation fields):
 
@@ -1163,11 +1248,13 @@ Request example (schema defined above/by the operation fields):
 {
   "expected_order_version": 4,
   "expected_return_version": 3,
+  "quote_token": "quote-final-zero-example-01",
   "lines": [
     {
       "order_line_id": 101,
       "exclusions": [
         {
+          "receipt_condition": "sellable",
           "quantity": 2,
           "reason_code": "used",
           "reason_text": null
@@ -1200,7 +1287,7 @@ Success: **200**, complete example:
 
 ### S9. POST /dashboard/orders/{id}/return-parcel-notes
 
-W with original warehouse assignment or M. Body {return_id,kind:unapproved_parcel|late_parcel,text<=500 nonblank}; key required, no aggregate version because append-only nonfinancial note; return must belong to order, late_parcel requires cancelled. Does not receive/reopen/refund or change reservations. 422 INVALID_REQUEST fields; 403 scope; 404 mismatch. Response OrderNote, staff-only. R2 order notes/detail only; US-075 AS-01/02. Do not expand into generic messaging.
+W with original warehouse assignment or M. Body {return_id,kind:unapproved_parcel|late_parcel,text<=500 nonblank}; key required, no aggregate version because append-only nonfinancial note; return must belong to order, late_parcel requires cancelled. Does not receive/reopen/refund or change reservations. 422 INVALID_REQUEST fields; 403 scope; 404 mismatch. Response OrderNote, staff-only. The same authorized readers can revisit notes through S2 `parcel_notes`; no separate note endpoint is added. R2 order notes/detail only; US-075 AS-01/02. Do not expand into generic messaging.
 
 Request example (schema defined above/by the operation fields):
 
@@ -1232,7 +1319,7 @@ Success: **201**, complete example:
 
 ### S10. GET /dashboard/return-requests/{id}/bank-details
 
-F plus explicit server can_view_bank_details capability, fresh protected session, country scope. Production privilege/step-up mechanism pending P-08/U07; no Super Admin bypass. Query purpose=refund_transfer required; body none. COD Received only, deny if settled/expired. Audited access, no order version/key; 403 BANK_DETAILS_ACCESS_DENIED, 409 INVALID_TRANSITION, 410 BANK_DETAILS_EXPIRED. Response BankDetails held only in ephemeral component memory, never query cache/log/analytics/export. Simulation uses synthetic IBAN only and grants narrowly seeded finance actor capability. Example uses an intentionally synthetic checksum-valid SA-format value, not a live bank account. R3; US-159 COD main flow.
+F plus explicit server can_view_bank_details capability, fresh protected session, country scope. Production privilege/step-up mechanism pending P-08/U07; no Super Admin bypass. Query purpose=refund_transfer required; body none. COD Received only, deny if settled/expired. Audited access, no order version/key; 403 BANK_DETAILS_ACCESS_DENIED, 409 INVALID_TRANSITION, 410 BANK_DETAILS_EXPIRED. Normal Method projections already carry masked IBAN and safe `account_holder_display`; this response alone carries the full IBAN. BankDetails is held only in ephemeral component memory, never query cache/log/analytics/export. Simulation uses synthetic IBAN only and grants narrowly seeded finance actor capability. Example uses an intentionally synthetic checksum-valid SA-format value, not a live bank account. R3; US-159 COD main flow.
 
 Request body: none.
 
@@ -1254,7 +1341,7 @@ Success: **200**, complete example:
 
 ### P1. GET /dashboard/auth/profile
 
-Existing authenticated staff request; no query/body/key; extended response keeps existing admin/roles/permissions/country fields and adds return_access (section 3). Current assignment must also be checked at every command, not trusted from cached profile. 401 unauthenticated; no new session architecture. R3 and session-scoped cache reset on change. US-075 preconditions, U01/U02. Complete example uses the existing minimal valid profile plus proposed claims.
+Existing authenticated staff request; no query/body/key; extended response keeps existing admin/roles/permissions/country fields and adds return_access (section 3). Current assignment must also be checked at every command, not trusted from cached profile. 401 unauthenticated; no new session architecture. R3 and synchronous return/order query eviction or authorization-generation key change on login, logout, permission or assignment change. US-075 preconditions, U01/U02. Complete example uses the existing minimal valid profile plus proposed claims.
 
 Request body: none.
 
@@ -1311,6 +1398,14 @@ HTTP 200:
     "stage": "final",
     "order_version": 9,
     "return_version": 3,
+    "quoted_at": "2026-12-04T09:00:00Z",
+    "quote_token": "quote-final-example-02",
+    "selection": {
+      "lines": [
+        {"order_line_id": 101, "exclusions": []},
+        {"order_line_id": 102, "exclusions": []}
+      ]
+    },
     "currency": "SAR",
     "lines": [
       {"order_line_id": 101, "quantity": 3, "amount": "243.00", "vat": "31.70"},
@@ -1323,7 +1418,7 @@ HTTP 200:
     "remaining_paid": "538.00",
     "cap_passed": true,
     "fees_eligibility": "ineligible",
-    "method": {"kind": "original_payment", "provider_label": "mada", "masked_destination": "•••• 0000"}
+    "method": {"kind": "original_payment", "provider_label": "mada", "masked_destination": "•••• 0000", "account_holder_display": null}
   }
 }
 ```
@@ -1376,7 +1471,9 @@ Shipping/gift fees may appear once, only on the settlement that makes every unit
 
 Customer quote uses requested quantities and reason suggestions; fees are conditional until staff confirmation. Provisionally exclude uncertain fees from numeric amount and set fees_eligibility=conditional, display potential fee note separately; do not imply a guaranteed fee refund. Review quote uses draft approved units/fault, provisional until physical receipt. Final quote uses received minus exclusions, confirmed fault and current history; it is not a payment. SuccessfulRefund alone is settled money.
 
-Quote binding: same expected order/return versions and exact line selections/exclusions must be sent on execution. Any mutation affecting calculation or policy increments order_version; an unchanged version yields the same calculation. No persisted quote record required. Clients must discard obsolete asynchronous quotes and confirm the current amount before S6. Amount fields are not accepted as commands. Expired submission window is independently checked by server clock even without version change; after submission it never blocks review/refund.
+Quote binding: C4/S3 returns the normalized selection and a stateless opaque token bound to actor/session scope, stage, order/return, expected versions, selection, calculated breakdown/method and quote time. C5/S6/S8 send that token plus the same versions and selection. The server verifies integrity/scope/stage/selection, rejects malformed or different selection as INVALID_QUOTE and changed versions/policy/validation age as STALE_QUOTE, then recalculates under the command lock before side effects. Any asynchronous source change affecting calculation or policy must increment order_version. Clients also bind each request to their local form revision, cancel stale calls and discard late mismatched responses. No persisted quote record is required. This establishes confirmation of a particular server quote but cannot prove it was visually presented. Amount fields are never accepted as commands. Expired submission window is independently checked by server clock even without version change; after submission it never blocks review/refund.
+
+Low-value rounding remains governed by the source formula, not a replacement allocation method. For example, L=0.02 SAR and n=4 may quote successive one-unit amounts 0.01, 0.01, 0.00 and 0.00 after applying half-up rounding plus the remaining-line cap; the final-unit remainder cannot make the cumulative amount exceed 0.02. Every quote and execution applies `min(formula result, remaining successful line paid amount, remaining order paid amount)` and successful refunded quantity can still advance only for units in the command. This exposes zero-value refundable units after the money is exhausted early. The source does not say whether those units may close through a zero-value settlement. Conservative rc.1 simulation proposal: do not call a provider, do not mark them Refunded and return 409 ZERO_VALUE_SETTLEMENT_REQUIRES_REVIEW while retaining Received until Finance/PO approves an explicit zero-value settlement transition. S8 remains only for physically received units that are all excluded; it cannot disguise zero-value refundable units as exclusions.
 
 **P-16 remains unresolved:** R2 example says 49.30 SAR VAT. X 243 × 15/115 → 31.70; Y 135 × 15/115 → 17.61; per-line sum **49.31**. Aggregate 378 × 15/115 → 49.30. Provisional simulation uses **49.31**, not a specification correction. Canonical requirements remain untouched.
 
@@ -1388,19 +1485,30 @@ Online payments use original tender, one successful partial refund per return; n
 | --- | --- | --- |
 | Customer | Own orders, their return/evidence records | C4–C6, own staged evidence; buyer alone for gifts |
 | Guest | Verified order/buyer session-bound grant, expires/revocable | Same restricted customer operations for that order; lookup alone insufficient |
-| returns.manage | Return reads in authorized countries | Review; not receipt/refund unless separately granted |
-| returns.receive | Original warehouses in current verified assignment | Expected reads, receipt, condition evidence and parcel notes |
-| orders.refund | Country-authorized financial return reads | Final exclusions, refund, reconcile, zero closure; restricted bank access only when additional capability verified |
-| Other staff | None provisionally | Read-only breakdown may be granted by returns.manage/receive; no new guessed global read permission |
+| returns.manage | Return reads in authorized countries, including safe financial breakdown | Review; not receipt/refund unless separately granted |
+| returns.receive | Original warehouses in current verified assignment, including safe breakdown for those returns | Expected reads, receipt, condition evidence and parcel notes |
+| orders.refund | Country-authorized financial return reads | Final exclusions, refund, reconcile, zero closure; COD execution and restricted bank access only when the additional capability/protected session is verified |
+| Other staff | None provisionally | No role-name-derived or guessed global read permission |
 | Super Admin | No implicit bypass | Exact permissions and assignment still required until approved |
 
-Read policy is a proposal resolving U02 for simulation, not a discovered backend rule. Warehouse filter/country membership/URL is never proof of warehouse authority. Profile claim enables UX; server rechecks authoritative assignment on reads/uploads/commands and at effect commit. Missing assignment denies receipt. Assignment revocation between form load and submit yields 403, not silent reassignment. Staff country access cannot authorize a buyer operation.
+Read policy is a proposal resolving U02 for simulation, not a discovered backend rule. The provisional read-only financial roles are M and assigned W; F remains the only execution permission. Security/PO may instead approve a dedicated read permission, but clients must not infer one. Warehouse filter/country membership/URL is never proof of warehouse authority. Profile claim enables UX; server rechecks authoritative assignment on reads/uploads/commands and at effect commit. Missing assignment denies receipt. Assignment revocation between form load and submit yields 403, not silent reassignment. Staff country access cannot authorize a buyer operation.
+
+Evidence authorization is purpose/state specific and applies identically to E2 metadata and every E3 content fetch:
+
+| Evidence state/purpose | Customer/guest | M | Assigned W | F |
+| --- | --- | --- | --- | --- |
+| staged `customer_request` | Uploading protected session/grant only | No | No | No |
+| attached `customer_request` | Owning order/grant while return access remains valid | Authorized country return reviewer | Only after the return is approved/partially approved for the actor's original warehouse | Authorized country financial reader |
+| staged `warehouse_receipt` | No | No | Uploading W with current original-warehouse assignment | No |
+| attached `warehouse_receipt` | No | Authorized country return manager | Current original-warehouse assignment | Authorized country financial reader |
+
+E4 remains the uploading actor's staged-only removal. Revoked assignment/session, wrong purpose/state/line/return/country, guessed ID and cross-owner access do not inherit permission from a previously issued URL. Customer projections never expose warehouse evidence or notes.
 
 CustomerReturn strips private staff identities, actor emails, raw provider outcomes, warehouse evidence/notes and all unmasked banking. Warehouse projection strips finance attempts/bank details and unrelated customer identity. Only finance sees restricted transfer references. Error/current-resource projections follow the same rules.
 
-G1 proposed production seam consumes a verified backend verification_id already bound to session, order, buyer and country. How the approved OTP/order-verification flow produces that proof, and how Laravel sessions/grants bind through the existing Next server boundary, are production security decisions still pending. Do not introduce a second auth architecture or change phone OTP/read-only verified profile. Simulation can seed a one-use successful verification with a synthetic existing session; reject unknown IDs, wrong session/order and expired proof. Proposed grant lifetime 30 minutes, revocable on logout; proof replay permitted only as the same idempotent exchange. This is a proposed test mechanism, not a production credential or token exposed in DTO examples. Guest session acquisition itself must be settled before an executable guest flow.
+G1 proposed production seam consumes a verified backend `verification_id` already bound to session, order, buyer and country. How the approved OTP/order-verification flow produces that proof, and how Laravel sessions/grants bind through the existing Next server boundary, are production security decisions still pending. Do not introduce a second auth architecture or change phone OTP/read-only verified profile. For local contract/calculator tests, the simulator may pre-seed a one-use proof record against a synthetic protected session ID and expose only the non-secret `verification_id` to that same fixture session; G1 rejects unknown IDs, wrong session/order/buyer/country, expired proof and replay under a different key. The grant lifetime is provisionally 30 minutes and revocable on session reset/logout. Neither order number/contact knowledge nor a successful `/orders/lookup` response creates this proof. The current Storefront simulator has Dashboard fixture auth but no executable protected guest-session/proof producer, and the existing guest lookup is read-only; therefore an end-to-end browser guest mutation scenario is a genuine Phase 02 blocker until an approved existing OTP/order-verification integration or explicit development-only protected-session fixture is authorized. No new OTP system is proposed.
 
-No raw banking or attachment data in analytics/logs/errors. Secret headers and verification material redacted. Cross-country lookup, guessed reference, ID substitution and gift-recipient attempts must be tested. All shared GET caches isolate actor/country; no automatic cross-country redirect on a server permission error.
+No raw banking or attachment data in analytics/logs/errors. Secret headers and verification material redacted. Cross-country lookup, guessed reference, ID substitution and gift-recipient attempts must be tested. All shared GET caches isolate actor/session/authorization-generation/country. Login, logout, permission and assignment changes synchronously evict return/order financial domains or change their key generation; late responses from the prior scope are discarded. No automatic cross-country redirect occurs on a server permission error.
 
 Transport validation also preserves existing CSRF/origin protections for cookie-bound web mutations. The proposed guest grant must remain server-held/session-bound through the approved mediation; grant_id alone can never be accepted as authority by a shared backend endpoint.
 
@@ -1417,6 +1525,19 @@ Remove staged upload via E4. Attached evidence is immutable to clients; later re
 Next web boundary must enforce auth, CSRF/origin policy, multipart streaming/bounds and avoid turning the whole file into JSON/base64; Dashboard uses its existing authenticated multipart service path. Whether current Next deployment streaming limits support this exact transport is an implementation verification gate, not approval for a new proxy framework. Simulation stores bounded bytes in process memory, proposed per-actor staged cap 20 MB and process cap 64 MB; reject excess with 429 UPLOAD_QUOTA_EXCEEDED. No disk persistence or external storage infrastructure. Production limits/storage need review.
 
 Provisional cleanup: unattached uploads expire after 24 hours with lazy cleanup on access/write; process restart clears all simulation data. Attached evidence retained for simulation process lifetime. Production legal retention, deletions, access logs, virus scanning and signed delivery alternatives remain pending, not fixed to 24 hours. Bank retention proposed 90 days after refund is a different unresolved policy.
+
+Minimal-boundary classification for Phase 02:
+
+| Required local observable behavior | Production backend obligation | Deferred Product Phase 2 |
+| --- | --- | --- |
+| Bounded in-memory evidence bytes/metadata, signatures, ownership, attachment state, authorized E2/E3 reads and restart reset | Durable object storage, malware/decompression controls, legal retention/deletion, access logs and secure delivery | None |
+| Process-lifetime command dedupe, one-open atomic state, versions, deterministic attempts and trusted synthetic reconciliation outcomes | Durable idempotency/transactions, provider reconciliation/webhooks, alerts and restart recovery | Odoo credit notes, loyalty/affiliate adjustment and new UAE refund execution |
+| Seeded staff permissions/warehouse assignments, strict evidence matrix and synthetic restricted COD fixtures | Authoritative assignments/revocation, protected bank step-up, encryption/retention/audit and real transfer/provider controls | New multi-country banking/tender rules |
+| Synthetic lifecycle notifications and Product Phase 1 Odoo receipt effect records | Reliable notification delivery and deduplicated Odoo receipt integration | Product Phase 2 financial integration effects |
+| G1 contract checks against a seeded protected proof/session record when such a fixture is approved | Real verified proof producer, grant/session binding, revocation and abuse controls | None |
+| Exact legacy read unions and guarded legacy actions against fixture rows | Migration/backfill, historical allocation resolution and rollout durability | None |
+
+The simulator does not implement real storage, durable jobs, banking, OTP, payment/Odoo/notification providers or a second authorization system. A locally observable effect record is evidence only of frontend workflow behavior, not production integration completion.
 
 ## 11. Error contract
 
@@ -1445,8 +1566,9 @@ current schema: order_version:int, return_version:int|null, return_id:ID|null, s
 | 404 | ORDER_NOT_FOUND, RETURN_NOT_FOUND, EVIDENCE_NOT_FOUND | missing or concealed foreign identity |
 | 409 | OPEN_RETURN_EXISTS, QUANTITY_CHANGED, INVALID_TRANSITION, STALE_RESOURCE_VERSION | fresh authoritative read/reconfirm; no automatic replay |
 | 409 | IDEMPOTENCY_CONFLICT, OPERATION_IN_PROGRESS | changed payload for key / command still processing |
-| 409 | INVALID_QUOTE, STALE_QUOTE | selection/quote stage inconsistent / quote versions changed; quote object not persisted |
+| 409 | INVALID_QUOTE, STALE_QUOTE | token malformed/wrong actor, stage or normalized selection / bound version, policy or validation age changed; quote record not persisted |
 | 409 | REFUND_RECONCILIATION_REQUIRED, LEGACY_WORKFLOW_UNSUPPORTED, EVIDENCE_ALREADY_ATTACHED | block duplicate money / unsupported missing facts / immutable evidence |
+| 409 | ZERO_VALUE_SETTLEMENT_REQUIRES_REVIEW | nonexcluded refundable units calculate to zero under the source formula; pending Finance/PO closure policy |
 | 410 | EVIDENCE_EXPIRED, BANK_DETAILS_EXPIRED | authorized resource retention/access expired |
 | 413/415 | UPLOAD_TOO_LARGE / UNSUPPORTED_MEDIA_TYPE | file field |
 | 422 | RETURN_WINDOW_EXPIRED, INVALID_QUANTITY, INVALID_RETURN_REASON | root/lines.i.quantity/reason_code |
@@ -1486,10 +1608,14 @@ Simulation retains command records for process lifetime, zero across restart; al
 
 Keep existing legacy GET/POST customer singular endpoint and Dashboard approve/reject as **legacy operations**; don't send line payloads to them. New writes only through plural customer paths and S4–S8. New commands on legacy records return 409 LEGACY_WORKFLOW_UNSUPPORTED with no financial side effect. New records reject legacy approve/reject and reason-only create cannot mutate an existing new return.
 
-New negotiated read union:
-- partial_returns_v1 → schemas above.
-- legacy_return_v0 → {contract_kind,id,order_id,order_number,status:string,reason:string,comment:string|null,decision_note:string|null,created_at,updated_at,workflow_available:false}. No version/lines/amounts are invented. Staff-only legacy identity extensions remain in legacy authorized representation, not customer union.
-LegacySummary is the same safe minimal legacy representation. Historical unknown status remains visible as a safe localized fallback; no inferred Requested status. Missing financial/backfill data blocks new quote/refund capability for that record/order.
+The negotiated S1/S2 union is selected only by `contract=partial_returns_v1`:
+- `partial_returns_v1` → schemas above.
+- `legacy_return_v0` customer reads → `CustomerLegacySummary` / `CustomerLegacyReturn`, the safe minimal shape `{contract_kind,id,order_id,order_number,status:string,reason:string,comment:string|null,decision_note:string|null,created_at,updated_at,workflow_available:false}`.
+- `legacy_return_v0` staff reads → exact `StaffLegacySummary` / `StaffLegacyReturn` below. In rc.1 summary and detail are intentionally the same because the current Dashboard parser requires the same facts in both; later additive optional fields may follow normal response compatibility.
+
+`StaffLegacySummary` and `StaffLegacyReturn` fields are: `contract_kind:"legacy_return_v0", id:ID, order:{id:ID,order_number:text,status:text}, user:{id:ID,name:text,email:text}, status:text, reason:text, reason_label:text, comment:text|null, decision_note:text|null, decided_by_admin:{id:ID,name:text,email:text}|null, decided_at:timestamp|null, created_at:timestamp, updated_at:timestamp, workflow_available:false, legacy_capabilities:{can_approve:boolean,can_reject:boolean}`. `workflow_available:false` means the **partial_returns_v1 item/receipt/refund workflow** is unavailable; it does not by itself disable an authorized pending legacy approve/reject. Capabilities are state- and actor-derived and both false outside the legacy pending state. No line, quantity, warehouse or financial data is invented.
+
+Historical unknown status remains visible as a safe localized fallback; no inferred Requested status. Missing financial/backfill data blocks new quote/refund capability for that record/order. Customer and staff legacy branches remain different because staff identity/decision fields must not leak into customer reads.
 
 ```json
 {
@@ -1511,9 +1637,37 @@ LegacySummary is the same safe minimal legacy representation. Historical unknown
 }
 ```
 
-Compatibility rollout must precede enabling new writes. With no negotiation header Dashboard continues old schema/legacy rows; do not misreport legacy-only list totals as all returns once new writes launch. Deploy new read parsers to both apps, then enable new writes, and communicate legacy-only old-client visibility. Legacy singular GET must not map “latest new return” into a reason-only object: for an order containing only new records, return 409 LEGACY_WORKFLOW_UNSUPPORTED; upgraded app uses collection. Existing safe reads of real legacy records remain.
+Staff legacy example under negotiated S2:
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "contract_kind": "legacy_return_v0",
+    "id": 91,
+    "order": {"id": 10517, "order_number": "RF-10517", "status": "delivered"},
+    "user": {"id": 7001, "name": "Synthetic buyer", "email": "buyer@example.invalid"},
+    "status": "pending",
+    "reason": "changed_mind",
+    "reason_label": "Changed mind",
+    "comment": null,
+    "decision_note": null,
+    "decided_by_admin": null,
+    "decided_at": null,
+    "created_at": "2026-11-01T09:00:00Z",
+    "updated_at": "2026-11-01T09:00:00Z",
+    "workflow_available": false,
+    "legacy_capabilities": {"can_approve": true, "can_reject": true}
+  }
+}
+```
+
+Compatibility rollout must precede enabling new writes. With no `contract` query Dashboard continues its exact old schema/legacy rows; do not misreport legacy-only list totals as all returns once new writes launch. Deploy new discriminated read parsers and cache keys to both apps, then enable new writes, and communicate legacy-only old-client visibility. Legacy singular GET must not map “latest new return” into a reason-only object: for an order containing only new records, return 409 LEGACY_WORKFLOW_UNSUPPORTED; upgraded app uses collection. Existing safe reads of real legacy records remain.
 
 Storefront strict parser becomes an explicit discriminated branch in the existing feature; Dashboard Zod schema gets the same union while preserving invalid-row diagnostics. Do not relax all fields to optional or synthesize user/order/reason for parser convenience. Migration/backfill and whether unresolved legacy requests prevent new creation remain backend approvals; provisional fail-closed eligibility blocks new workflow if any legacy active/ambiguous reservation exists. Old legacy approve/reject remain on legacy records only under current permissions, never a backdoor around new review controls.
+
+All legacy writes use the same authenticated country/ownership boundaries as their existing endpoints. Legacy approve/reject require exact verified `returns.manage`, pending legacy state and server-derived capabilities; no role-name or Super Admin bypass. Reason-only legacy creation atomically checks the same order-wide one-open invariant against both legacy active/ambiguous records and new open returns. Legacy commands cannot target new rows, alter partial-return quantities, receive goods or settle money. The server rechecks these rules even when an old client omits new headers/query parameters.
 
 ## 14. Integration effects
 
@@ -1527,6 +1681,7 @@ Events below are conceptual side-effect expectations, not new frontend event end
 | Receipt | One Odoo return per confirmed receipt: order/return/warehouse IDs and received sellable/damaged quantities to correct destinations; exclude nonmatching. **Production Product Phase 1**. Customer received and manager refund-ready notices |
 | Refund success | Customer refunded notification, audit, financial totals; **Product Phase 2** credit note lines/fees/tax, loyalty and affiliate adjustments |
 | Failure/unknown | Safe manager alert, attempt history; no customer raw error, no false refunded event |
+| Financial cap failure | Required manager/finance alert with return/order/current totals; no attempt dispatch, monetary settlement, credit note or refunded transition |
 | Zero closure | Audit/rejection notification with customer-safe exclusion reasons; no refund or credit note |
 | Parcel note | Staff audit/order-manager attention only; no stock or refund |
 
@@ -1550,7 +1705,7 @@ Example conceptual receipt effect (not HTTP request or production-facing mock fl
 
 O1 is additive, not a replacement order schema. Existing order list/detail contracts and query filters remain as implemented; add return_summary to each authorized row/detail. Detail also adds return_lines keyed by immutable order_line_id. Existing money.total remains original paid amount; do not subtract refunds from the original payment summary. Legacy returned fulfillment presentation is not a new return status.
 
-ReturnAggregate: {order_version:int, label:none|processing|partial|full, open_return_id:ID|null, refunded_total:Money, currency:Currency, can_request_return:boolean, window_closes_at:timestamp|null}. Label priority processing when open; otherwise full when every unit refunded, partial when some refunded, else none. Received-but-excluded units alone do not imply refunded full. ReturnLineAggregate = {order_line_id:ID, delivered_quantity:int, received_quantity:int, refunded_quantity:int, refunded_amount:Money}; physically received count includes excluded units, so UI must distinguish “returned” versus refunded.
+ReturnAggregate: {order_version:int, label:none|processing|partial|full, open_return_id:ID|null, refunded_total:Money, currency:Currency, can_request_return:boolean, window_closes_at:timestamp|null}. Label priority processing when open; otherwise full when every unit refunded, partial when some refunded, else none. Received-but-excluded units alone do not imply refunded full. ReturnLineAggregate = {order_line_id:ID, delivered_quantity:int, received_quantity:int, refunded_quantity:int, refunded_amount:Money}; physically received count includes excluded units, so UI must distinguish “returned” versus refunded. CustomerReturn `lines[].order_line_id` joins these aggregates to the historical order `items[].id` and the return's historical display facts; no current-catalogue lookup or new history endpoint is needed.
 
 O1 inherited auth: customer own orders; Dashboard existing authorized order reads. Query unchanged, body none, HTTP 200, no version/key or state change. Errors 400 invalid filters, 401,403,404,429,503 as existing readers; no new mutation. Read/list refetch after any return command (R1/R2). Stories US-158 AC-01/02/05, BR-13, US-049. Complete response examples for all four paths follow in section 15.1; they preserve their respective frontend shapes.
 
@@ -1898,6 +2053,7 @@ These are synthetic R1-after-refund snapshots; they do not override existing ord
 | Unknown | Attempt unknown; no second execution; reconcile trusted outcome; settle once | P-09/U08 |
 | Fixed coupon | 10 over equal100/100/100 lines →3.34/3.33/3.33, immutable first-line residual | 160 AC-04 |
 | Fractional refund | L100,n3: first1→33.33; final2→66.67 | 160 AC-03 |
+| Low-value sequential units | L0.02,n4, four one-unit settlements calculate 0.01/0.01/0.00/0.00 after cumulative caps; zero-value closure blocked pending policy | ER-01/D-19 |
 | All-fault whole order | Necklace150+shipping25→175; gift fee included if eligible, COD fee always excluded | 159 AC-03/04 |
 | Phase 2 tender split | Source100 product refund with original10% points portion→90 card+200 points | Deferred159 AC-08; not a discount |
 | Phase 2 affiliate | Source pending commission becomes31.30 | Deferred159 AC-09, affiliate epic authority |
@@ -2013,32 +2169,32 @@ UI still owns accessible controls, focus/step validation, confirmation dialogs, 
 | IDs / source | Why / blocking scope | Smallest provisional simulation behavior | Alternative / final owner |
 | --- | --- | --- | --- |
 | UX-01; U16; US-044 three-step/Figma | UI flow confirmation; not HTTP shape | Consolidated page retains all validation and confirmation; no design replacement | Three steps; PO/design. Dashboard native composition requires its own confirmation |
-| P-01; US-044/158 guest | G1 proof/session binding shape + guest simulation; production verification | Seed verified synthetic buyer session/proof,30min order grant; not lookup authority | Approved existing OTP verification proof; backend/security |
+| P-01; US-044/158 guest | G1 proof/session binding shape + guest simulation; current mock has no protected guest-session/proof producer | Seed proof against an approved synthetic protected session,30min order grant; never lookup authority; browser branch blocked until fixture/proof producer approved | Approved existing OTP/order verification proof; backend/security |
 | P-02; U10/U11; BR-14/A3 | SLA/calendar/auto expiry; simulation settings |2 business days display,14 days after approval; apply to approved/partially approved with no receipt | Different settings/calendar or no expiry; PO/operations |
 | P-03; U10/U11; BR-06/A1 | Reason restriction policy | Personalized only fault reasons | Broader returns eligibility; PO/management |
-| P-04; U05; BR-02/08 | Shortage allocation affects sequential returns; simulation blocker | Retain approved missing units after closure, explicit no financial refund | Release missing on closure or later resolution; PO/operations/backend |
+| P-04; U05; BR-02/08 | Shortage allocation affects sequential returns; simulation blocker | Retain approved missing units after closure, explicit no financial refund | Release physically missing units on closure only within eligibility window; PO/operations/backend |
 | P-05; U06; BR-08 | Nonmatching override changes refundable counts | No override, mandatory exclusion of nonmatching | Privileged evidence-backed override; PO/finance |
 | P-06/P-12; U03/U11; BR-07/10/A5 | Mixed-fault collection wording; UI/operations | Staff must enter one clear <=500-char instruction covering both; no automatic fee split/booking | Separate line instructions/collection plan; PO/operations |
 | P-07; U04/U11; US-160 AS-01/A7 | Missing immutable pricing, prevents safe finance | Seed trustworthy history; deny quotes for unavailable history | Approved one-time backfill or manual finance resolution; backend/finance |
-| P-08; U07/U11; BR-11/A4/A6 | Bank validation/reveal/transfer records; shape + COD simulation, production handling | Synthetic SA checksum-valid IBAN; masked defaults; narrow F+capability reveal; reference/date required | Out-of-band secure finance system/no reveal endpoint; finance/security. Production encryption, transfer proof, retention90days proposal pending |
+| P-08; U07/U11; BR-11/A4/A6 | Bank validation/reveal/holder display/transfer records; shape + COD simulation, production handling | Synthetic SA checksum-valid IBAN; masked IBAN + safe holder display; narrow F+capability reveal; COD execute false without protected workflow; reference/date required | Out-of-band secure finance system/no reveal endpoint; finance/security. Production encryption, step-up, transfer proof and retention90days proposal pending |
 | P-09; U08; US-159 AC-06 | Unknown outcome vs retry; shape/simulation safety | Trusted deterministic attempt outcome; reconcile existing attempt, no client result override | Provider webhook/query/manual audited settlement; payments/backend |
 | P-10; U12; US-044/075 | Multipart/ownership/limits shape; bounded transport simulation |5,000,000 bytes/file,4 per line including warehouse conditions; staged24h/process-lifetime attached | Binary units, per-condition limits, production storage/retention/scanning; backend/security/PO |
 | P-11; U11; BR-03/A2 | Window timezone/day cutoff | Source7days, exclusive following midnight Riyadh; only submit deadline | Country-specific timezone/window; PO/legal |
 | P-13; U09; BR-13/159 AS-02 | Fulfillment grouping and explicit all-excluded closure | Dedicated S8; Received→Rejected with closure_reason, preserve fulfilled order | Approved finer closure status; PO/backend |
-| P-14; U15; US-160 | Conditional fees/quote freshness/concurrency shape | No speculative fee amount; conditional flag; version-bound recalculation and command keys | Persisted quotes only if provider requires; backend/finance |
+| P-14; U15; US-160 | Conditional fees/quote freshness/concurrency shape | No speculative fee amount; conditional flag; stateless token binds selection/versions/amount, then server recalculates; command keys remain separate | Persisted quotes only if provider requires; backend/finance |
 | P-15; BR-17;158 AC-06 | Notification destination/guest routing, populated envelope integration | Semantic order_return destination, verified navigation, synthetic event | Backend app-link contract; frontend/backend |
 | P-16 (also Dashboard P-16); US-160/R2 |0.01 VAT contradiction; final finance acceptance blocked | Per-line half-up49.31 provisional, source49.30 retained | Aggregate reconciliation rule; finance/backend |
 | U01; US-075 preconditions | Assignment source/revocation; shape/simulation authorization | Explicit seeded original-warehouse assignment, verify each operation | Central verified assignment claims; backend/security |
 | U02;159 AS-01 | Read privilege and Super Admin uncertainty; shape | M/F country reads; W assigned-warehouse reads; no implicit bypass | Approved returns.view or explicit bypass; security/PO |
 | U13;075 AS-01/02 | Exceptional notes contract/visibility | S9 narrow append-only staff note<=500, no stock effect | Existing general order-note API if supplied; backend/operations |
 | U14; P-07; legacy | Mixed version shape/legacy active blockers | Explicit discriminator and negotiation; missing facts fail closed | Approved migration/backfill; backend/finance |
-| U15; all stories | Shared draft wire contract approval | Review this draft before implementation | Revised paths/DTOs; both leads/backend |
+| U15; all stories | Shared rc.1 wire contract approval | Final-review this candidate before implementation | Further revision; both leads/backend |
 | D-17; account deletion/US-032 | Cross-country global deletion agreement, production-only | Keep deletion protected; contribute open/unknown blockers | Global eligibility contract; backend/product/security |
 | D-18; financial idempotency | Retention/durable provider integration; production-only | Process-lifetime keys/attempts in one authority | Durable transaction/provider keys with agreed retention; backend/payments |
-| D-19; BR-12/159 zero amount | Zero-priced refundable units not all-excluded; uncommon policy gap | No fixture implying payment; block execution with INVALID_QUOTE, retain Received | Zero-value settlement without provider, approved separately; finance/PO |
+| D-19; ER-01; BR-12/159 zero amount | Low-value rounding can exhaust money before all refundable units; zero-priced units are not all-excluded | Preserve formula/caps; no provider call or false exclusion; block with ZERO_VALUE_SETTLEMENT_REQUIRES_REVIEW and retain Received | Explicit zero-value unit settlement/closure without provider; finance/PO |
 | D-20; Product Phase 2 | UAE bank/tender/credit-note/loyalty/affiliate final contracts | Disabled capabilities for unapproved new phase behavior; preserve country facts | Epic-specific approved contracts; backend/finance/PO |
 
-Known defects in observed APIs (reason-only models, missing lines/receipt/refund, absent assignment claims) are **missing implementation**, not business decisions or backend-only completion. Approval of this draft enables planning; it does not make either frontend complete.
+Known defects in observed APIs (reason-only models, missing lines/receipt/refund, absent assignment claims) are **missing implementation**, not business decisions or backend-only completion. Approval of this rc.1 candidate would enable planning; it does not make either frontend complete.
 
 ## 19. Production backend responsibilities
 
@@ -2064,10 +2220,10 @@ Backend also owns clock/settings/expiry jobs if needed, localized messages, safe
 | No stored quotes or event framework | Version-bound recalculation and small synthetic effect records suffice |
 | No new frontend architecture | Reuse each app's approved transport, forms, schemas and cache patterns |
 
-**Ready for independent design review, not implementation.** All six stories/17 rules/43 ACs/15 alternatives are mapped. Production-only questions must not block unrelated local rendering after contract approval, but any test using a pending provisional rule must be labeled.
+**Revised for final independent engineering review, not approved for implementation.** All six stories/17 rules/43 ACs/15 alternatives remain mapped. Phase 02 is still blocked by final engineering approval, accepted shortage/zero-value simulation policies and an approved executable guest proof/session seam for guest mutation coverage. Production-only questions must not block unrelated local rendering after contract approval, but any test using a pending provisional rule must be labeled.
 
 Implementation gates:
-1. Explicit approval/revision of PR-API-0.1.0-draft (U15), negotiated migration approach and common schemas/errors.
+1. Final independent engineering approval or revision of PR-API-0.1.0-rc.1 (U15), including the recorded baseline provenance, negotiated migration approach and common schemas/errors.
 2. Accept simulation defaults for staff read/warehouse authority, quantity shortages, nonmatching exclusions, conditional fees, uploads and bank access; guest branch requires approved local proof/session seam.
 3. Accept provisional finance/expiry/personalized policy fixtures without calling them PO-approved. Final financial acceptance still blocked by P-16; zero-priced edge remains explicit.
 4. Confirm UI resolutions before dependent UI changes. Confirm bounded upload compatibility with current server deployment before implementing that transport.

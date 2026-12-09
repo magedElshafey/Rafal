@@ -2,9 +2,9 @@
 
 Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-REQ-0.1.0** · 2026-12-08.
 
-**Storefront Phase 00 is complete. Phase 01 is pending shared API contract design and approval. Feature implementation has not started under this request.**
+**Storefront Phase 00 and the Phase 01-C targeted contract revision are complete. Final shared engineering approval is still pending. Feature implementation has not started under this request.**
 
-Phase 01-A review artifact: [shared API contract draft](api-contract.md), **PR-API-0.1.0-draft — PROPOSED — NOT APPROVED FOR IMPLEMENTATION**. Independent review and approval are pending; Phase 02 has not started.
+Phase 01-C review candidate: [shared API contract](api-contract.md), **PR-API-0.1.0-rc.1 — REVISED — AWAITING FINAL ENGINEERING APPROVAL**. It incorporates the supplied Dashboard consumer review and targeted engineering findings, records the unmatched Phase 01-A baseline hash rather than concealing it, and remains unapproved for implementation. Phase 02 has not started.
 
 Partial Returns extends Phase 1 returns to whole orders, individual order lines and subsets of units. Each order can have multiple sequential returns, with only one open at a time. Returns have independent identities/lifecycles; historical paid amounts govern refunds. The requirements cover Storefront, Dashboard, warehouse and backend, not just the customer UI.
 
@@ -13,6 +13,7 @@ Partial Returns extends Phase 1 returns to whole orders, individual order lines 
 | Document | Purpose / authority |
 | --- | --- |
 | [requirements.md](requirements.md) | Canonical cross-project transcription of all source requirements, decisions, examples and appendices. Reuse this version in Dashboard without creating divergent requirements. |
+| [api-contract.md](api-contract.md) | Phase 01-C shared API review candidate `PR-API-0.1.0-rc.1`; revised but awaiting final engineering approval. |
 | [audit-report.md](audit-report.md) | Persistent Storefront audit: observed code, coverage, risks and limitations at `e3658b0`. |
 | [architecture-decisions.md](architecture-decisions.md) | Phase 00 selected technical direction, trade-offs, proposed UX and pending decisions. |
 | [implementation-plan.md](implementation-plan.md) | Ordered Phases 00–09, file-level Storefront plan and verification dependencies. |
@@ -47,7 +48,7 @@ The audit request and Phase 00 instruction were supplied as pasted text. Their r
 
 **Storefront owns the canonical shared requirements.** Dashboard reuses this canonical version. The final-review corrections leave requirements.md byte-for-byte unchanged, including the original R2 VAT example. Its discrepancy with per-line rounding is recorded as pending finance/backend clarification in [architecture-decisions.md](architecture-decisions.md#financial-specification-discrepancy-p-16).
 
-- Exact canonical path: `D:\personal-projects\Rafal\docs\features\partial-returns\requirements.md`
+- Canonical repository-relative path: `docs/features/partial-returns/requirements.md`
 - SHA-256: `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`
 
 ## Bootstrap verification
