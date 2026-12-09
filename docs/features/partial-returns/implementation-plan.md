@@ -2,7 +2,7 @@
 
 Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 
-Phase 00, the Phase 01-D documentation revision and the Phase 01-E acceptance checkpoint are complete. Phases 02–09 remain planned and require their own execution authorization. See the [canonical scope](requirements.md), [decision register](architecture-decisions.md) and [audit evidence](audit-report.md).
+Phase 00, the Phase 01-D documentation revision and the Phase 01-E acceptance checkpoint are complete. Phase 02-A–D was separately authorized and implemented; see [implementation-status.md](implementation-status.md) for executed checks and limitations. Phases 03–09 require their own execution authorization. See the [canonical scope](requirements.md), [decision register](architecture-decisions.md) and [audit evidence](audit-report.md).
 
 ## Ordered execution
 
@@ -25,7 +25,8 @@ Phase 01-D produced [rc.2](api-contract.md). Phase 01-E accepted the exact artif
 
 ### Phase 02: minimal shared simulation and US-160 calculator
 
-Phase 02 requires separate execution authorization. The planned implementation checkpoint is:
+Phase 02 was separately authorized on 2026-12-09. The implemented checkpoint is
+documented in [implementation-status.md](implementation-status.md):
 
 - **Phase 02-A:** Pure authoritative US-160 refund calculator and focused unit tests.
 - **Phase 02-B:** Shared in-memory order and return domain state, quantity accounting and lifecycle invariants.

@@ -26,6 +26,7 @@ function load(relative) {
   } }).outputText;
   vm.runInNewContext(code, {
     module: loaded, exports: loaded.exports, URL, URLSearchParams, FormData, Headers,
+    process: { env: { NODE_ENV: "test" } },
     console: { error() { throw new Error("Unexpected sensitive diagnostic"); } },
     sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (...args) => { calls.push(args); if (failure) throw failure; return Response.json(reply); },

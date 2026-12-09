@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createReturnHttp, returnStaff } from "./partial-returns/http.mjs";
 import { mockCustomerRequest } from "./mock-customer.mjs";
 import { mockHomeContent, mockBannerRecords } from "./mock-home.mjs";
 import { mockCommerceRequest } from "./mock-commerce.mjs";
@@ -8,6 +9,17 @@ import { createMockCatalogue, listMockProducts, mockMarketProduct, mockProductAv
   setMockProductAvailability, mockCountryPrices, setMockSale, mockDashboardProducts, mockDashboardProductDetail } from "./mock-catalogue.mjs";
 
 if (process.env.NODE_ENV === "production") throw new Error("Development mock only.");
+const returnOutcome = process.env.RAFAL_RETURN_PAYMENT_OUTCOME ?? "succeeded";
+if (!["succeeded", "failed", "unknown", "processing"].includes(returnOutcome)) throw new Error("Invalid synthetic return outcome.");
+const partialReturns = createReturnHttp({ outcomes: (_order, record) => returnOutcome === "failed" && record.attempts.length ? "succeeded" : returnOutcome });
+if (process.env.RAFAL_RETURN_TENDER === "cod") {
+  partialReturns.domain.ledger.get("RF-10517").method = { kind: "bank_transfer", provider_label: null, masked_destination: null };
+} else if (process.env.RAFAL_RETURN_TENDER && process.env.RAFAL_RETURN_TENDER !== "online") throw new Error("Invalid synthetic return tender.");
+// IPC exists only when launched explicitly by the local test harness. No HTTP bootstrap.
+if (process.send) process.on("message", message => {
+  if (message?.type === "provision-return-guest") process.send({ type: "return-guest", ...partialReturns.provisionGuest() });
+  if (message?.type === "revoke-return-guest") partialReturns.revokeGuest(message.credential);
+});
 const port = Number(process.env.RAFAL_MOCK_PORT ?? 3111);
 const scenario = process.env.RAFAL_MOCK_UAE_STATUS ?? "live";
 if (!["live", "draft", "paused"].includes(scenario)) throw new Error("Invalid UAE scenario.");
@@ -33,6 +45,7 @@ const staff = new Map([
   [3, { id: 3, name: "No Country Fixture", email: "no-access@example.invalid", roles: ["Super Admin"], country_access: { mode: "specific", country_codes: [] } }],
   [4, { id: 4, name: "Editable Fixture", email: "editable@example.invalid", roles: ["Super Admin"], country_access: { mode: "specific", country_codes: ["SA"] } }],
 ]);
+for (const actor of returnStaff) staff.set(actor.id, { id: actor.id, name: actor.name, email: actor.email, roles: [], country_access: { mode: "specific", country_codes: ["SA"] } });
 const warehouse = { SA: { id: 1, name: "Riyadh fixture warehouse" }, AE: { id: 2, name: "Dubai fixture warehouse" } };
 const orders = new Map(countries.map(({ code, currency }, index) => {
   const order = {
@@ -50,7 +63,7 @@ const orders = new Map(countries.map(({ code, currency }, index) => {
   return [code, order];
 }));
 const pageMeta = (total) => ({ current_page: 1, last_page: 1, per_page: 15, total });
-const permissions = (admin) => admin.id === 2 ? ["countries.manage"] : [];
+const permissions = (admin) => returnStaff.find(actor => actor.id === admin.id)?.permissions ?? (admin.id === 2 ? ["countries.manage"] : []);
 const managed = (country) => ({ ...country, odoo: { has_company: country.code !== "QA", mapping_complete: country.code !== "QA",
   vat_registration_number: country.code === "QA" ? null : "FIXTURE-ONLY", vat_inclusive: country.code === "QA" ? null : true, warning: null } });
 const qatar = { code: "QA", name: { ar: "قطر", en: "Qatar" }, currency: "QAR", currency_decimals: 2,
@@ -79,16 +92,16 @@ async function dashboard(request, url, language, ok, fail) {
   const path = url.pathname;
   if (method === "POST" && path === "/dashboard/auth/login") {
     const form = await readBody(request, "multipart/form-data");
-    const admin = [...staff.values()].find((row) => row.id <= 3 && row.email === form.get("email"));
+    const admin = [...staff.values()].find((row) => (row.id <= 3 || returnStaff.some(actor => actor.id === row.id)) && row.email === form.get("email"));
     if (!admin || form.get("password") !== "rafal-local-only") return fail(401, "invalid-fixture-credentials");
     return ok({ admin, token: `rafal-local-staff-${admin.id}`, roles: admin.roles, permissions: permissions(admin) });
   }
-  const token = /^Bearer rafal-local-staff-([123])$/.exec(request.headers.authorization ?? "");
+  const token = /^Bearer rafal-local-staff-([1235678])$/.exec(request.headers.authorization ?? "");
   const admin = token && staff.get(Number(token[1]));
   if (!admin) return fail(401, "fixture-auth-required");
   const assigned = allowedCountries(admin);
   if (method === "GET" && path === "/dashboard/auth/profile") {
-    return ok({ admin, roles: admin.roles, permissions: permissions(admin), country_access: admin.country_access,
+    return ok({ admin, roles: admin.roles, permissions: permissions(admin), return_access: { read_scope: "none", warehouse_ids: [] }, country_access: admin.country_access,
       assigned_countries: assigned, default_country_code: assigned[0]?.code ?? null });
   }
   if (!assigned.length) return fail(403, "country-access-required");
@@ -185,7 +198,7 @@ async function dashboard(request, url, language, ok, fail) {
   if (staffMatch && !staff.has(staffId)) return fail(404, "fixture-admin-not-found");
   if (method === "GET" && staffMatch) return ok(staff.get(staffId));
   if ((method === "POST" && path === "/dashboard/admins") || (method === "PUT" && staffMatch)) {
-    if (staffMatch && staffId <= 3) return fail(403, "fixture-login-account-read-only");
+    if (staffMatch && (staffId <= 3 || returnStaff.some(actor => actor.id === staffId))) return fail(403, "fixture-login-account-read-only");
     const form = await readBody(request, "multipart/form-data");
     const name = form.get("name"), email = form.get("email");
     const mode = form.get("country_access[mode]");
@@ -244,12 +257,15 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify(body));
   };
   const fail = (status, code) => send(status, { success: false, code, message: code });
-  const ok = (data, meta) => send(200, { success: true, message: "Development fixture", data, ...(meta && { meta }) });
+  const ok = (data, meta) => {
+    const projected = partialReturns.orderList(request, new URL(request.url, "http://127.0.0.1"), data, meta);
+    send(200, { success: true, message: "Development fixture", data: projected.data, ...(projected.meta && { meta: projected.meta }) });
+  };
   if (origin && !origins.has(origin)) return fail(403, "origin-not-allowed");
   if (origin) {
     response.setHeader("Access-Control-Allow-Origin", origin);
-    response.setHeader("Access-Control-Allow-Headers", "Authorization, Default-Language, Accept-Language, X-Locale, Content-Type, X-Country-Code");
-    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, OPTIONS");
+    response.setHeader("Access-Control-Allow-Headers", "Authorization, Default-Language, Accept-Language, X-Locale, Content-Type, X-Country-Code, Idempotency-Key");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
   }
   if (request.method === "OPTIONS") { response.writeHead(204); return response.end(); }
   const url = new URL(request.url, "http://127.0.0.1");
@@ -257,6 +273,7 @@ const server = createServer(async (request, response) => {
   const language = request.headers["x-locale"] ?? request.headers["default-language"] ??
     (acceptLanguage === "en" ? "en" : "ar");
   if (language !== "ar" && language !== "en") return fail(422, "invalid-locale");
+  if (await partialReturns.handle(request, url, response)) return;
   if (url.pathname.startsWith("/dashboard/")) {
     try { return await dashboard(request, url, language, ok, fail); }
     catch { return fail(400, "invalid-fixture-request"); }

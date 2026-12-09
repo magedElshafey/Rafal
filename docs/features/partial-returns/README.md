@@ -4,6 +4,10 @@ Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-R
 
 **Phase 01-E is accepted for local frontend development and simulation.**
 
+Phase 02-A–D implementation and executed verification are recorded in
+[implementation-status.md](implementation-status.md). The shared native HTTP
+simulator now owns the calculator and return lifecycle. Phase 03 UI has not started.
+
 Phase 01-D candidate `PR-API-0.1.0-rc.2` is the accepted local implementation contract. See the [shared API contract](api-contract.md).
 
 ## Phase 01-E acceptance checkpoint
@@ -38,7 +42,9 @@ The audit request and Phase 00 instruction were supplied as pasted text. Their r
 
 ## Boundaries
 
-- Documentation only in this phase; no source/mock/API/configuration/dependency changes, commits, pushes or merges.
+- The original Phase 00 bootstrap was documentation-only. The separately authorized
+  Phase 02 implementation is recorded in implementation-status.md; no commit, push
+  or merge was performed.
 - Extend `src/features/order-returns`; preserve App Router, server-first rendering, existing server/HTTP boundaries and UI primitives.
 - Selected simulation direction: extend the Storefront-owned native Node HTTP server; both frontends consume one shared in-memory order/return state over HTTP. Refresh retains process state; restart persistence is unnecessary.
 - US-160 calculations belong in that simulation and ultimately Laravel, never duplicated in frontend components. No real banking data or live external integrations.
