@@ -2,7 +2,7 @@
 
 Package **PR-DOC-0.1.0** · Shared requirements **PR-REQ-0.1.0** · 2026-12-08.
 
-Phase 00 and the Phase 01-D documentation revision are complete. Phases 02–09 remain planned. See the [canonical scope](requirements.md), [decision register](architecture-decisions.md) and [audit evidence](audit-report.md).
+Phase 00, the Phase 01-D documentation revision and the Phase 01-E acceptance checkpoint are complete. Phases 02–09 remain planned and require their own execution authorization. See the [canonical scope](requirements.md), [decision register](architecture-decisions.md) and [audit evidence](audit-report.md).
 
 ## Ordered execution
 
@@ -14,9 +14,9 @@ Phase 00 and the Phase 01-D documentation revision are complete. Phases 02–09 
 
 ### Phase 01: shared API contract
 
-Phase 01-D produced [rc.2](api-contract.md). Synchronization and engineering acceptance are pending. The [decision register](architecture-decisions.md#accepted-development-only-simulation-policies) records the accepted local defaults.
+Phase 01-D produced [rc.2](api-contract.md). Phase 01-E accepted the exact artifact for local frontend development and simulation. The approved LF-normalized contract hash is `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E`; the canonical requirements hash remains `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`. The [decision register](architecture-decisions.md#accepted-development-only-simulation-policies) records the accepted local defaults. Dashboard synchronization is being completed separately.
 
-- Receive and approve the separately supplied shared contract across Storefront, Dashboard and backend. Do not infer final paths from capability names in this plan.
+- Synchronize the accepted shared contract across Storefront, Dashboard and backend without changing the canonical artifact. Do not infer final paths from capability names in this plan.
 - Resolve order-line identities, eligibility/deadline, available quantities, original paid allocation, separate lifecycle/status labels, return collection/detail, review, receipt, cancellation, refund and legacy representations.
 - Specify quote validity, atomic one-open-return/quantity enforcement, concurrency and duplicate-operation outcomes, unknown gateway reconciliation and safe retry semantics without automatic mutation retries.
 - Specify attachment transport/authorization/limits/retention; guest authorization; COD detail validation/encryption/masking/retention; country/currency and shared-customer ownership boundaries; synthetic integration event semantics.
@@ -24,6 +24,13 @@ Phase 01-D produced [rc.2](api-contract.md). Synchronization and engineering acc
 - Deliver a versioned shared contract, error/status examples and acceptance fixtures traceable to all six stories. Exit only with approval; current singular return API remains observed legacy evidence.
 
 ### Phase 02: minimal shared simulation and US-160 calculator
+
+Phase 02 requires separate execution authorization. The planned implementation checkpoint is:
+
+- **Phase 02-A:** Pure authoritative US-160 refund calculator and focused unit tests.
+- **Phase 02-B:** Shared in-memory order and return domain state, quantity accounting and lifecycle invariants.
+- **Phase 02-C:** Existing Node HTTP mock integration, accepted authorization fixtures, evidence transport and deterministic outcomes.
+- **Phase 02-D:** Contract and integration verification.
 
 - Extend `scripts/storefront-mock.mjs` using native Node HTTP. Consolidate relevant order/return fixtures into one process-owned state consumed by both frontends over HTTP; avoid separate Dashboard and Checkout copies of the same order.
 - Centralize integer minor-unit calculations and explicit rounding. Preserve original paid unit allocations, engraving, discounts, historical VAT and previously refunded amounts. Last-unit reconciliation must never exceed the original paid line amount.

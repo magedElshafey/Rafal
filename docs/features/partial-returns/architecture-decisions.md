@@ -1,8 +1,8 @@
 # Partial Returns — architecture and decision register
 
-Version: PR-DOC-0.1.0 · 2026-12-08 · Phase 00 documentation only.
+Version: PR-DOC-0.1.0 · 2026-12-09 · Phase 01-E acceptance checkpoint.
 
-This records the technical direction selected by the user's Phase 00 engineering review. It supersedes the audit's provisional simulation alternatives for planning. It does **not** finalize the Phase 01 API contract, approve pending business policies or authorize implementation.
+This records the technical direction selected by the user's Phase 00 engineering review and the Phase 01-E acceptance checkpoint. It supersedes the audit's provisional simulation alternatives for planning. It does **not** approve pending production business policies or authorize production implementation.
 
 ## Selected technical decisions
 
@@ -89,6 +89,12 @@ The preserved R2 worked example refunds 378 SAR and states VAT of **49.30 SAR**.
 
 The difference is **0.01 SAR**. Finance/backend must clarify the intended reconciliation between the worked example and explicit calculation rule before treating either as a final shared acceptance value. The **provisional simulation recommendation is per-line half-up rounding**, following US-160; this is not a confirmed specification amendment or authorization to implement the simulation. Preserve both source statements and the original worked example in canonical **PR-REQ-0.1.0**, owned by Storefront. Do not silently adjust a line or its VAT to force the aggregate example to match.
 
+## Phase 01-E acceptance checkpoint
+
+`PR-API-0.1.0-rc.2` is accepted for local frontend development and simulation. The approved LF-normalized SHA-256 is `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E` and the candidate Git blob is `3c91a469d9eaf28c1606caaa154792f6c73c280e`. The canonical `PR-REQ-0.1.0` remains byte-for-byte unchanged and its approved LF-normalized SHA-256 is `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`.
+
+Acceptance is limited to local frontend development and simulation. It is not production backend, Finance, Security or Product Owner approval. Existing local simulation policies are accepted. Production decision owners and pending issues remain unchanged. Dashboard synchronization is being completed separately. Phase 02 implementation requires separate execution authorization.
+
 ## Approval gate
 
-The [rc.2 candidate](api-contract.md) awaits synchronization and engineering acceptance. The local defaults above apply once that gate is complete. Production approvals remain with the decision owners.
+The [rc.2 candidate](api-contract.md) has passed the Phase 01-E local acceptance gate. The local defaults above apply for separately authorized implementation. Production approvals remain with the decision owners.

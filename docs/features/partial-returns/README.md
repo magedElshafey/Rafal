@@ -2,9 +2,15 @@
 
 Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-REQ-0.1.0** · 2026-12-08.
 
-**Phase 01-D is complete. Synchronization and engineering acceptance are pending.**
+**Phase 01-E is accepted for local frontend development and simulation.**
 
-Phase 01-D candidate `PR-API-0.1.0-rc.2` has status **FINAL LOCAL IMPLEMENTATION CANDIDATE — SYNCHRONIZATION AND ENGINEERING ACCEPTANCE PENDING**. See the [shared API contract](api-contract.md).
+Phase 01-D candidate `PR-API-0.1.0-rc.2` is the accepted local implementation contract. See the [shared API contract](api-contract.md).
+
+## Phase 01-E acceptance checkpoint
+
+The exact `PR-API-0.1.0-rc.2` artifact is accepted for local frontend development and simulation. Its approved LF-normalized SHA-256 is `8C3C1F1369F398EE9D69C4E59ED04B27CF1F2F6C0EE257F6B8221E0DEA05291E`; its candidate Git blob is `3c91a469d9eaf28c1606caaa154792f6c73c280e`. The canonical `PR-REQ-0.1.0` remains unchanged and its approved LF-normalized SHA-256 is `92F39314E44314EFCEDA8565D78B0D0D4A254C566205A422B1EB39217E8BB664`.
+
+This acceptance is local engineering authorization only. It is not production backend, Finance, Security or Product Owner approval. Existing local simulation policies are accepted, while all production decision owners and pending issues remain unchanged. Dashboard synchronization is being completed separately. Phase 02 implementation requires separate execution authorization.
 
 Partial Returns extends Phase 1 returns to whole orders, individual order lines and subsets of units. Each order can have multiple sequential returns, with only one open at a time. Returns have independent identities/lifecycles; historical paid amounts govern refunds. The requirements cover Storefront, Dashboard, warehouse and backend, not just the customer UI.
 
