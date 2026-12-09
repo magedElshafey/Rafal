@@ -152,6 +152,55 @@ Detailed TAP reports are in the workstation temporary directory as
 The baseline source snapshot is also temporary and did not reset/switch/modify the
 working tree. The full suite is **not green**; unrelated failures were preserved.
 
+## Phase 02-E stabilization checkpoint
+
+Starting checkpoint: clean `dev` at `a5afd347c9d55d8ec1a1c208cd03f6aa32e1b730`.
+The earlier A–D history above is preserved; that work was subsequently committed
+before this task. Phase 02-E changes remain uncommitted. No Dashboard files,
+application boundaries, dependencies or canonical documents were changed.
+
+| Finding | Verified disposition |
+| --- | --- |
+| INT-01 | Suspected progress bug disproved. RC.2 §3.2 expressly makes both failure and unknown customer `refund_progress=processing`. Definitive failure remains Received, exposes a safe failed attempt to staff, enables F retry and disables reconcile; unknown/processing blocks retry. Added HTTP tests for direct failure and reconciliation-to-failure. No enum or progress policy change. |
+| INT-02 | Suspected sequential quota bug disproved. Attachment changes `return_id` from null to the owning return, so attached historical customer files no longer match the next staged allocation. Added four-photo terminal-return/next-request regression, removal/replay checks and historical binary-access assertions. Old bytes remain in the process-memory accounting. |
+| INT-03 | Confirmed: C2 used insertion order and appended legacy rows. Fixed unified sorting by `created_at DESC, id DESC` before pagination. Tests include equal timestamps, three pages and mixed legacy/new history. |
+| INT-04 | Existing implementation matches the approved local interpretation: StaffReturn has all historical order lines; WarehouseReturn has submitted return lines only. Raw HTTP tests verify those IDs and absence of customer identity, bank/method fields, audit, attempts and submission/review snapshots. No projection expansion or canonical edit. |
+| INT-05 | Confirmed: negotiated S1 allowed a no-permission actor to receive an empty 200 list; now 403 FORBIDDEN. Explicit foreign-warehouse filtering now returns 403 WAREHOUSE_SCOPE_VIOLATION. Legacy approve/reject checked pending state before awaiting the body; a delayed command could overwrite another decision. Recheck authoritative actor and pending state immediately before synchronous commit. A deterministic streamed-body test lets rejection and a new C5 succeed before releasing the old approval, which must return 409 INVALID_TRANSITION. Concurrent receipt/refund, replay authorization, guest-grant, country/order and legacy-open protections pass. |
+| INT-06 | Confirmed: O1 hard-coded Delivered and filtered by that constant after full settlement. O1 now derives Refunded when all units settle, or Completed only after window closure/no open return and collected COD where applicable; fulfillment remains its historical separate field. Status filters use the same projection. Seeded orders explicitly record the existing collected-payment fact. Tests preserve paid money, per-line refunds, fee remainder, partial/full labels, retained shortages/exclusions and UAE execution denial. |
+| INT-07 | No calculator/evidence policy defect confirmed. Added negative fixed-discount rounding residual/tie and irreconcilable-allocation cases; added wrong-condition evidence rejection before receipt commit. Existing low-value, historical-fact, MIME/signature/size, expiry, cap-alert deduplication and no-partial-settlement tests pass unchanged. |
+
+Changed files: `scripts/partial-returns/http.mjs`, `projections.mjs`, `domain.mjs`,
+`tests/partial-returns-http.test.mjs`, `tests/partial-returns-calculator.test.mjs`,
+and this checkpoint. Calculator and evidence implementation files are unchanged.
+
+Executed verification:
+
+- Same focused calculator/domain/HTTP/mock command documented above: **49 passed,
+  0 failed** (10 added tests). Includes actual standalone mock startup and reads.
+- `node node_modules/typescript/bin/tsc --noEmit`: exit 0.
+- `node node_modules/eslint/bin/eslint.js scripts/partial-returns tests/partial-returns-calculator.test.mjs tests/partial-returns-http.test.mjs`: exit 0, no warnings.
+- `git diff --check`: passed. Both canonical LF-normalized hashes still match the
+  accepted values. No production build or broad-suite rerun: application/transport
+  boundaries did not change, and the 69 historical failures remain outside scope.
+- Existing HTTP guest grant/scope/revocation tests reran; browser guest launcher
+  was not rerun because its application transport and fixture mechanism did not change.
+
+Shared integration setup above remains current: `node scripts/storefront-mock.mjs`,
+base `http://127.0.0.1:3111`, country header `X-Country-Code: SA`, manager/warehouse/
+finance IDs 5/6/7, reference order 10517, negative warehouse 8, legacy order 10520.
+Startup-only payment outcome and COD settings, login credentials, loopback CORS
+and process restart/reset behavior are unchanged. No public provisioning or
+payment override endpoint was introduced. The installed Node executable workaround
+above was used for verification.
+
+Integration readiness: ready for Dashboard consumer verification against this
+shared HTTP process. No cross-repository incompatibility requiring a contract
+change was found. INT-04's specific actor definition is the local interpretation;
+the canonical owner can reconcile the broader wording in a future contract revision.
+Changing customer failure progress would likewise require an explicit contract
+revision; consumers must use staff attempts/capabilities to distinguish failure.
+Production approvals and simulation limitations below remain unchanged.
+
 ## Boundaries and next task
 
 No production Finance, Security, PO, Laravel, Odoo or payment acceptance is implied.

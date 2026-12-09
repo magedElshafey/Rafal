@@ -317,7 +317,7 @@ export function referenceOrder({ id = 10517, customer = 901, now = Date.now(), c
   return { order_id: id, order_number: `RF-${id}`, customer_id: customer, order_version: 1, country_code: country, currency,
     original_warehouse_id: country === "SA" ? 1 : 2, delivered_at: delivered,
     window_closes_at: new Date(Date.parse(`${riyadhDate}T00:00:00+03:00`) + 8 * 86400000).toISOString(),
-    fulfillment_status: "delivered", financial_data_status: "available", paid_total: "700.00", paid_vat: "91.30", settlements: [],
+    fulfillment_status: "delivered", payment_collected: true, financial_data_status: "available", paid_total: "700.00", paid_vat: "91.30", settlements: [],
     tender_reference: `synthetic-tender-${id}`, method: { kind: "original_payment", provider_label: "mada", masked_destination: "•••• 0000" },
     lines: [
       { order_line_id: 101, product_id: 31, name: "Synthetic X", image_url: null, variant: null, engraving_text: null, is_personalized: false,

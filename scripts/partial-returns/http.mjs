@@ -125,7 +125,8 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
         else if (operation === "returns" && method === "GET") {
           if (id && legacy.get(Number(id))?.order_id === o.order_id) send(response, d.success(legacyProjection(legacy.get(Number(id)), o, a)));
           else if (id) { r = getReturn(o, id); send(response, d.success(p.detail(o, r, a))); }
-          else send(response, list([...d.records(o).map(r => p.summary(o, r, a)), ...[...legacy.values()].filter(l => l.order_id === o.order_id).map(l => legacyProjection(l, o, a))], url));
+          else send(response, list([...d.records(o).map(r => p.summary(o, r, a)), ...[...legacy.values()].filter(l => l.order_id === o.order_id).map(l => legacyProjection(l, o, a))]
+            .sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at) || y.id - x.id), url));
         } else if (operation === "returns" && method === "POST") {
           const body = await json(request);
           if (id === "quote") {
@@ -175,6 +176,7 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
       }
       demand(a.kind === "staff", 403, "FORBIDDEN");
       if (staffPath && !staffPath[1]) {
+        demand(a.permissions.some(permission => ["returns.manage", "returns.receive", "orders.refund"].includes(permission)), 403, "FORBIDDEN");
         demand(method === "GET", 400, "INVALID_REQUEST");
         checkQuery(url, ["contract", "page", "per_page", "status[]", "order_id", "warehouse_id", "date_from", "date_to", "sort_by", "sort_dir", "view", "q"]);
         const contract = url.searchParams.get("contract");
@@ -198,6 +200,7 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
         }
         if (expected) demand(a.permissions.includes("returns.receive") && a.warehouses.includes(Number(url.searchParams.get("warehouse_id"))), 403, "WAREHOUSE_SCOPE_VIOLATION");
         demand(a.countries.includes(a.country), 403, "FORBIDDEN");
+        if (p.warehouseOnly(a) && url.searchParams.has("warehouse_id")) demand(a.warehouses.includes(Number(url.searchParams.get("warehouse_id"))), 403, "WAREHOUSE_SCOPE_VIOLATION");
         const statuses = url.searchParams.getAll("status[]");
         demand(statuses.every(s => ["requested", "approved", "partially_approved", "received", "refunded", "rejected", "cancelled"].includes(s)), 400, "INVALID_REQUEST", "status[]");
         for (const field of ["order_id", "warehouse_id"]) if (url.searchParams.has(field)) demand(/^[1-9]\d*$/.test(url.searchParams.get(field)), 400, "INVALID_REQUEST", field);
@@ -245,6 +248,9 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
         else if (["approve", "reject"].includes(action) && method === "POST") {
           d.authorize(o, a, "returns.manage"); demand(legacyRecord.status === "pending", 409, "INVALID_TRANSITION");
           const body = await json(request); fields(body, ["decision_note"]); demand(textValid(body.decision_note, 250, action === "reject"), 400, "INVALID_REQUEST", "decision_note");
+          // Body I/O yields authority: recheck immediately before the synchronous commit.
+          d.authorize(o, actor(request), "returns.manage");
+          demand(legacyRecord.status === "pending", 409, "INVALID_TRANSITION");
           legacyRecord.status = action === "approve" ? "approved" : "rejected"; legacyRecord.decision_note = body.decision_note;
           legacyRecord.decided_at = legacyRecord.updated_at = d.stamp(); legacyRecord.decided_by_admin = { id: a.id, name: a.name, email: a.email };
           o.legacy_active = action === "approve"; o.order_version++;
@@ -299,7 +305,7 @@ export function createReturnHttp({ now = () => Date.now(), orders, outcomes, rec
     if (dashboard && (!a.permissions?.some(p => ["returns.manage", "orders.refund"].includes(p)))) return { data: original, meta };
     const additions = [...d.ledger.values()].filter(o => o.country_code === a.country && (dashboard || o.customer_id === a.id) &&
       (!url.searchParams.has("country_code") || url.searchParams.get("country_code") === o.country_code) &&
-      (!url.searchParams.has("status") || url.searchParams.get("status") === "delivered") &&
+      (!url.searchParams.has("status") || url.searchParams.get("status") === p.order(o, dashboard).status) &&
       (!url.searchParams.has("status[]") || url.searchParams.getAll("status[]").includes("completed")) &&
       (!url.searchParams.has("warehouse_id") || Number(url.searchParams.get("warehouse_id")) === o.original_warehouse_id) &&
       (!url.searchParams.has("payment_status") || url.searchParams.get("payment_status") === "paid") &&

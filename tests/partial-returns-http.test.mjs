@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { spawn } from "node:child_process";
@@ -23,11 +23,11 @@ async function harness(t, options = {}) {
   const context = async () => (await request("/orders/RF-10517/return-context")).body.data;
   async function detail(id) { return (await request(`/orders/RF-10517/returns/${id}`)).body.data; }
   const versions = r => ({ expected_order_version: r.order_version, expected_return_version: r.version });
-  async function create(quantity = 2) {
+  async function create(quantity = 2, evidenceIds = []) {
     const c = await context(), lines = [{ order_line_id: 101, quantity, reason_code: "no_longer_needed" }];
     const q = await request("/orders/RF-10517/returns/quote", { body: { expected_order_version: c.order_version, lines } });
     assert.equal(q.status, 200, JSON.stringify(q.body));
-    const body = { expected_order_version: c.order_version, quote_token: q.body.data.quote_token, lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })), bank_details: null };
+    const body = { expected_order_version: c.order_version, quote_token: q.body.data.quote_token, lines: lines.map(l => ({ ...l, note: null, evidence_ids: evidenceIds })), bank_details: null };
     const result = await request("/orders/RF-10517/returns", { body }); assert.equal(result.status, 201, JSON.stringify(result.body));
     return detail(result.body.data.return_id);
   }
@@ -46,7 +46,7 @@ async function harness(t, options = {}) {
     assert.equal(q.status, 200, JSON.stringify(q.body));
     delete body.stage; return { ...body, quote_token: q.body.data.quote_token, transfer_record: null };
   }
-  return { service, request, context, detail, versions, create, approve, receive, refundBody };
+  return { service, request, context, detail, versions, create, approve, receive, refundBody, base, server };
 }
 test("HTTP customer/staff share one ledger through partial approval, shortage, settlement and sequential return", async t => {
   const h = await harness(t); let r = await h.create(4); r = await h.approve(r, 3); r = await h.receive(r, 2);
@@ -158,6 +158,10 @@ test("nonmatching receipt requires bound warehouse evidence and condition exclus
   const form = pngForm({ purpose: "warehouse_receipt", return_id: String(r.id), condition: "nonmatching" });
   const upload = await h.request("/orders/RF-10517/return-evidence", { actor: "staff-6", body: form }); assert.equal(upload.status, 201);
   const receipt = { ...h.versions(r), lines: [{ order_line_id: 101, sellable_quantity: 0, damaged_quantity: 0, nonmatching_quantity: 1, evidence: [{ condition: "nonmatching", evidence_ids: [upload.body.data.id], note: "Synthetic nonmatching item" }] }], note: null };
+  const wrongCondition = structuredClone(receipt);
+  Object.assign(wrongCondition.lines[0], { damaged_quantity: 1, nonmatching_quantity: 0 }); wrongCondition.lines[0].evidence[0].condition = "damaged";
+  assert.equal((await h.request(`/dashboard/return-requests/${r.id}/receipt`, { actor: "staff-6", body: wrongCondition })).body.code, "INVALID_ATTACHMENT");
+  assert.equal((await h.detail(r.id)).status, "approved"); assert.equal(h.service.domain.effects.filter(e => e.kind === "odoo_return_receipt").length, 0);
   assert.equal((await h.request(`/dashboard/return-requests/${r.id}/receipt`, { actor: "staff-6", body: receipt })).status, 200);
   const received = await h.detail(r.id);
   assert.equal((await h.request(`/orders/RF-10517/return-evidence/${upload.body.data.id}`)).status, 404);
@@ -241,4 +245,136 @@ test("staged evidence expiry, delete replay and line-addressable unknown-field v
   const c = await h.context();
   const invalid = await h.request("/orders/RF-10517/returns/quote", { body: { expected_order_version: c.order_version, lines: [{ order_line_id: 101, quantity: 1, reason_code: "no_longer_needed", amount: "1.00" }] } });
   assert.equal(invalid.status, 400); assert.equal(invalid.body.field_errors[0].path, "lines.0.amount");
+});
+
+for (const initial of ["failed", "unknown", "processing"]) test(`INT-01 ${initial}: safe progress, authoritative attempts and retry after failure reconciliation`, async t => {
+  const h = await harness(t, { outcomes: () => initial, reconcile: () => "failed" });
+  let r = await h.receive(await h.approve(await h.create()));
+  const execution = await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body: await h.refundBody(r) });
+  assert.equal(execution.status, initial === "failed" ? 502 : 202);
+  const readStaff = async () => (await h.request(`/dashboard/return-requests/${r.id}?contract=partial_returns_v1`, { actor: "staff-7" })).body.data;
+  let staff = await readStaff();
+  assert.equal(staff.attempts[0].status, initial);
+  assert.equal(staff.staff_capabilities.can_execute_refund, initial === "failed");
+  assert.equal(staff.staff_capabilities.can_reconcile, initial !== "failed");
+  if (initial !== "failed") {
+    r = await h.detail(r.id);
+    assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund-attempts/${staff.attempts[0].id}/reconcile`, { actor: "staff-7", body: h.versions(r) })).status, 200);
+  }
+  staff = await readStaff(); r = await h.detail(r.id);
+  assert.equal(staff.attempts[0].status, "failed"); assert.equal(staff.staff_capabilities.can_execute_refund, true);
+  assert.equal(staff.staff_capabilities.can_reconcile, false); assert.equal(r.refund_progress, "processing"); // RC.2 §3.2 explicitly requires this.
+  assert.equal(r.status, "received"); assert.equal(r.refund, null); assert.equal(r.attempts, undefined);
+  assert.ok(!JSON.stringify(r).includes("REFUND_FAILED")); assert.equal(h.service.domain.ledger.get(r.order_number).settlements.length, 0);
+});
+
+test("INT-02 historical attached photos do not consume the next request quota or disappear", async t => {
+  const h = await harness(t), ids = [];
+  for (let i = 0; i < 4; i++) ids.push((await h.request("/orders/RF-10517/return-evidence", { body: pngForm() })).body.data.id);
+  const r = await h.create(1, ids);
+  assert.equal((await h.request(`/orders/RF-10517/returns/${r.id}/cancel`, { body: h.versions(r) })).status, 200);
+  const next = [];
+  for (let i = 0; i < 4; i++) {
+    const upload = await h.request("/orders/RF-10517/return-evidence", { body: pngForm() }); assert.equal(upload.status, 201); next.push(upload.body.data.id);
+  }
+  assert.equal((await h.request("/orders/RF-10517/return-evidence", { body: pngForm() })).status, 422);
+  const key = randomUUID();
+  for (let i = 0; i < 2; i++) assert.equal((await h.request(`/orders/RF-10517/return-evidence/${next[0]}`, { method: "DELETE", key })).status, 200);
+  assert.equal((await h.request("/orders/RF-10517/return-evidence", { body: pngForm() })).status, 201);
+  for (const id of ids) assert.equal((await h.request(`/orders/RF-10517/return-evidence/${id}/content`)).status, 200);
+  assert.equal([...h.service.evidence.files.values()].filter(f => f.bytes).length, 8); // Old bytes still count toward process memory.
+});
+
+test("INT-03 customer history sorts before pagination, including equal timestamps and legacy records", async t => {
+  let clock = Date.now(); const h = await harness(t, { now: () => clock }), ids = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await h.create(1); ids.push(r.id);
+    assert.equal((await h.request(`/orders/RF-10517/returns/${r.id}/cancel`, { body: h.versions(r) })).status, 200);
+    if (i === 1) clock += 1000;
+  }
+  for (let page = 1; page <= 3; page++) {
+    const result = await h.request(`/orders/RF-10517/returns?page=${page}&per_page=1`);
+    assert.equal(result.body.data[0].id, ids[3 - page]); assert.equal(result.body.meta.total, 3);
+  }
+  await h.request("/dashboard/return-requests/91/reject", { actor: "staff-5", body: { decision_note: "Synthetic rejection" } });
+  const c = (await h.request("/orders/RF-10520/return-context")).body.data;
+  const lines = [{ order_line_id: 101, quantity: 1, reason_code: "no_longer_needed" }];
+  const q = await h.request("/orders/RF-10520/returns/quote", { body: { expected_order_version: c.order_version, lines } });
+  assert.equal((await h.request("/orders/RF-10520/returns", { body: { expected_order_version: c.order_version, quote_token: q.body.data.quote_token, bank_details: null, lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })) } })).status, 201);
+  assert.deepEqual((await h.request("/orders/RF-10520/returns")).body.data.map(r => r.contract_kind), ["partial_returns_v1", "legacy_return_v0"]);
+});
+
+test("INT-04/05 raw actor projections, negotiated list permissions and replay scope", async t => {
+  const h = await harness(t), r = await h.approve(await h.create());
+  const path = `/dashboard/return-requests/${r.id}?contract=partial_returns_v1`;
+  const manager = (await h.request(path, { actor: "staff-5" })).body.data;
+  const warehouse = (await h.request(path, { actor: "staff-6" })).body.data;
+  assert.deepEqual(manager.order_lines.map(l => l.order_line_id), [101, 102]);
+  assert.deepEqual(warehouse.order_lines.map(l => l.order_line_id), [101]);
+  for (const key of ["customer", "bank_details", "method", "audit", "attempts", "submission_estimate", "review_estimate"]) assert.equal(warehouse[key], undefined);
+  assert.equal((await h.request("/dashboard/return-requests?contract=partial_returns_v1", { actor: "staff-1" })).status, 403);
+  assert.equal((await h.request("/dashboard/return-requests?contract=partial_returns_v1&warehouse_id=2", { actor: "staff-6" })).body.code, "WAREHOUSE_SCOPE_VIOLATION");
+  assert.equal((await h.request(path, { actor: "staff-6", country: "AE" })).status, 403);
+  assert.equal((await h.request(`/orders/RF-10520/returns/${r.id}`)).status, 404);
+  const guest = h.service.provisionGuest();
+  assert.equal((await h.request(`/orders/${guest.order_number}/returns`, { headers: { Authorization: "", "X-Rafal-Return-Fixture-Session": guest.credential } })).status, 401);
+  const body = { ...h.versions(r), lines: [{ order_line_id: 101, sellable_quantity: 2, damaged_quantity: 0, nonmatching_quantity: 0, evidence: [] }], note: null }, key = randomUUID();
+  const receiptPath = `/dashboard/return-requests/${r.id}/receipt`;
+  const responses = await Promise.all([h.request(receiptPath, { actor: "staff-6", body, key }), h.request(receiptPath, { actor: "staff-6", body, key })]);
+  assert.deepEqual(responses[0].body, responses[1].body); assert.equal(responses[0].status, 200);
+  assert.equal((await h.request(receiptPath, { actor: "staff-8", body, key })).status, 403);
+  const received = await h.detail(r.id), refund = await h.refundBody(received);
+  const refunds = await Promise.all([1, 2].map(() => h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body: refund })));
+  assert.deepEqual(refunds.map(x => x.status).sort(), [200, 409]);
+  assert.equal(h.service.domain.ledger.get(r.order_number).settlements.length, 1);
+  assert.equal(h.service.domain.effects.filter(e => e.kind === "odoo_return_receipt").length, 1);
+});
+
+test("INT-05 a legacy decision waiting on its body cannot overwrite a winning rejection and new return", async t => {
+  const h = await harness(t), body = JSON.stringify({ decision_note: null });
+  const arrived = once(h.server, "request");
+  const delayed = httpRequest(`${h.base}/dashboard/return-requests/91/approve`, { method: "POST", headers: { Authorization: "Bearer rafal-local-staff-5", "X-Country-Code": "SA", "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } });
+  const result = new Promise((resolve, reject) => { delayed.on("response", response => { response.resume(); response.on("end", () => resolve(response.statusCode)); }); delayed.on("error", reject); });
+  delayed.flushHeaders(); await arrived;
+  assert.equal((await h.request("/dashboard/return-requests/91/reject", { actor: "staff-5", body: { decision_note: "Winning rejection" } })).status, 200);
+  const c = (await h.request("/orders/RF-10520/return-context")).body.data, lines = [{ order_line_id: 101, quantity: 1, reason_code: "no_longer_needed" }];
+  const q = await h.request("/orders/RF-10520/returns/quote", { body: { expected_order_version: c.order_version, lines } });
+  const created = await h.request("/orders/RF-10520/returns", { body: { expected_order_version: c.order_version, quote_token: q.body.data.quote_token, bank_details: null, lines: lines.map(l => ({ ...l, note: null, evidence_ids: [] })) } });
+  assert.equal(created.status, 201);
+  delayed.end(body); assert.equal(await result, 409);
+  assert.equal((await h.request("/dashboard/return-requests/91", { actor: "staff-5" })).body.data.status, "rejected");
+  assert.equal(h.service.domain.ledger.get("RF-10520").legacy_active, false);
+});
+
+test("INT-06 fully settled products yield Refunded order with historical money and separate fulfillment", async t => {
+  const o = referenceOrder(); o.lines = [o.lines[0]]; o.paid_total = "430.00"; o.paid_vat = "56.09";
+  const h = await harness(t, { orders: [o] });
+  assert.equal((await h.request("/orders/RF-10517")).body.data.return_summary.label, "none");
+  const r = await h.receive(await h.approve(await h.create(5)));
+  assert.equal((await h.request("/orders/RF-10517")).body.data.status, "delivered");
+  assert.equal((await h.request("/orders/RF-10517")).body.data.return_summary.label, "processing");
+  assert.equal((await h.request(`/dashboard/return-requests/${r.id}/refund`, { actor: "staff-7", body: await h.refundBody(r) })).status, 200);
+  for (const [path, actor] of [["/orders/RF-10517", "customer-901"], ["/dashboard/orders/10517", "staff-5"]]) {
+    const order = (await h.request(path, { actor })).body.data;
+    assert.equal(order.status, "refunded"); assert.equal(order.return_summary.label, "full");
+    assert.equal(order.money.total, "430.00"); assert.equal(order.return_summary.refunded_total, "405.00");
+    assert.equal(order.return_lines[0].refunded_quantity, 5); assert.equal(order.return_lines[0].refunded_amount, "405.00");
+  }
+  assert.equal((await h.context()).fulfillment_status, "delivered");
+  assert.equal((await h.context()).remaining_paid, "25.00");
+  const headers = { authorization: "Bearer rafal-local-staff-5", "x-country-code": "SA" };
+  const filtered = status => h.service.orderList({ method: "GET", headers }, new URL(`${h.base}/dashboard/orders?status=${status}`), [], { per_page: 15 }).data;
+  assert.ok(filtered("refunded").some(order => order.id === 10517));
+  assert.ok(!filtered("delivered").some(order => order.id === 10517));
+});
+
+test("INT-06 completion requires closed window/no open return and collected COD; UAE execution stays unavailable", async t => {
+  let clock = Date.now(); const o = referenceOrder({ now: clock });
+  o.method = { kind: "bank_transfer", provider_label: null, masked_destination: null }; o.payment_collected = false;
+  const h = await harness(t, { now: () => clock, orders: [o] }); clock = Date.parse(o.window_closes_at);
+  assert.equal((await h.request("/orders/RF-10517")).body.data.status, "delivered");
+  h.service.domain.ledger.get(o.order_number).payment_collected = true;
+  assert.equal((await h.request("/orders/RF-10517")).body.data.status, "completed");
+  const ae = referenceOrder({ id: 10518, customer: 902, country: "AE", currency: "AED" }); h.service.domain.ledger.set(ae.order_number, ae);
+  assert.equal((await h.request("/dashboard/orders/10518", { actor: "staff-7", country: "AE" })).status, 403);
 });

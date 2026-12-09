@@ -32,6 +32,12 @@ test("historical discount allocation, deterministic ties, percentage and exact d
   for (const value of [1.1, "1.001", "-1.00", null]) assert.throws(() => minor(value));
   assert.throws(() => allocateFixedDiscount(["1.00"], "2.00"));
 });
+
+test("INT-07 fixed remainder subtraction respects immutable ties and fails closed when irreconcilable", () => {
+  assert.deepEqual(allocateFixedDiscount(["0.01", "0.01", "0.01"], "0.02"), ["0.00", "0.01", "0.01"]);
+  assert.deepEqual(allocateFixedDiscount(["0.00", "0.00"], "0.00"), ["0.00", "0.00"]);
+  assert.throws(() => allocateFixedDiscount(Array(10).fill("0.01"), "0.05"), { code: "HISTORICAL_FINANCIAL_DATA_UNAVAILABLE" });
+});
 function smallOrder(paid, n) {
   const order = financialOrder();
   order.lines = [{ ...order.lines[0], purchased_quantity: n, delivered_quantity: n, unit_price: paid, allocated_discount: money(minor(paid) * BigInt(n - 1)), paid_line_amount: paid }];

@@ -60,12 +60,16 @@ export function createProjections(d) {
   }
   function order(o, dashboard = false) {
     const summary = aggregate(o);
+    const fullyDelivered = o.lines.every(l => l.delivered_quantity === l.purchased_quantity);
+    const lifecycle = summary.label === "full" ? "refunded" : fullyDelivered && !summary.open_return_id &&
+      o.window_closes_at && d.now() >= Date.parse(o.window_closes_at) &&
+      (o.method.kind !== "bank_transfer" || o.payment_collected === true) ? "completed" : o.fulfillment_status;
     const subtotal = o.lines.reduce((n, l) => n + minor(l.unit_price) * BigInt(l.purchased_quantity), 0n);
     const discounts = o.lines.reduce((n, l) => n + minor(l.allocated_discount), 0n);
     const personalization = o.lines.reduce((n, l) => n + minor(l.engraving_unit_amount) * BigInt(l.purchased_quantity), 0n);
     // Original invoice VAT is a placement fact; refund per-line VAT cannot rewrite it (P-16).
     const vat = minor(o.paid_vat);
-    const base = { id: o.order_id, country_code: o.country_code, order_number: o.order_number, display_number: `#${o.order_number}`, status: "delivered", customer_status: "completed", requires_verification: false,
+    const base = { id: o.order_id, country_code: o.country_code, order_number: o.order_number, display_number: `#${o.order_number}`, status: lifecycle, customer_status: "completed", requires_verification: false,
       placed_at: o.delivered_at, items: o.lines.map(l => ({ id: l.order_line_id, product_id: l.product_id, product_name: l.name, variant_sku: `TEST-${l.order_line_id}`, variant_attributes: {}, quantity: l.purchased_quantity, unit_price: l.unit_price, discount_amount: l.allocated_discount, line_total: l.paid_line_amount })),
       gift: null, shipping_address: { recipient_name: "Synthetic buyer", recipient_phone: "", city: null, district: "Synthetic district", street_details: "Synthetic address" }, shipping_method: null,
       money: { subtotal: money(subtotal), discount_total: money(discounts), shipping_fee: o.fees.shipping.amount, personalization_total: money(personalization), gift_wrap_fee: o.fees.gift_wrap.amount,
