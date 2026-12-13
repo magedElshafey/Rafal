@@ -109,3 +109,18 @@ test("alternates use directory languages while preserving the current canonical"
   assert.equal(result.canonical, "/kw-ar/blog");
   assert.deepEqual(Object.entries(result.languages), [["ar-KW", "/kw-ar/blog"]]);
 });
+
+test("catalogue price bounds are committed together without rounding KWD or dropping zero", () => {
+  const { parseCataloguePriceRange: parse, parseCatalogueListingSearchParams: parseUrl } = load("src/features/products/utils/catalogue-listing-search-params");
+  for (const [min, max] of [["300", "100"], ["-1", ""], ["", "NaN"], ["1.2.3", "2"]]) {
+    assert.equal(parse(min, max), null);
+    const { filters } = parseUrl(new URLSearchParams({ min_price: min, max_price: max, on_discount: "true" }));
+    assert.equal(filters.minPrice, undefined);
+    assert.equal(filters.maxPrice, undefined);
+    assert.equal(filters.onDiscount, true);
+  }
+  for (const [min, max, lower, upper] of [["0", "0", 0, 0], ["", "9.875", undefined, 9.875], ["0.001", "", 0.001, undefined]]) {
+    assert.equal(parse(min, max).minPrice, lower);
+    assert.equal(parse(min, max).maxPrice, upper);
+  }
+});

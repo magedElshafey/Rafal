@@ -27,11 +27,17 @@ export async function HomeBannerCarousel({
     getTranslations("Home.hero"),
     getLocale(),
   ]);
-  const slides = banners.map((banner, index) => renderBanner(
-    banner,
-    index,
-    banner.title.trim() || t("slideLabel", { current: index + 1, total: banners.length }),
-  ));
+  const slides = banners.map((banner, index) => {
+    const title = banner.title.trim();
+    let label = title || t("slideLabel", { current: index + 1, total: banners.length });
+    if (banner.href) {
+      const product = banner.href.startsWith("/products/");
+      label = title && !/^banner$/i.test(title)
+        ? t(product ? "productOffer" : "categoryOffer", { title })
+        : t(product ? "viewProduct" : "viewCategory");
+    }
+    return renderBanner(banner, index, label);
+  });
 
   if (banners.length === 1) return slides[0];
 

@@ -80,7 +80,7 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
   }
 
   return <>
-    <LocationSelector ref={trigger} city={city?.name ?? copy.selectCity} deliveryLabel={copy.deliveryLabel}
+    <LocationSelector ref={trigger} city={city?.name ?? t("changeMarket")} deliveryLabel={copy.deliveryLabel}
       accessibilityLabel={copy.changeLocation} flag={<CountryFlag country={route.country} />}
       aria-haspopup="dialog" aria-expanded={open || confirmingCountry !== null} onClick={() => {
         setCountry(route.country);
@@ -88,13 +88,13 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
         setFailed(false);
         setOpen(true);
       }} />
-    {open && confirmingCountry === null && <CityPickerDialog cities={cities.data ?? []}
+    {open && confirmingCountry === null && <CityPickerDialog cities={cities.isError ? [] : cities.data ?? []}
       getOptionLabel={option => cityOptionLabel(option, cities.data ?? [])}
       isOpen isLoading={cities.isPending} selectedCityId={cityId} onClose={close}
       selectionDisabled={saving}
       onSelect={(item) => setCityId(item.id)} selectLabel={t("city")}
-      copy={{ title: t("title"), description: t("description"), loading: copy.loading,
-        empty: cities.isError ? t("error") : copy.empty, close: copy.close, searchLabel: copy.searchLabel,
+      copy={{ title: t("title"), description: t("chooseMarket"), loading: copy.loading,
+        empty: cities.isError ? t("directoryError") : t("noDeliveryCities"), close: copy.close, searchLabel: copy.searchLabel,
         searchPlaceholder: copy.selectCity, searchNoResults: copy.searchNoResults }}
       controls={<fieldset className="mb-4">
         <legend className="mb-3 type-caption">{t("country")}</legend>

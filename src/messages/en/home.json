@@ -11,6 +11,10 @@
     "retrying": "Trying again"
   },
   "hero": {
+    "productOffer": "View featured product: {title}",
+    "categoryOffer": "Browse featured category: {title}",
+    "viewProduct": "View featured product",
+    "viewCategory": "Browse featured category",
     "carouselLabel": "Featured offers",
     "paginationLabel": "Choose an offer",
     "goToSlide": "Go to offer {number}",

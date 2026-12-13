@@ -57,7 +57,7 @@ export async function ShopByDepartmentSection({
                 >
                   <DepartmentCard
                     href={`/categories/${category.slug}`}
-                    imageAlt={category.name}
+                    imageAlt=""
                     imageUrl={category.imageUrl}
                     title={category.name}
                   />

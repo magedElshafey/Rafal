@@ -2,13 +2,10 @@
 
 import {
   useCallback,
-  useEffect,
   useId,
   useMemo,
-  useRef,
   useState,
   useTransition,
-  type KeyboardEvent,
 } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { Locale } from "next-intl";
@@ -34,10 +31,10 @@ import type {
   PaginatedListingProducts,
 } from "@/features/products/types/product-listing.types";
 import {
+  parseCataloguePriceRange,
   type CatalogueListingSearchUpdate,
   updateCatalogueListingSearchParams,
 } from "@/features/products/utils/catalogue-listing-search-params";
-import { isListingPriceRangeValid } from "@/features/products/utils/listing-price-range";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +51,8 @@ export type CatalogueProductListingCopy = {
   filters: {
     additional: string;
     invalidPriceRange: string;
+    applyPrice: string;
+    clearPrice: string;
     maxPrice: string;
     minPrice: string;
     newArrival: string;
@@ -77,7 +76,7 @@ type Props = {
   cityId: number | null;
   copy: CatalogueProductListingCopy;
   filters: CatalogueProductFilters;
-  listing: PaginatedListingProducts | null;
+  listing: PaginatedListingProducts;
   locale: Locale;
   search?: string;
   sort: CatalogueListingSort;
@@ -97,177 +96,44 @@ type CatalogueFiltersProps = {
 
 type PriceRangeFiltersProps = {
   copy: CatalogueProductListingCopy["filters"];
-  filters: Pick<CatalogueProductFilters, "maxPrice" | "minPrice">;
   onChange: (
     updates: Pick<CatalogueProductFilters, "maxPrice" | "minPrice">,
   ) => void;
 };
 
-const priceCommitDelayMs = 400;
-
-function formatPriceDraft(value: number | undefined): string {
-  return value === undefined ? "" : String(value);
-}
-
-function parsePriceDraft(value: string): number | undefined | null {
-  if (value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-}
-
-function PriceRangeFilters({
-  copy,
-  filters,
-  onChange,
-}: PriceRangeFiltersProps) {
+function PriceRangeFilters({ copy, onChange }: PriceRangeFiltersProps) {
+  const params = useSearchParams();
   const errorId = useId();
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [minDraft, setMinDraft] = useState(() =>
-    formatPriceDraft(filters.minPrice),
-  );
-  const [maxDraft, setMaxDraft] = useState(() =>
-    formatPriceDraft(filters.maxPrice),
-  );
-  const [minDraftIsInvalid, setMinDraftIsInvalid] = useState(false);
-  const [maxDraftIsInvalid, setMaxDraftIsInvalid] = useState(false);
-
-  const cancelPendingCommit = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = null;
-  }, []);
-
-  const commit = (resetInvalid = false) => {
-    cancelPendingCommit();
-    const minPrice = parsePriceDraft(minDraft);
-    const maxPrice = parsePriceDraft(maxDraft);
-
-    if (
-      minDraftIsInvalid ||
-      maxDraftIsInvalid ||
-      minPrice === null ||
-      maxPrice === null
-    ) {
-      if (resetInvalid) {
-        setMinDraft(formatPriceDraft(filters.minPrice));
-        setMaxDraft(formatPriceDraft(filters.maxPrice));
-        setMinDraftIsInvalid(false);
-        setMaxDraftIsInvalid(false);
-      }
-      return;
-    }
-
-    if (minPrice === filters.minPrice && maxPrice === filters.maxPrice) return;
-    onChange({ maxPrice, minPrice });
-  };
-
-  useEffect(() => {
-    cancelPendingCommit();
-    const minPrice = parsePriceDraft(minDraft);
-    const maxPrice = parsePriceDraft(maxDraft);
-    if (
-      minDraftIsInvalid ||
-      maxDraftIsInvalid ||
-      minPrice === null ||
-      maxPrice === null
-    ) {
-      return;
-    }
-    if (minPrice === filters.minPrice && maxPrice === filters.maxPrice) return;
-
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      onChange({ maxPrice, minPrice });
-    }, priceCommitDelayMs);
-
-    return cancelPendingCommit;
-  }, [
-    cancelPendingCommit,
-    filters.maxPrice,
-    filters.minPrice,
-    maxDraftIsInvalid,
-    maxDraft,
-    minDraftIsInvalid,
-    minDraft,
-    onChange,
-  ]);
-
-  const parsedMin = parsePriceDraft(minDraft);
-  const parsedMax = parsePriceDraft(maxDraft);
-  const rangeIsInvalid =
-    !minDraftIsInvalid &&
-    !maxDraftIsInvalid &&
-    parsedMin !== null &&
-    parsedMax !== null &&
-    parsedMin !== undefined &&
-    parsedMax !== undefined &&
-    parsedMin > parsedMax;
-  const handleEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    commit();
-  };
-
+  const [minDraft, setMinDraft] = useState(params.get("min_price") ?? "");
+  const [maxDraft, setMaxDraft] = useState(params.get("max_price") ?? "");
+  const range = parseCataloguePriceRange(minDraft, maxDraft);
   return (
-    <fieldset>
-      <legend className="text-h4 font-medium">{copy.priceRange}</legend>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <input
-          aria-label={copy.minPrice}
-          aria-describedby={rangeIsInvalid ? errorId : undefined}
-          aria-invalid={rangeIsInvalid || undefined}
-          className={cn(
-            "h-11 min-w-0 rounded-md border border-border px-3 type-body outline-none focus:border-gold-500",
-            rangeIsInvalid && "border-destructive",
-          )}
-          inputMode="decimal"
-          min="0"
-          placeholder={copy.minPrice}
-          step="any"
-          type="number"
-          value={minDraft}
-          onBlur={() => commit(true)}
-          onChange={(event) => {
-            setMinDraft(event.target.value);
-            setMinDraftIsInvalid(
-              event.target.validity.badInput ||
-                event.target.validity.rangeUnderflow,
-            );
-          }}
-          onKeyDown={handleEnter}
-        />
-        <input
-          aria-label={copy.maxPrice}
-          aria-describedby={rangeIsInvalid ? errorId : undefined}
-          aria-invalid={rangeIsInvalid || undefined}
-          className={cn(
-            "h-11 min-w-0 rounded-md border border-border px-3 type-body outline-none focus:border-gold-500",
-            rangeIsInvalid && "border-destructive",
-          )}
-          inputMode="decimal"
-          min="0"
-          placeholder={copy.maxPrice}
-          step="any"
-          type="number"
-          value={maxDraft}
-          onBlur={() => commit(true)}
-          onChange={(event) => {
-            setMaxDraft(event.target.value);
-            setMaxDraftIsInvalid(
-              event.target.validity.badInput ||
-                event.target.validity.rangeUnderflow,
-            );
-          }}
-          onKeyDown={handleEnter}
-        />
-      </div>
-      <FieldFeedback
-          id={errorId}
-          className="mt-2"
-          role="alert"
-         reserve={[copy.invalidPriceRange]}>
-            {rangeIsInvalid ? copy.invalidPriceRange : null}
-          </FieldFeedback>
-    </fieldset>
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (range) onChange(range);
+    }}>
+      <fieldset>
+        <legend className="text-h4 font-medium">{copy.priceRange}</legend>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {[{ label: copy.minPrice, value: minDraft, set: setMinDraft },
+            { label: copy.maxPrice, value: maxDraft, set: setMaxDraft }].map(({ label, value, set }) => (
+            <input key={label} aria-label={label} aria-invalid={!range || undefined}
+              aria-describedby={!range ? errorId : undefined}
+              className={cn("h-11 min-w-0 rounded-md border border-border px-3 type-body focus-visible:ring-2 focus-visible:ring-ring", !range && "border-destructive")}
+              inputMode="decimal" placeholder={label} value={value} onChange={event => set(event.target.value)} />
+          ))}
+        </div>
+        {!range && <FieldFeedback id={errorId} role="alert">{copy.invalidPriceRange}</FieldFeedback>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="submit" variant="outline" disabled={!range}>{copy.applyPrice}</Button>
+          <Button type="button" variant="ghost" onClick={() => {
+            setMinDraft("");
+            setMaxDraft("");
+            onChange({ minPrice: undefined, maxPrice: undefined });
+          }}>{copy.clearPrice}</Button>
+        </div>
+      </fieldset>
+    </form>
   );
 }
 
@@ -316,7 +182,6 @@ function CatalogueFilters({
       <PriceRangeFilters
         key={priceDraftKey}
         copy={copy}
-        filters={filters}
         onChange={onPriceChange}
       />
       <fieldset>
@@ -375,7 +240,7 @@ export function CatalogueProductListing({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [priceDraftResetRevision, setPriceDraftResetRevision] = useState(0);
   const [isNavigationPending, startNavigation] = useTransition();
-  const priceRangeIsValid = isListingPriceRangeValid(filters);
+  const invalidUrlRange = !parseCataloguePriceRange(searchParams.get("min_price") ?? "", searchParams.get("max_price") ?? "");
 
   const navigate = useCallback(
     (
@@ -425,10 +290,9 @@ export function CatalogueProductListing({
         signal,
         sort,
       }),
-    initialData: listing ? { pages: [listing], pageParams: [1] } : undefined,
+    initialData: { pages: [listing], pageParams: [1] },
     initialPageParam: 1,
     getNextPageParam: catalogueProductsQuery.getNextPageParam,
-    enabled: listing !== null && priceRangeIsValid,
     staleTime: Infinity,
   });
   const products = useMemo(
@@ -449,8 +313,8 @@ export function CatalogueProductListing({
     search ?? null,
     sort,
     filters.subcategory ?? null,
-    filters.minPrice ?? null,
-    filters.maxPrice ?? null,
+    searchParams.get("min_price"),
+    searchParams.get("max_price"),
     filters.onDiscount,
     filters.personalizable,
     filters.newArrival,
@@ -489,12 +353,11 @@ export function CatalogueProductListing({
             onChange={(value) => navigate({ sort: value })}
           />
         </div>
+        {invalidUrlRange && <p role="status" className="mb-3 type-body text-destructive md:hidden">{copy.filters.invalidPriceRange}</p>}
         {isNavigationPending ? (
           <div aria-busy="true" aria-label={copy.loading}>
             <ProductGridSkeleton className="md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />
           </div>
-        ) : listing === null ? (
-          <EmptyState title={copy.filters.invalidPriceRange} role="status" />
         ) : products.length === 0 ? (
           <EmptyState
             title={copy.emptyTitle}
@@ -532,7 +395,7 @@ export function CatalogueProductListing({
             {copy.nextPageError}
           </p>
         ) : null}
-        {!isNavigationPending && listing !== null ? (
+        {!isNavigationPending ? (
           <div className="mt-10 flex justify-center">
             <LoadMoreButton
               hasNextPage={query.hasNextPage === true}

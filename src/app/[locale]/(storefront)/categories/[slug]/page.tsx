@@ -12,7 +12,6 @@ import {
   parseCatalogueListingSearchParams,
   toUrlSearchParams,
 } from "@/features/products/utils/catalogue-listing-search-params";
-import { isListingPriceRangeValid } from "@/features/products/utils/listing-price-range";
 import { ApiError } from "@/lib/api/api-error";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
 
@@ -64,17 +63,14 @@ export default async function CategoryPage({
     ...parsedFilters,
     subcategory: selectedChild?.slug,
   };
-  const priceRangeIsValid = isListingPriceRangeValid(filters);
-  const listing = priceRangeIsValid
-    ? await getCatalogueProducts({
-        categoryId: selectedChild?.id ?? category.id,
-        cityId: city?.id ?? null,
-        filters,
-        locale,
-        page: 1,
-        sort,
-      })
-    : null;
+  const listing = await getCatalogueProducts({
+    categoryId: selectedChild?.id ?? category.id,
+    cityId: city?.id ?? null,
+    filters,
+    locale,
+    page: 1,
+    sort,
+  });
 
   return (
     <Container className="main-content-spacing pb-12">
@@ -116,6 +112,8 @@ export default async function CategoryPage({
             filters: {
               additional: t("filters.additional"),
               all: t("filters.all"),
+              applyPrice: t("filters.applyPrice"),
+              clearPrice: t("filters.clearPrice"),
               invalidPriceRange: t("filters.invalidPriceRange"),
               maxPrice: t("filters.maxPrice"),
               minPrice: t("filters.minPrice"),

@@ -12,10 +12,11 @@ import { getStoreRoute, routing } from "@/i18n/routing";
 
 export async function getPickerCities(country: string, language: Language) {
   const locale = getStoreLocale(country, language);
-  if (!storeDirectoryEnabled || !locale) return [];
+  if (!storeDirectoryEnabled || !locale) throw new Error("Store directory unavailable.");
   const store = (await getStoreDirectory(locale)).find((item) =>
     item.code === country && item.languages.includes(language));
-  return store ? getStoreCities(locale, store.code) : [];
+  if (!store) throw new Error("Store directory unavailable.");
+  return getStoreCities(locale, store.code);
 }
 
 export async function saveStorePreference(country: string, language: Language, cityId: number | null, originLocale: string, confirmedCartClear: boolean): Promise<{ kind: "saved" } | { kind: "confirmation-required"; cartCountry: string } | { kind: "failed" }> {

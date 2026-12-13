@@ -1,5 +1,10 @@
 {
   "storePicker": {
+    "changeMarket": "Country and city",
+    "chooseMarket": "Choose a store to browse. Select a delivery city if one is available.",
+    "directoryError": "Delivery locations couldn’t be loaded. Try again.",
+    "noDeliveryCities": "This store has no delivery locations yet. You can continue browsing or choose another country.",
+    "deliveryLocations": "Delivery locations",
     "title": "Where should we deliver your order?",
     "description": "Choose your country and city to see available products, prices, and delivery options.",
     "country": "Country",
@@ -757,7 +762,9 @@
       "priceRange": "Price range",
       "minPrice": "From",
       "maxPrice": "To",
-      "invalidPriceRange": "The minimum price cannot be greater than the maximum price.",
+      "invalidPriceRange": "Enter non-negative prices. The maximum must be at least the minimum, or clear the range.",
+      "clearPrice": "Clear range",
+      "applyPrice": "Apply range",
       "additional": "Additional options",
       "available": "In stock only",
       "onDiscount": "On sale",
@@ -827,6 +834,7 @@
     "close_more": "Close More menu"
   },
   "headerUtility": {
+    "skipToContent": "Skip to main content",
     "announcement": {
       "message": "Free shipping on orders over {threshold}",
       "dismiss": "Dismiss announcement"

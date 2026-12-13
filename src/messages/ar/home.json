@@ -11,6 +11,10 @@
     "retrying": "جارٍ إعادة المحاولة"
   },
   "hero": {
+    "productOffer": "عرض المنتج المميّز: {title}",
+    "categoryOffer": "تصفّح الفئة المميّزة: {title}",
+    "viewProduct": "عرض المنتج المميّز",
+    "viewCategory": "تصفّح الفئة المميّزة",
     "carouselLabel": "العروض المميزة",
     "paginationLabel": "اختيار العرض",
     "goToSlide": "الانتقال إلى العرض {number}",

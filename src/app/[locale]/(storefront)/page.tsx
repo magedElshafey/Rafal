@@ -59,7 +59,7 @@ const HomePage = async () => {
       <Suspense fallback={<CategoriesCarouselSkeleton />}>
         <HomeCategories categories={home.categories} />
       </Suspense>
-      {home.location.city === null ? <HomeLocationNotice /> : null}
+      {home.location.city === null ? <HomeLocationNotice locale={locale} directoryEnabled={!!context?.store} /> : null}
       <BestSellersSection accountId={accountId} products={home.bestSellers} />
       <ProductCollectionSection
         accountId={accountId}

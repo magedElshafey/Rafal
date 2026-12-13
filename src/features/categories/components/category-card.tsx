@@ -23,7 +23,7 @@ export function CategoryCard({ category, className }: CategoryCardProps) {
         {category.imageUrl ? (
           <Image
             fill
-            alt={category.name}
+            alt=""
             className="object-cover"
             sizes="120px"
             src={category.imageUrl}

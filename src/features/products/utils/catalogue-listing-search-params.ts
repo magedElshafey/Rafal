@@ -1,3 +1,4 @@
+import { isListingPriceRangeValid } from "./listing-price-range";
 import {
   catalogueListingSortValues,
   type CatalogueListingSort,
@@ -16,10 +17,14 @@ export type CatalogueListingSearchUpdate = Partial<CatalogueProductFilters> & {
   sort?: CatalogueListingSort;
 };
 
-function parsePrice(value: string | null): number | undefined {
-  if (!value || value.trim() === "") return undefined;
-  const price = Number(value);
-  return Number.isFinite(price) && price >= 0 ? price : undefined;
+export function parseCataloguePriceRange(min: string, max: string) {
+  const parse = (raw: string) => raw.trim() === "" ? undefined : Number(raw);
+  const minPrice = parse(min);
+  const maxPrice = parse(max);
+  if ([min, max].some(value => value.trim() && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim()))) return null;
+  if ([minPrice, maxPrice].some(value => value !== undefined && !Number.isFinite(value))) return null;
+  const range = { minPrice, maxPrice };
+  return isListingPriceRangeValid(range) ? range : null;
 }
 
 export function normalizeProductSearchQuery(
@@ -39,8 +44,7 @@ export function parseCatalogueListingSearchParams(
 
   return {
     filters: {
-      maxPrice: parsePrice(searchParams.get("max_price")),
-      minPrice: parsePrice(searchParams.get("min_price")),
+      ...parseCataloguePriceRange(searchParams.get("min_price") ?? "", searchParams.get("max_price") ?? ""),
       newArrival: searchParams.get("new_arrival") === "true",
       onDiscount: searchParams.get("on_discount") === "true",
       personalizable: searchParams.get("personalizable") === "true",

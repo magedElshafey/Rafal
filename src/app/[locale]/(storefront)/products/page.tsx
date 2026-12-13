@@ -8,7 +8,6 @@ import {
   parseCatalogueListingSearchParams,
   toUrlSearchParams,
 } from "@/features/products/utils/catalogue-listing-search-params";
-import { isListingPriceRangeValid } from "@/features/products/utils/listing-price-range";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -42,17 +41,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const { filters: parsedFilters, search, sort } =
     parseCatalogueListingSearchParams(toUrlSearchParams(rawSearchParams));
   const filters = { ...parsedFilters, subcategory: undefined };
-  const priceRangeIsValid = isListingPriceRangeValid(filters);
-  const listing = priceRangeIsValid
-    ? await getCatalogueProducts({
-        cityId: city?.id ?? null,
-        filters,
-        locale,
-        page: 1,
-        search,
-        sort,
-      })
-    : null;
+  const listing = await getCatalogueProducts({
+    cityId: city?.id ?? null,
+    filters,
+    locale,
+    page: 1,
+    search,
+    sort,
+  });
 
   return (
     <Container className="main-content-spacing pb-12">
@@ -102,6 +98,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             nextPageError: t("nextPageError"),
             filters: {
               additional: t("filters.additional"),
+              applyPrice: t("filters.applyPrice"),
+              clearPrice: t("filters.clearPrice"),
               invalidPriceRange: t("filters.invalidPriceRange"),
               maxPrice: t("filters.maxPrice"),
               minPrice: t("filters.minPrice"),

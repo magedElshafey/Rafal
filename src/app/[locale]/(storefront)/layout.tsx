@@ -83,6 +83,9 @@ export default async function StoreFontLayout({
       }}
     >
       <div className="flex min-h-screen flex-col">
+      <a href="#storefront-main" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:start-3 focus-visible:top-3 focus-visible:z-[100] focus-visible:rounded-md focus-visible:bg-gray-0 focus-visible:p-3 focus-visible:ring-2 focus-visible:ring-ring">
+        {t("skipToContent")}
+      </a>
       <Header categories={categoriesPromise} />
       <QuickAccessHeader
         initialCity={initialCity}
@@ -107,7 +110,7 @@ export default async function StoreFontLayout({
         dismissible={true}
       />}
       {/* Keep page-owned fixed purchase controls above positioned footer links. */}
-      <main className="relative isolate mt-5 flex-1 max-md:has-[[data-cart-page]]:z-10 has-[[data-product-page]]:z-10">
+      <main id="storefront-main" tabIndex={-1} className="relative isolate mt-5 flex-1 max-md:has-[[data-cart-page]]:z-10 has-[[data-product-page]]:z-10">
         {(notice === "unavailable" || notice === "paused" || notice === "foundation") &&
           <p role="status" className="mx-auto max-w-5xl px-4 py-3 type-body">{pickerCopy(notice === "unavailable" || notice === "paused" ? notice : "foundation")}</p>}
         {children}

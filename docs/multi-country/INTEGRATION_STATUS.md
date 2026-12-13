@@ -1,5 +1,20 @@
 # EPIC-12 storefront review checkpoint
 
+## Targeted UX sprint
+
+Started from clean `dev` at `1b0dbdf`. Changes remain local.
+
+- **SF-01.** The price editor displayed an error but committed reversed bounds through its blur and timer handlers. Product and category listings now validate both drafts before Apply or Enter. Clear removes only the price bounds. A malformed or reversed range in an incoming URL is ignored for the catalogue request and remains visible for correction in the editor. Other filters stay applied. Zero, one-sided bounds and KWD fractions are preserved.
+- **SF-02.** Linked banners now announce a localized product or category destination using the supplied title where meaningful. Category and department images beside a visible category name are decorative. The storefront's first keyboard link skips to and focuses the main landmark.
+- **SF-03.** Under English SA and KW headers, Laravel returned Arabic values in both language fields of Why Rafal. For example, the English title was “التوسع”. Category names included “قسم جديد1” alongside English names such as “Gifts”. The home adapter selects the requested language for Why Rafal and uses Laravel's category name. English editorial content remains a backend dependency.
+- **SF-05.** Previously the home notice treated a missing selection as a request to choose a city, even after a successful empty directory read. The notice and picker now use the same country/language city query. An empty directory permits browsing and offers market selection. A failed read offers retry. Country authorization, cart-switch confirmation and purchase eligibility retain their existing checks.
+- **Responsive.** Local production Chromium covered 360, 390, 768 and 1440 CSS pixels in Arabic RTL and English LTR for the picker, price filters, listing, PDP, cart and checkout. The document width matched each viewport. Populated guest cart and checkout layouts also passed at all eight width/language combinations. The disposable line was cleared after testing.
+- **Verification.** Chromium confirmed invalid URL recovery, retained applied bounds after an invalid edit, keyboard skip focus, KWD fractions, Kuwait country-only confirmation and failed-directory retry. Four focused tests, changed-file ESLint, whitespace verification and one webpack production build passed, including TypeScript and 95 prerenders. The final department image alt-text adjustment followed that build and passed a separate Chromium accessible-name check in both languages.
+
+### Manual QA Needed
+
+On the next deployment, repeat the mobile price-range correction and Kuwait country-only flow on the designated alias, and spot-check skip-link and banner announcements with a screen reader.
+
 ## Round 03 deployed QA
 
 The designated alias served `dev` commit `9e4208345f1805decd8dffc5841f64960ed329b4` on Vercel deployment `dpl_D6LVo3r7mGhuH9PTrWJ98jVKiLxi`. Local HEAD matched, with no staged or working-tree changes at the start. The provider hotfix and Round 02 corrections are in this revision.
