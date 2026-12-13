@@ -11,10 +11,11 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error 
   error?: "restricted" | "unavailable";
 }) {
   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
+  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: data?.currency.code ?? "SAR",
+    minimumFractionDigits: data?.currency.decimals ?? 2, maximumFractionDigits: data?.currency.decimals ?? 2 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Riyadh" });
   const money = (value: string) => currency.format(value as `${number}`);
-  const eligible = data && data.canRequestPayout && payoutMinorUnits(data.availableBalance) > BigInt(0)
+  const eligible = data && data.canRequestPayout && payoutMinorUnits(data.availableBalance, data.currency.decimals) > BigInt(0)
     && !data.payouts.some(({ status }) => status === "pending");
 
   return (
@@ -35,7 +36,7 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error 
           </dl>
       ) : null}
       {/* Keep the current account's form mounted if refreshed payout data is unavailable. */}
-      <AffiliatePayoutForm key={affiliateId} affiliateId={affiliateId} eligible={Boolean(eligible)}
+      <AffiliatePayoutForm key={affiliateId} affiliateId={affiliateId} eligible={Boolean(eligible)} decimals={data?.currency.decimals ?? 2}
         available={data?.availableBalance} minimum={data?.minPayout ?? "0.00"} beneficiary={data?.bankDetails?.beneficiaryName ?? ""}
         knownIds={data?.payouts.map(({ id }) => id) ?? []} />
       {data ? (
@@ -46,7 +47,10 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error 
                 {data.payouts.map((payout) => (
                   <li key={payout.id} className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="break-all text-h4 font-bold"><bdi>{money(payout.amount)}</bdi></h3>
+                      <h3 className="break-all text-h4 font-bold"><bdi>{new Intl.NumberFormat(locale, {
+                        style: "currency", currency: payout.currency.code,
+                        minimumFractionDigits: payout.currency.decimals, maximumFractionDigits: payout.currency.decimals,
+                      }).format(payout.amount as `${number}`)}</bdi></h3>
                       <p className="break-words type-body font-bold text-gold-900">{payout.statusLabel}</p>
                     </div>
                     <dl className="grid gap-3 sm:grid-cols-2">

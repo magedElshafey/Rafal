@@ -43,7 +43,7 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
   const [open, setOpen] = useState(!city);
   const [country, setCountry] = useState(initialCountry);
   const [cityId, setCityId] = useState<number | undefined>(initialCountry === route.country ? city?.id : undefined);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmingCountry, setConfirmingCountry] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
@@ -55,7 +55,6 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
     retry: false,
   });
   const selected = stores.find((store) => store.code === country);
-  const current = stores.find((store) => store.code === route.country);
   const valid = !!selected && !cities.isError && cities.data?.some((item) => item.id === cityId);
 
   async function save() {
@@ -65,9 +64,11 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
     setSaving(true);
     setFailed(false);
     try {
-      if (!await saveStorePreference(country, route.language, cityId)) throw new Error("Store selection expired");
+      const result = await saveStorePreference(country, route.language, cityId, locale, confirmingCountry !== null);
+      if (result.kind === "confirmation-required") { setConfirmingCountry(result.cartCountry); return; }
+      if (result.kind !== "saved") throw new Error("Store selection expired");
       setOpen(false);
-      setConfirming(false);
+      setConfirmingCountry(null);
       if (country !== route.country || new URLSearchParams(window.location.search).has("choose-store")) {
         router.replace(isCatalogueRoute(pathname) ? pathname : "/", { locale: destination });
       } else {
@@ -83,20 +84,20 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
 
   function close() {
     if (pending.current) return;
-    setConfirming(false);
+    setConfirmingCountry(null);
     setOpen(false);
   }
 
   return <>
     <LocationSelector ref={trigger} city={city?.name ?? copy.selectCity} deliveryLabel={copy.deliveryLabel}
       accessibilityLabel={copy.changeLocation} flag={<Flag country={route.country} />}
-      aria-haspopup="dialog" aria-expanded={open || confirming} onClick={() => {
+      aria-haspopup="dialog" aria-expanded={open || confirmingCountry !== null} onClick={() => {
         setCountry(route.country);
         setCityId(city?.id);
         setFailed(false);
         setOpen(true);
       }} />
-    {open && !confirming && <CityPickerDialog cities={cities.data ?? []}
+    {open && confirmingCountry === null && <CityPickerDialog cities={cities.data ?? []}
       isOpen isLoading={cities.isPending} selectedCityId={cityId} onClose={close}
       selectionDisabled={saving}
       onSelect={(item) => setCityId(item.id)} selectLabel={t("city")}
@@ -118,20 +119,17 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
       footer={<div className="mt-5 grid gap-3">
         {failed && <p role="alert" className="text-destructive">{t("error")}</p>}
         {cities.isError && <Button variant="outline" onClick={() => void cities.refetch()}>{t("retry")}</Button>}
-        <Button disabled={!valid || saving} onClick={() => {
-          if (city && country !== route.country) setConfirming(true);
-          else void save();
-        }}>{t("confirm")}</Button>
+        <Button disabled={!valid || saving} onClick={() => void save()}>{t("confirm")}</Button>
         <button type="button" disabled={saving} className="justify-self-start type-caption text-gold-700" onClick={() => {
           const alternate = getStoreLocale(route.country, route.language === "ar" ? "en" : "ar");
           if (alternate) router.replace(`${pathname}${window.location.search}${window.location.hash}`, { locale: alternate });
         }}>{route.language === "ar" ? "English" : "العربية"}</button>
       </div>}
     />}
-    {confirming && selected && current && <ConfirmDialog open returnFocusRef={trigger} dismissible={!saving}
+    {confirmingCountry !== null && selected && <ConfirmDialog open returnFocusRef={trigger} dismissible={!saving}
       className="sm:max-w-sm text-start" onOpenChange={(next) => { if (!next) close(); }}
       title={t("switchTitle", { country: selected.name[route.language] })}
-      description={t("switchDescription", { country: selected.name[route.language], currentCountry: current.name[route.language] })}
+      description={t("switchDescription", { country: selected.name[route.language], currentCountry: stores.find(store => store.code === confirmingCountry)?.name[route.language] ?? confirmingCountry })}
       confirmLabel={t("switch")} cancelLabel={t("cancel")} loading={saving} onConfirm={() => void save()}>
       {failed && <p role="alert" className="text-destructive">{t("error")}</p>}
     </ConfirmDialog>}

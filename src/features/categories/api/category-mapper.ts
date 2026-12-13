@@ -31,10 +31,10 @@ export function mapCategoriesResponseDto(
   return {
     items: response.data.map(mapCategoryDto),
     pagination: {
-      current_page: response.current_page,
-      last_page: response.last_page,
-      per_page: response.per_page,
-      total: response.total,
+      current_page: 1,
+      last_page: 1,
+      per_page: Math.max(1, response.data.length),
+      total: response.data.length,
     },
   };
 }

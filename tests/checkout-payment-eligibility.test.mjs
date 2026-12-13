@@ -33,7 +33,7 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
   const CheckoutBuyerSection = () => null;
   const CheckoutGiftWrap = () => null;
   const CheckoutDestinationSection = () => null;
-  const quote = { fulfillable, location: { inCoverage: true }, shippingOptions: [{ id: 1 }], totals: { amountDue: "2093.00", loyalty: { pointsUsed: 0, amountApplied: "0.00", usable: 100, disabledReason: null } } };
+  const quote = { fulfillable, location: { inCoverage: true }, shippingOptions: [{ id: 1 }], totals: { total: "2093.00", currency: "SAR", amountDue: "2093.00", loyalty: { pointsUsed: 0, amountApplied: "0.00", usable: 100, disabledReason: null } } };
   const quoteState = { isSuccess: true, isFetching: false, isPending: false };
   const quoteRequests = [];
   let refreshQuote = async () => ({ data: quote, isSuccess: true });
@@ -176,6 +176,7 @@ for (const guest of [false, true]) {
     assert.equal(h.calls.length, 1);
     assert.equal(reads, 2);
     assert.equal(h.calls[0].usePoints, 0);
+    assert.equal(h.calls[0].expectedTotal, h.quote.totals.total);
   });
 
   test(`${guest ? "Guest" : "Customer"} failed preflight and input changes cannot place with cached quote`, async () => {
@@ -191,15 +192,16 @@ for (const guest of [false, true]) {
     assert.equal(h.calls.length, 0);
   });
 
-  test(`${guest ? "Guest" : "Customer"} 409 without financial details refreshes, preserves inputs and never replays Place`, async () => {
-    const h = harness({ discovery: ready(["card"]), guest, failure: { status: 409, code: "checkout-changed" } });
+  test(`${guest ? "Guest" : "Customer"} upstream 409 without financial details locks Place as uncertain`, async () => {
+    const h = harness({ discovery: ready(["card"]), guest, failure: { status: 409, code: "checkout-conflict-uncertain" } });
     const destination = h.snapshot().destination.props.committedDestination;
     let reads = 0;
     h.setRefresh(async () => { reads++; return { isSuccess: true, data: h.quote }; });
     await h.snapshot().button.props.onClick(); await tick();
-    assert.equal(reads, 2); // Preflight, then conflict recovery.
+    assert.equal(reads, 1); // Preflight only; a 409 is not proof that Place created no order.
     assert.equal(h.calls.length, 1);
     assert.deepEqual(h.snapshot().destination.props.committedDestination, destination);
+    assert.equal(h.snapshot().button.props.disabled, true);
     h.setFailure(null);
     h.setRefresh(async () => ({ isSuccess: false, data: h.quote }));
     await h.snapshot().button.props.onClick(); await tick();
@@ -338,18 +340,18 @@ test("input edits during points preflight abort Place without an ambiguous attem
   }
 });
 
-test("confirmed 409 updates cached totals and only an explicit fresh-quote confirmation places again", async () => {
+test("upstream 409 with totals still preserves uncertain outcome and prevents duplicate Place", async () => {
   const totals = JSON.parse(read("src/docs/reference/loyalty/fixtures/quote-place-409-selected-fields.json")).errors.totals;
-  const h = harness({ discovery: ready(["card"]), failure: { status: 409, code: "checkout-changed", details: totals } });
+  const h = harness({ discovery: ready(["card"]), failure: { status: 409, code: "checkout-conflict-uncertain", details: totals } });
   enablePoints(h);
   h.snapshot().button.props.onClick(); await tick();
   assert.equal(h.calls.length, 1);
   assert.equal(h.quote.totals.total, "2093.00");
   assert.equal(h.quote.totals.amountDue, "2088.00");
-  assert.equal(h.snapshot().button.props.disabled, false);
+  assert.equal(h.snapshot().button.props.disabled, true);
   h.setFailure(null);
   h.snapshot().button.props.onClick(); await tick();
-  assert.equal(h.calls.length, 2);
+  assert.equal(h.calls.length, 1);
 });
 
 test("late gift refresh cannot reset shipping for a newly committed address", async () => {

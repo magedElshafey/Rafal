@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -114,11 +114,11 @@ for (const method of ["apple_pay", "tap", "tabby"]) {
 }
 const hostedRequest = (method = "card") => new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
   method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" }, paymentMethod: method }),
+  body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" }, paymentMethod: method }),
 });
 
 test("Guest supported methods retain identity through private input and serializer boundaries", () => {
-  const input = { destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } }, shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "+966501234567" } };
+  const input = { destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "+966501234567" } };
   const parseInput = h.load("src/features/checkout/server/parse-checkout-place-request").parseCheckoutPlaceRequest;
   const serialize = h.load("src/features/checkout/api/checkout-place-serializer").serializeCheckoutPlaceRequest;
   assert.equal(serialize(parseInput(input)).payment_method, "card");
@@ -142,7 +142,7 @@ for (const method of ["card", "apple_pay", "tap", "tabby"]) {
     const response = await server.load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } },
-        shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" }, paymentMethod: method,
+        shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" }, paymentMethod: method,
       }),
     }));
     assert.equal(response.status, 200);
@@ -382,7 +382,7 @@ test("paid requires matching confirmed order and populated paid timestamp; OTP f
 test("actual server Place compatibility boundary rejects pending and returns established OTP", async () => {
   const server = harness();
   const { placeCheckout } = server.load("src/features/checkout/api/checkout-api.server");
-  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" } };
+  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" } };
   const identity = { kind: "authenticated", bearerToken: "synthetic" };
   server.state.payload = fixture("pending");
   await assert.rejects(placeCheckout(identity, "en-SA", request), /submitted payment method/);
@@ -398,7 +398,7 @@ test("private route does not expose a new pending branch or delete the Guest coo
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "0501234567", cityId: 1, district: "Test", streetDetails: "Test" } },
-      shippingMethodId: 1,
+      shippingMethodId: 1, expectedTotal: "100.00",
       buyer: { kind: "guest", name: "Test", email: "qa@example.invalid", phone: "0501234567" },
     }),
   });

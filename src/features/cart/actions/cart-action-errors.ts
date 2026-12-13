@@ -12,6 +12,7 @@ function validationFields(details: unknown): readonly string[] {
 export function mapCartActionError(error: unknown): CartMutationError {
   if (error instanceof GuestCartSessionError) return { code: "cart-session-failure" };
   if (error instanceof ApiError) {
+    if (error.status === 409) return { code: "cart-country-conflict" };
     if (error.status === 404) return { code: "line-not-found" };
     if (error.status === 422) {
       const fields = validationFields(error.details);

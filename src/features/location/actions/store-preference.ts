@@ -4,7 +4,11 @@ import { cookies } from "next/headers";
 import { getStoreLocale, mainStoreCode, type Language } from "@/i18n/routing";
 import { getStoreCities, getStoreDirectory, storeDirectoryEnabled } from "../api/store-directory";
 import { GUEST_CITY_COOKIE_NAME } from "../constants";
-import { migrateLegacyGuestCart } from "@/features/cart/server/guest-cart-session";
+import { clearCurrentCart } from "@/features/cart/server/cart-boundary";
+import { getCartDto } from "@/features/cart/api/cart-api.server";
+import { resolveCartTransportIdentity } from "@/features/cart/server/cart-auth-context";
+import { hasLocale } from "next-intl";
+import { getStoreRoute, routing } from "@/i18n/routing";
 
 export async function getPickerCities(country: string, language: Language) {
   const locale = getStoreLocale(country, language);
@@ -14,16 +18,24 @@ export async function getPickerCities(country: string, language: Language) {
   return store ? getStoreCities(locale, store.code) : [];
 }
 
-export async function saveStorePreference(country: string, language: Language, cityId: number) {
+export async function saveStorePreference(country: string, language: Language, cityId: number, originLocale: string, confirmedCartClear: boolean): Promise<{ kind: "saved" } | { kind: "confirmation-required"; cartCountry: string } | { kind: "failed" }> {
   const locale = getStoreLocale(country, language);
-  if (!locale || !Number.isSafeInteger(cityId)) return false;
+  if (!locale || !hasLocale(routing.locales, originLocale) || !Number.isSafeInteger(cityId)) return { kind: "failed" };
   const city = (await getPickerCities(country, language)).find((item) => item.id === cityId);
-  if (!city) return false;
+  if (!city) return { kind: "failed" };
+  const identity = await resolveCartTransportIdentity(getStoreRoute(originLocale).country);
+  const currentCart = await getCartDto(identity, originLocale, undefined, true);
+  if (currentCart.data.country_code !== country && currentCart.data.items_count > 0) {
+    if (!confirmedCartClear) return { kind: "confirmation-required", cartCountry: currentCart.data.country_code };
+    const cartLocale = getStoreLocale(currentCart.data.country_code, language);
+    if (!cartLocale) return { kind: "failed" };
+    const cleared = await clearCurrentCart(cartLocale);
+    if (!cleared.ok) return { kind: "failed" };
+  }
   const jar = await cookies();
   const options = { path: "/", sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 31_536_000 };
   jar.set(`${GUEST_CITY_COOKIE_NAME}_${country}`, String(city.id), options);
   if (country === mainStoreCode) jar.delete(GUEST_CITY_COOKIE_NAME);
-  await migrateLegacyGuestCart();
   jar.set("rafal_store_preference", locale, options);
-  return true;
+  return { kind: "saved" };
 }

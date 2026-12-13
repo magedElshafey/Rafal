@@ -13,7 +13,7 @@ export type CategoryDto = CategoryChildDto & {
   children: CategoryChildDto[];
 };
 
-export type CategoriesResponseDto = PaginationMeta & {
+export type CategoriesResponseDto = {
   success: boolean;
   message: string;
   data: CategoryDto[];

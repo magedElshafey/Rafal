@@ -20,6 +20,7 @@ export function serializeCheckoutPlaceRequest(
 
   return {
     ...destination,
+    expected_total: input.expectedTotal,
     shipping_method_id: String(input.shippingMethodId),
     payment_method: input.paymentMethod ?? "card",
     ...(input.buyer.kind === "guest"

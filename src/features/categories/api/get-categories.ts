@@ -31,9 +31,9 @@ const readCategoriesPage = cache(
     const response = await serverApi.request<CategoriesResponseDto>({ locale,
       path: "/categories",
       headers: { "Accept-Language": locale },
-      query: { page },
+      query: undefined,
     });
-    console.log("categories response", response);
+    void page;
     return mapCategoriesResponseDto(response);
   },
 );

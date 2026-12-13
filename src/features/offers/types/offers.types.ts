@@ -1,13 +1,15 @@
 import type { PaginatedListingProducts } from "@/features/products/types/product-listing.types";
+import type { CurrencyDto } from "@/lib/api/currency-dto";
 
 export type Coupon = {
+  currency: CurrencyDto;
   code: string;
   name: string;
   description: string;
   type: "percent" | "fixed";
-  value: number;
-  maxDiscountAmount: number | null;
-  minOrderAmount: number | null;
+  value: string;
+  maxDiscountAmount: string | null;
+  minOrderAmount: string | null;
   endsAt: string | null;
 };
 

@@ -59,6 +59,8 @@ export type CartCouponDto = {
 );
 
 export type CartDataDto = {
+  country_code: string;
+  currency: { code: string; symbol: string; decimals: number };
   token: string | undefined;
   city: CartCityDto | undefined;
   items_count: number;
@@ -98,7 +100,7 @@ export type CartDataDto = {
   };
 };
 
-export type CartResponseDto = { success: boolean; message: string; data: CartDataDto };
+export type CartResponseDto = { success: boolean; message: string; data: CartDataDto; meta?: { guest_cart_discarded?: boolean } };
 export type AddCartItemDto = {
   product_variant_id: number;
   city_id: number;

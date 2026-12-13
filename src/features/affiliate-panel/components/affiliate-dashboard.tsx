@@ -16,7 +16,8 @@ export async function AffiliateDashboard({
   error?: "restricted" | "unavailable";
 }) {
   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
+  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: data?.currency.code ?? "SAR",
+    minimumFractionDigits: data?.currency.decimals ?? 2, maximumFractionDigits: data?.currency.decimals ?? 2 });
   const count = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const money = (value: string) => currency.format(value as `${number}`);

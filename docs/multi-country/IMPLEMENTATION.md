@@ -1,5 +1,7 @@
 # EPIC-12 implementation and Sprint 04 engineering review
 
+> **Integration update 2026-12-12:** The owner approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 as the contract and business source of truth. Earlier mock-based implementation notes below are historical. Current verified progress and blockers are tracked in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md).
+
 Reviewed 2026-12-08. Work continues on dev from 3bc28956dda30ccdb6cff70ad4ecca564629437e, verified against remote dev with read-only ls-remote. Pre-EPIC-12 baseline 4043426 exists. No historical patch was reapplied, branch created, reset, commit, push, merge or deploy performed.
 
 ## Findings and fixes

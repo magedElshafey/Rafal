@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { mainStoreCode, type CountryCode } from "@/i18n/routing";
+import { mainStoreCode, storeRoutes, type CountryCode } from "@/i18n/routing";
 
 const GUEST_CART_TOKEN_COOKIE_NAME = "rafal_cart_token";
 const MAX_CART_TOKEN_LENGTH = 4_096;
@@ -21,42 +21,39 @@ function cartCookie(country: CountryCode) {
   return `${GUEST_CART_TOKEN_COOKIE_NAME}_${country}`;
 }
 
+const legacyCartCookies = [...new Set(Object.values(storeRoutes).map(route => cartCookie(route.country)))];
+
 export async function getGuestCartToken(country: CountryCode = mainStoreCode): Promise<string | null> {
   const jar = await cookies();
-  const value = jar.get(cartCookie(country))?.value ??
-    (country === mainStoreCode ? jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value : undefined);
-  return value && isValidCartToken(value) ? value : null;
+  const candidates = [GUEST_CART_TOKEN_COOKIE_NAME, cartCookie(mainStoreCode), cartCookie(country), ...legacyCartCookies];
+  for (const name of new Set(candidates)) {
+    const value = jar.get(name)?.value;
+    if (value && isValidCartToken(value)) return value;
+  }
+  return null;
 }
 
-export async function persistGuestCartToken(token: string, country: CountryCode = mainStoreCode): Promise<void> {
+export async function persistGuestCartToken(token: string, _country: CountryCode = mainStoreCode): Promise<void> {
   if (!isValidCartToken(token)) throw new GuestCartSessionError();
   try {
     const jar = await cookies();
-    jar.set(cartCookie(country), token, {
+    jar.set(GUEST_CART_TOKEN_COOKIE_NAME, token, {
       httpOnly: true,
       path: "/",
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
-    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
+    for (const name of legacyCartCookies) jar.delete(name);
   } catch {
     throw new GuestCartSessionError();
   }
 }
 
-export async function migrateLegacyGuestCart() {
-  const jar = await cookies();
-  const legacy = jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value;
-  if (legacy && isValidCartToken(legacy) && !jar.get(cartCookie(mainStoreCode))) {
-    await persistGuestCartToken(legacy, mainStoreCode);
-  }
-}
-
-export async function deleteGuestCartToken(country: CountryCode = mainStoreCode): Promise<void> {
+export async function deleteGuestCartToken(_country: CountryCode = mainStoreCode): Promise<void> {
   try {
     const jar = await cookies();
-    jar.delete(cartCookie(country));
-    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
+    jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
+    for (const name of legacyCartCookies) jar.delete(name);
   } catch {
     throw new GuestCartSessionError();
   }

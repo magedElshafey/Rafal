@@ -38,6 +38,7 @@ function loader(overrides = {}, globals = {}) {
 // Item/gift metadata is test scaffolding, not captured backend/customer data.
 function fixture(applied = true) {
   return { success: true, message: "Synthetic cart", data: {
+    country_code: "SA", currency: { code: "SAR", symbol: "ر.س", decimals: 2 },
     token: "synthetic-cart", city: { id: 1, name: "Test" }, items_count: 2, lines_count: 1,
     items: [{ id: 1, quantity: 2, personalization: { text: "Test", language: "en" }, stock: { status: "ok", available: 5 }, availability: { city_id: 1, in_stock: true, available: 5 }, product: { id: 2, name: "Test", slug: "test", image: null, personalizable: true }, variant: { id: 3, sku: "TEST", attributes: {} }, unit_regular_price: "320.00", unit_price: "320.00", discount_active: false, personalization_fee: "0.00", line_total: "640.00" }],
     totals: { lines: [{ unit_regular_price: "320.00", unit_price: "320.00", discount_per_unit: "0.00", quantity: 2, line_subtotal: "640.00", personalization_fee: "0.00", line_total: "640.00", discount_active: false }], items_count: 2, lines_count: 1, subtotal: "640.00", product_discount_total: "0.00", personalization_total: "0.00", coupon_discount: "0.00", affiliate_discount: applied ? "64.00" : "0.00", discount_total: applied ? "64.00" : "0.00", taxable_amount: applied ? "576.00" : "640.00", total: applied ? "662.40" : "736.00", amount_due: applied ? "662.40" : "736.00", vat: { rate: "15.00", amount: applied ? "86.40" : "96.00" }, currency: "SAR", gift_wrap_fee: "0.00", shipping_fee: null, free_shipping: { enabled: false, threshold: null, qualifies: false, remaining: null }, affiliate_commission_base: "PRIVATE", loyalty_non_earning_amount: "64.00" },
@@ -49,7 +50,7 @@ function transportHarness(customer = false) {
   const state = { token: "synthetic-cart", customer: customer ? "synthetic-customer" : null, writes: [], calls: [], payload: fixture(), status: 200 };
   const load = loader({
     "@/config/server-env": { serverEnv: { apiBaseUrl: new URL("https://synthetic.invalid/api/v1") } },
-    "next/headers": { cookies: async () => ({ get: key => { const value = key === "rafal_auth_access_token" ? state.customer : key === "rafal_cart_token_SA" ? state.token : undefined; return value ? { value } : undefined; }, set: (...args) => { state.writes.push(args); if (args[0] === "rafal_cart_token_SA") state.token = args[1]; if (args[0] === "rafal_auth_access_token") state.customer = args[1] || null; }, delete: key => { if (key === "rafal_auth_access_token") state.customer = null; } }) },
+    "next/headers": { cookies: async () => ({ get: key => { const value = key === "rafal_auth_access_token" ? state.customer : ["rafal_cart_token", "rafal_cart_token_SA"].includes(key) ? state.token : undefined; return value ? { value } : undefined; }, set: (...args) => { state.writes.push(args); if (args[0] === "rafal_cart_token") state.token = args[1]; if (args[0] === "rafal_auth_access_token") state.customer = args[1] || null; }, delete: key => { if (key === "rafal_auth_access_token") state.customer = null; } }) },
   }, { fetch: async (url, options) => { state.calls.push({ url: String(url), ...options }); return Response.json(state.payload, { status: state.status }); } });
   return { state, load, ...load("src/features/cart/actions/cart-coupons") };
 }
@@ -75,10 +76,10 @@ for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} a
 });
 test("returned guest token uses established secure cookie persistence; customer never overwrites guest cookie", async () => {
   for (const customer of [false, true]) for (const remove of [false, true]) {
-    const { state, applyCartCoupon, removeCartCoupon } = transportHarness(customer); state.payload.data.token = "new-synthetic-cart";
+    const { state, applyCartCoupon, removeCartCoupon } = transportHarness(customer); state.token = null; state.payload.data.token = "new-synthetic-cart";
     assert.equal((await (remove ? removeCartCoupon("en-SA") : applyCartCoupon("CODE", "en-SA"))).ok, true);
     assert.equal(state.writes.length, customer ? 0 : 1);
-    if (!customer) assert.deepEqual(plain(state.writes[0]), ["rafal_cart_token_SA", "new-synthetic-cart", { httpOnly: true, path: "/", sameSite: "lax", secure: true }]);
+    if (!customer) assert.deepEqual(plain(state.writes[0]), ["rafal_cart_token", "new-synthetic-cart", { httpOnly: true, path: "/", sameSite: "lax", secure: true }]);
   }
 });
 test("safe code errors are retained, HTML/internal errors excluded, 403 is not expired authentication", async () => {
@@ -158,7 +159,7 @@ test("double submit sends one POST; uncertain mutation reconciles and remains lo
 });
 
 test("city transitions block coupon writes and Affiliate codes never enter discovery", () => {
-  const h = uiHarness(null, undefined, false, { cityTransitionLocked: true, availableCoupons: [{ type: "affiliate", code: "PRIVATE-CODE" }] });
+  const h = uiHarness(null, undefined, false, { cityTransitionLocked: true, availableCoupons: [{ type: "affiliate", code: "PRIVATE-CODE", currency: { code: "SAR", symbol: "ر.س", decimals: 2 } }] });
   h.render(); h.slots[0] = "CODE"; const tree = h.render();
   h.find(tree, n => n.type === "form").props.onSubmit({ preventDefault() {} });
   assert.equal(h.events.length, 0); assert.ok(!renderToStaticMarkup(tree).includes("PRIVATE-CODE"));

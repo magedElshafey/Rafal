@@ -107,7 +107,7 @@ export async function POST(request: Request) {
         const details = error.details;
         const totals = details && typeof details === "object" && "totals" in details
           ? parseCheckoutConflictTotals(details.totals) : null;
-        return errorResponse("checkout-changed", 409, undefined, totals);
+        return errorResponse("checkout-conflict-uncertain", 409, undefined, totals);
       }
       if (error.status === 422) return errorResponse("checkout-rejected", 422);
     }

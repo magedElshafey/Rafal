@@ -1,15 +1,35 @@
 import { serverEnv } from "@/config/server-env";
 import type { Locale } from "next-intl";
-import type { CountryCode } from "@/i18n/routing";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { backendRequest } from "./backend-request";
 import { createHttpClient, type RequestConfig } from "./http-client";
+import { ApiError } from "./api-error";
+import { cache } from "react";
 
 const transport = createHttpClient({
   baseUrl: serverEnv.apiBaseUrl,
 });
 
+const readCountries = cache((locale: Locale) => transport.request<{ success: boolean; data: unknown[] }>(
+  backendRequest(locale, { path: "/countries", cache: "no-store", retry: false }),
+));
+
+const activeCountryForRequest = cache(async (locale: Locale) => {
+  const country = getStoreRoute(locale).country;
+  if (country === "SA") return;
+  const response = await readCountries(locale);
+  if (!response.success || !Array.isArray(response.data) || !response.data.some(row =>
+    !!row && typeof row === "object" && (row as Record<string, unknown>).code === country)) {
+    throw new ApiError({ status: 403, code: "store-unavailable", message: "The selected store is unavailable." });
+  }
+});
+
 export const serverApi = {
-  request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
+  async request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
+    if (request.path.replace(/^\/+/, "") === "countries" && (!request.method || request.method === "GET")) {
+      return readCountries(locale) as Promise<TResponse>;
+    }
+    if (request.path.replace(/^\/+/, "") !== "countries") await activeCountryForRequest(locale);
     const config = backendRequest(locale, request, country, process.env.RAFAL_MULTI_COUNTRY === "1");
     const safeHeaders = new Headers(config.headers);
     if (process.env.NODE_ENV !== "development" || process.env.RAFAL_RETURN_GUEST_FIXTURE !== "1" ||

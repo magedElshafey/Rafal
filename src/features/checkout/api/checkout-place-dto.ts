@@ -2,6 +2,7 @@ import type { CheckoutQuoteRequestDto } from "@/features/checkout/api/checkout-d
 import type { CheckoutOrderLoyalty } from "@/features/checkout/types/checkout.types";
 
 type CheckoutPlaceFieldsDto = {
+  expected_total: string;
   shipping_method_id: string;
   payment_method: string;
   "guest[name]"?: string;

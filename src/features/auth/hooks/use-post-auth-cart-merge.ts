@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { useRafalToast } from "@/lib/rafal-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Locale } from "next-intl";
 
@@ -15,6 +17,8 @@ import { useRouter } from "@/i18n/navigation";
 export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const t = useTranslations("Common.storePicker");
+  const toast = useRafalToast();
   const [retryPending, startRetryTransition] = useTransition();
 
   const mergeAndContinue = useCallback(async () => {
@@ -31,7 +35,9 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
       }
 
       if (result.merged) {
-        setCurrentCartQueryData(queryClient, locale, result.cart);
+        if (result.cart) setCurrentCartQueryData(queryClient, locale, result.cart);
+        else await invalidateCurrentCartQueries(queryClient);
+        if (result.guestCartDiscarded) toast.warning(t("guestCartDiscarded"));
       } else {
         await invalidateCurrentCartQueries(queryClient);
       }
@@ -44,7 +50,7 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
     } finally {
       recommendationTransition.finish();
     }
-  }, [locale, queryClient, returnTo, router]);
+  }, [locale, queryClient, returnTo, router, t, toast]);
 
   const retryMerge = () => {
     startRetryTransition(async () => mergeAndContinue());

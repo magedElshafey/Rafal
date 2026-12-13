@@ -35,9 +35,9 @@ export async function mergeGuestCartIntoAuthenticatedCart(
       throw new Error("The Cart Merge API returned an unsuccessful response.");
     }
 
-    const cart = mapCartData(response.data);
+    const cart = response.data.country_code === country ? mapCartData(response.data) : null;
     await deleteGuestCartToken(country);
-    return { ok: true, merged: true, cart };
+    return { ok: true, merged: true, cart, guestCartDiscarded: response.meta?.guest_cart_discarded === true };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return { ok: false, error: { code: "unauthorized" } };

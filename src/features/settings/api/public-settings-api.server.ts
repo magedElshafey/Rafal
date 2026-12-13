@@ -4,6 +4,7 @@ import type { Locale } from "next-intl";
 import type { PublicSettings } from "@/features/settings/types/public-settings.types";
 import { serverApi } from "@/lib/api/server-api";
 import type { CountryCode } from "@/i18n/routing";
+import { parseCurrencyDto } from "@/lib/api/currency-dto";
 
 function record(value: unknown, field: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Invalid Public Settings API payload at "${field}".`);
@@ -17,7 +18,7 @@ function nullableNonNegativeNumber(
   value: unknown,
   field: string,
 ): number | null {
-  return value === null ? null : nonNegativeNumber(value, field);
+  return value === null ? null : nonNegativeNumber(typeof value === "string" ? Number(value) : value, field);
 }
 function positiveInteger(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) throw new Error(`Invalid Public Settings API payload at "${field}".`);
@@ -39,6 +40,9 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
   }
   string(response.message, "response.message");
   const data = record(response.data, "response.data");
+  if (data.country !== (country ?? (locale.endsWith("AE") ? "AE" : "SA"))) {
+    throw new Error("Public settings country does not match the selected store.");
+  }
   return {
     ...(typeof data.contact_email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact_email) ? { contactEmail: data.contact_email } : {}),
     ...(typeof data.contact_phone === "string" && /^\+[1-9]\d{7,14}$/.test(data.contact_phone) ? { contactPhone: data.contact_phone } : {}),
@@ -49,10 +53,10 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
       "data.free_shipping_threshold",
     ),
     giftWrapEnabled: boolean(data.gift_wrap_enabled, "data.gift_wrap_enabled"),
-    giftWrapFee: nonNegativeNumber(data.gift_wrap_fee, "data.gift_wrap_fee"),
+    giftWrapFee: nonNegativeNumber(typeof data.gift_wrap_fee === "string" ? Number(data.gift_wrap_fee) : data.gift_wrap_fee, "data.gift_wrap_fee"),
     maxAddressesPerUser: positiveInteger(data.max_addresses_per_user, "data.max_addresses_per_user"),
     maxCartItemQuantity: positiveInteger(data.max_cart_item_quantity, "data.max_cart_item_quantity"),
     otpResendCooldownSeconds: nonNegativeNumber(data.otp_resend_cooldown_seconds, "data.otp_resend_cooldown_seconds"),
-    currency: string(data.currency, "data.currency"),
+    currency: parseCurrencyDto(data.currency, "data.currency").code,
   };
 }

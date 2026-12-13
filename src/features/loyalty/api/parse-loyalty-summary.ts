@@ -1,4 +1,5 @@
 import type { LoyaltySummary } from "@/features/loyalty/types/loyalty.types";
+import { parseCurrencyDto } from "@/lib/api/currency-dto";
 
 // Only the fields consumed by the account summary are validated here.
 function invalid(): never {
@@ -39,8 +40,10 @@ export function parseLoyaltySummary(payload: unknown): LoyaltySummary {
   if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0 || percent > 100) return invalid();
 
   return {
+    currency: parseCurrencyDto(data.currency, "loyalty.currency"),
+    countryCode: typeof data.country_code === "string" ? data.country_code : invalid(),
     available: integer(data.available, true),
-    valueSar: decimal(data.value_sar),
+    value: decimal(data.value),
     pending: integer(data.pending),
     pendingAvailableOn: data.pending_available_on === null ? null : date(data.pending_available_on),
     expiringSoon: expiring === null ? null : { points: integer(expiring.points), expiresAt: date(expiring.expires_at) },

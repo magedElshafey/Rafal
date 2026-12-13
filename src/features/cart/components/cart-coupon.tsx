@@ -83,10 +83,10 @@ function couponBadge(
   if (coupon.type === "percent") {
     return {
       kind: "percent",
-      value: percentFormatter.format(coupon.value / 100),
+      value: percentFormatter.format(Number(coupon.value) / 100),
     };
   }
-  const parts = moneyFormatter.formatToParts(coupon.value);
+  const parts = moneyFormatter.formatToParts(coupon.value as `${number}`);
   return {
     kind: "fixed",
     amount: parts
@@ -106,14 +106,13 @@ function couponFormatters(locale: Locale, currency: string) {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",
-      maximumFractionDigits: 2,
+      useGrouping: false,
     }),
     badgeMoney: new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
+      useGrouping: false,
     }),
     percent: new Intl.NumberFormat(locale, {
       style: "percent",
@@ -228,6 +227,7 @@ export function CartCoupon({
   const countFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const availableCouponOptions = availableCoupons.filter(
     (availableCoupon) =>
+      availableCoupon.currency.code === currency &&
       (availableCoupon.type === "fixed" || availableCoupon.type === "percent") &&
       !(coupon?.applied && coupon.code.toLowerCase() === availableCoupon.code.toLowerCase()),
   );
@@ -293,7 +293,7 @@ export function CartCoupon({
             <p className="break-all type-caption text-gray-500">
               <bdi>{coupon.code}</bdi>
             </p>
-            {coupon.type === "affiliate" && <p className="type-body-sm"><bdi>{formatters.money.format(Number(coupon.discount.amount))}</bdi></p>}
+            {coupon.type === "affiliate" && <p className="type-body-sm"><bdi>{formatters.money.format(coupon.discount.amount as `${number}`)}</bdi></p>}
           </div>
           <Button
             type="button"
@@ -394,7 +394,7 @@ export function CartCoupon({
                             <dd>
                               <bdi>
                                 {formatters.money.format(
-                                  availableCoupon.minOrderAmount,
+                                  availableCoupon.minOrderAmount as `${number}`,
                                 )}
                               </bdi>
                             </dd>
@@ -407,7 +407,7 @@ export function CartCoupon({
                             <dd>
                               <bdi>
                                 {formatters.money.format(
-                                  availableCoupon.maxDiscountAmount,
+                                  availableCoupon.maxDiscountAmount as `${number}`,
                                 )}
                               </bdi>
                             </dd>

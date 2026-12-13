@@ -45,6 +45,7 @@ export type CheckoutBuyer =
     }>;
 
 export type CheckoutPlaceRequest = Readonly<{
+  expectedTotal: string;
   usePoints?: 0 | 1;
   destination: CheckoutDestination;
   shippingMethodId: number;

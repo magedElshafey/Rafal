@@ -7,7 +7,7 @@ import type { LoyaltySummary as Summary } from "@/features/loyalty/types/loyalty
 export async function LoyaltySummary({ summary, locale }: { summary: Summary; locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "Account.loyalty" });
   const number = new Intl.NumberFormat(locale);
-  const money = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = new Intl.NumberFormat(locale, { style: "currency", currency: summary.currency.code, minimumFractionDigits: summary.currency.decimals, maximumFractionDigits: summary.currency.decimals });
   const dates = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" });
   const settings = summary.howItWorks;
   const rules = [
@@ -30,7 +30,7 @@ export async function LoyaltySummary({ summary, locale }: { summary: Summary; lo
           {t.rich("balance.points", { points: number.format(summary.available), value: (chunks) => <bdi>{chunks}</bdi> })}
         </h2>
         <p className="mt-2 max-w-full break-words type-body-sm text-gray-300">
-          {t.rich("balance.value", { amount: money.format(Number(summary.valueSar)), value: (chunks) => <bdi>{chunks}</bdi> })}
+          {t.rich("balance.value", { amount: money.format(Number(summary.value)), value: (chunks) => <bdi>{chunks}</bdi> })}
         </p>
         {summary.pending > 0 || summary.expiringSoon ? (
           <div className="mt-4 max-w-full space-y-2 border-t border-gray-700 pt-3 type-body-sm text-gold-200">

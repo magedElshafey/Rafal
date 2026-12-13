@@ -15,13 +15,14 @@ type Feedback = Exclude<
   "onboarding" | "signIn"
 >;
 
-export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible }: {
+export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible, decimals }: {
   affiliateId: number;
   available?: string;
   minimum: string;
   beneficiary: string;
   knownIds: number[];
   eligible: boolean;
+  decimals: number;
 }) {
   const t = useTranslations("AffiliatePanel.payouts");
   const locale = useLocale();
@@ -56,7 +57,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
       iban: ibanRef.current?.value ?? "",
       save_bank_details: form.get("save_bank_details") === "on",
     };
-    const errors = validateAffiliatePayout(input, minimum, available);
+    const errors = validateAffiliatePayout(input, minimum, available, decimals);
     setFields(errors);
     if (Object.keys(errors).length) {
       setFeedback("validation");
@@ -139,7 +140,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
           <InputField id="payout-beneficiary" name="beneficiary_name" label={t("beneficiary")} defaultValue={beneficiary}
             autoComplete="off" required error={fieldError("beneficiary_name")} />
           <InputField id="payout-iban" ref={ibanRef} label={t("iban")} autoComplete="off" autoCapitalize="characters"
-            spellCheck={false} dir="ltr" maxLength={24} required error={fieldError("iban")} />
+            spellCheck={false} dir="ltr" maxLength={34} required error={fieldError("iban")} />
           <div className="flex items-center gap-3 sm:col-span-2">
             <Checkbox id="payout-save-details" name="save_bank_details" value="on" disabled={blocked} />
             <label htmlFor="payout-save-details" className="type-body">{t("saveDetails")}</label>

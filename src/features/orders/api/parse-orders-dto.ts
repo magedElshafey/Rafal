@@ -1,4 +1,5 @@
 import { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
+import { parseCurrencyDto } from "@/lib/api/currency-dto";
 import type {
   OrderDetailsDto,
   OrderLoyaltyDto,
@@ -344,10 +345,9 @@ function parseDetails(
               ),
             },
       total: moneyString(money.total, `${path}.money.total`),
-      currency: parseNonEmptyString(
-        money.currency,
-        `${path}.money.currency`,
-      ).trim(),
+      currency: source.currency === undefined
+        ? parseNonEmptyString(money.currency, `${path}.money.currency`).trim()
+        : parseCurrencyDto(source.currency, `${path}.currency`).code,
     },
     payment: {
       method:
@@ -422,7 +422,7 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
       `${path}.status_label`,
     ).trim(),
     total: moneyString(source.total, `${path}.total`),
-    currency: parseNonEmptyString(source.currency, `${path}.currency`).trim(),
+    currency: parseCurrencyDto(source.currency, `${path}.currency`).code,
     items_count: nonNegativeInteger(source.items_count, `${path}.items_count`),
     first_item: {
       name: parseString(firstItem.name, `${path}.first_item.name`),

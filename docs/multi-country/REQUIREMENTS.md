@@ -1,5 +1,7 @@
 # EPIC-12 current requirements — Sprints 01–04
 
+> **Approved 2026-12-12 source-of-truth change:** `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 governs both implemented API contracts and business behavior. Its Section 8 differences are approved backend behavior, not pending decisions. The historical requirements below describe the earlier proposal and must not drive active implementation where they conflict with the guide. In particular: `X-Country`, active/default lifecycle, one cart per customer/token, shared addresses, currency objects, per-country loyalty and affiliate wallets, manual country price rows, country-scoped categories/blog, shared About/contact details, and all-country legal page fallback are approved.
+
 Updated 2026-12-08 against User Stories v0.2 and the explicit phone OTP approval. This is the current scope; earlier sprint delivery gates do not override the enabled Sprint 03 commerce flows.
 
 ## Approved requirements

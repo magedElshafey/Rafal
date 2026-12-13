@@ -116,10 +116,13 @@ test("network loss and backend failures are never evidence of no order creation,
   }
 });
 
-test("private preflight failures and confirmed upstream 409 permit explicit recovery", () => {
-  for (const [status, code] of [[400, "invalid-input"], [400, "invalid-locale"], [409, "cart-session-unavailable"], [409, "identity-mismatch"], [409, "checkout-changed"], [409, "unavailable-lines"]]) {
+test("only private preflight failures permit an explicit Place retry", () => {
+  for (const [status, code] of [[400, "invalid-input"], [400, "invalid-locale"], [409, "cart-session-unavailable"], [409, "identity-mismatch"]]) {
     assert.equal(definitive(new ApiError({ status, code, message: "Synthetic" })), true);
     assert.equal(definitive(new ApiError({ status: 503, code, message: "Synthetic" })), false);
+  }
+  for (const code of [undefined, "checkout-conflict-uncertain", "checkout-changed", "unavailable-lines"]) {
+    assert.equal(definitive(new ApiError({ status: 409, code, message: "Synthetic" })), false);
   }
   assert.equal(definitive(new Error("identity-mismatch")), false);
 });

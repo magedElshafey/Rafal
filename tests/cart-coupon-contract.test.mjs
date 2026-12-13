@@ -34,6 +34,7 @@ function fixture(coupon = null) {
   return {
     success: true, message: "Synthetic Cart",
     data: {
+      country_code: "SA", currency: { code: "SAR", symbol: "ر.س", decimals: 2 },
       city: { id: 1, name: "Test city" }, items_count: 1, lines_count: 1,
       items: [{
         id: 1, quantity: 1, personalization: { text: "Test", language: "en" },

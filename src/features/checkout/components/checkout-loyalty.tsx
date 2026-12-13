@@ -4,8 +4,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { CheckoutQuoteTotals } from "../types/checkout.types";
 
-export function CheckoutLoyalty({ locale, loyalty, checked, loading, locked, hasDestination, error, maxRedeemPercent, onChange, onRetry }: {
+export function CheckoutLoyalty({ locale, currency, loyalty, checked, loading, locked, hasDestination, error, maxRedeemPercent, onChange, onRetry }: {
   locale: Locale;
+  currency?: string;
   loyalty: CheckoutQuoteTotals["loyalty"];
   checked: boolean;
   loading: boolean;
@@ -31,7 +32,7 @@ export function CheckoutLoyalty({ locale, loyalty, checked, loading, locked, has
       ) : !loyalty ? <p>{t(hasDestination ? "unavailable" : "waiting")}</p> : <>
         <p>{t.rich("balance", { available: number.format(loyalty.available), usable: number.format(loyalty.usable), value: chunks => <bdi>{chunks}</bdi> })}</p>
         {reason !== null ? <p>{t(reason === "min_not_reached" ? "minimum" : reason === "pending_order" ? "held" : "unavailable")}</p> : null}
-        {loyalty.pointsUsed > 0 ? <p className="text-gold-700">{t.rich("applied", { points: number.format(loyalty.pointsUsed), amount: new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(Number(loyalty.amountApplied)), value: chunks => <bdi>{chunks}</bdi> })}</p> : null}
+        {loyalty.pointsUsed > 0 && currency ? <p className="text-gold-700">{t.rich("applied", { points: number.format(loyalty.pointsUsed), amount: new Intl.NumberFormat(locale, { style: "currency", currency, useGrouping: false }).format(loyalty.amountApplied as `${number}`), value: chunks => <bdi>{chunks}</bdi> })}</p> : null}
         {maxRedeemPercent !== null ? <p className="type-caption">{t("maximum", { percent: number.format(maxRedeemPercent) })}</p> : null}
       </>}
     </div>

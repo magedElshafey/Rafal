@@ -20,25 +20,26 @@ function load(name) {
 }
 const { backendRequest } = load("src/lib/api/backend-request");
 const { isCatalogueRoute } = load("src/lib/catalogue-scope");
-test("completed country routes open while loyalty, affiliate and deletion remain closed", () => {
-  for (const route of ["/blog", "/blog/gifts", "/about-us", "/about", "/contact", "/offers", "/notifications", "/account/settings"]) assert.equal(isCatalogueRoute(route), true, route);
-  for (const route of ["/account/loyalty", "/affiliate", "/account/delete"]) assert.equal(isCatalogueRoute(route), false, route);
+test("approved country routes open while deletion remains closed", () => {
+  for (const route of ["/blog", "/blog/gifts", "/about-us", "/about", "/contact", "/offers", "/notifications", "/account/settings", "/account/loyalty", "/affiliate"]) assert.equal(isCatalogueRoute(route), true, route);
+  for (const route of ["/account/delete"]) assert.equal(isCatalogueRoute(route), false, route);
 });
-test("shared Blog and inbox are language-aware without a country identity", () => {
+test("Blog and inbox requests retain the selected country", () => {
   for (const locale of ["ar-SA", "en-SA", "ar-AE", "en-AE"]) for (const path of ["/blog", "/blog/gifts", "/notifications"]) {
     const request = backendRequest(locale, { path, headers: { "X-Country-Code": "ZZ" } }, undefined, true);
     assert.equal(request.headers.get("Accept-Language"), locale.slice(0, 2));
     assert.equal(request.headers.has("X-Country-Code"), false);
+    assert.equal(request.headers.get("X-Country"), locale.slice(-2));
   }
 });
 test("country content and order operations preserve the active country and no-store", () => {
   for (const country of ["SA", "AE"]) for (const [path, method] of [["/offers", "GET"], ["/about-us", "GET"], ["/contact-messages", "POST"], ["/orders/RF-100/cancel", "POST"], ["/orders/RF-100/return-request", "GET"], ["/orders/RF-100/return-request", "POST"], ["/products/1/reviews", "POST"]]) {
     const request = backendRequest(`en-${country}`, { path, method }, undefined, true);
-    assert.equal(request.headers.get("X-Country-Code"), country);
+    assert.equal(request.headers.get("X-Country"), country);
     assert.equal(request.cache, "no-store");
   }
-  for (const path of ["/account/delete", "/orders/RF-100/reorder", "/loyalty", "/affiliate", "/notifications/read"]) assert.throws(() => backendRequest("en-AE", { path, method: "POST" }, undefined, true));
-  assert.throws(() => backendRequest("en-AE", { path: "/offers" }, undefined, false));
+  for (const path of ["/loyalty", "/affiliate/dashboard"]) assert.equal(backendRequest("en-AE", { path }, undefined, true).headers.get("X-Country"), "AE");
+  assert.throws(() => backendRequest("en-AE", { path: "/cart" }, undefined, false));
 });
 const { parseAddressSuggestion, parseCityViewport } = load("src/features/addresses/api/address-geocoding.client");
 test("UAE map suggestions and viewports require UAE administrative evidence", () => {

@@ -8,28 +8,28 @@ export type AffiliatePayoutInput = {
 export type PayoutField = "amount" | "beneficiary_name" | "iban";
 export type PayoutErrors = Partial<Record<PayoutField, "invalid" | "minimum" | "available">>;
 
-export function payoutMinorUnits(decimal: string): bigint {
+export function payoutMinorUnits(decimal: string, decimals = 2): bigint {
   const [whole, fraction = ""] = decimal.split(".");
-  return BigInt(whole + fraction.padEnd(2, "0"));
+  return BigInt(whole + fraction.padEnd(decimals, "0"));
 }
 
-export function validateAffiliatePayout(value: AffiliatePayoutInput, minimum: string, available: string): PayoutErrors {
+export function validateAffiliatePayout(value: AffiliatePayoutInput, minimum: string, available: string, decimals = 2): PayoutErrors {
   const errors: PayoutErrors = {};
   const amount = value.amount.trim();
-  if (!/^\d{1,64}(?:\.\d{1,2})?$/.test(amount) || payoutMinorUnits(amount) <= BigInt(0)) {
+  if (!new RegExp(`^\\d{1,64}(?:\\.\\d{1,${decimals}})?$`).test(amount) || payoutMinorUnits(amount, decimals) <= BigInt(0)) {
     errors.amount = "invalid";
-  } else if (payoutMinorUnits(amount) < payoutMinorUnits(minimum)) {
+  } else if (payoutMinorUnits(amount, decimals) < payoutMinorUnits(minimum, decimals)) {
     errors.amount = "minimum";
-  } else if (payoutMinorUnits(amount) > payoutMinorUnits(available)) {
+  } else if (payoutMinorUnits(amount, decimals) > payoutMinorUnits(available, decimals)) {
     errors.amount = "available";
   }
   const nameLength = Array.from(value.beneficiary_name.trim()).length;
   if (nameLength < 3 || nameLength > 100) errors.beneficiary_name = "invalid";
-  if (!/^SA\d{22}$/.test(value.iban.trim())) errors.iban = "invalid";
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value.iban.trim().replace(/\s+/g, ""))) errors.iban = "invalid";
   return errors;
 }
 
-export function normalizePayoutAmount(amount: string): string {
+export function normalizePayoutAmount(amount: string, decimals = 2): string {
   const [whole, fraction = ""] = amount.trim().split(".");
-  return `${BigInt(whole)}.${fraction.padEnd(2, "0")}`;
+  return `${BigInt(whole)}.${fraction.padEnd(decimals, "0")}`;
 }

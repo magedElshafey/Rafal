@@ -40,6 +40,7 @@ import type {
 import type { Coupon } from "@/features/offers/types/offers.types";
 import { Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api/api-error";
 import { vatDisplayRounding, vatInclusiveAmount } from "@/lib/vat-presentation";
 import {
   getVariantAttributeEntries,
@@ -87,6 +88,7 @@ export type CartPageCopy = {
   coupon: CartCouponCopy;
   errors: {
     generic: string;
+    countryConflict: string;
     validation: string;
     notFound: string;
     retry: string;
@@ -145,7 +147,8 @@ function formatMoney(locale: Locale, value: CartMoney, vatRate?: string): string
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: value.currency,
-  }).format(Number(vatRate === undefined ? value.amount : vatInclusiveAmount(value.amount, vatRate)));
+    useGrouping: false,
+  }).format((vatRate === undefined ? value.amount : vatInclusiveAmount(value.amount, vatRate)) as `${number}`);
 }
 
 function isNonZero(value: CartMoney): boolean {
@@ -162,6 +165,7 @@ function errorMessage(
   )
     return copy.validation;
   if (error.code === "line-not-found") return copy.notFound;
+  if (error.code === "cart-country-conflict") return copy.countryConflict;
   return copy.generic;
 }
 
@@ -286,6 +290,7 @@ export function CartPage({
     data: cart,
     fulfillmentCityId,
     isError,
+    error: cartError,
     isPending,
     refetch,
     projectionReady,
@@ -377,7 +382,7 @@ export function CartPage({
     </p>
   ) : null;
 
-  if (isError && !cart) {
+  if (isError && (!cart || (cartError instanceof ApiError && cartError.status === 409))) {
     return (
       <section
         role="alert"
@@ -385,7 +390,7 @@ export function CartPage({
       >
         <h1 className="text-h2 font-bold text-gray-1000">{copy.title}</h1>
         <p className="mx-auto mt-3 max-w-xl type-body text-destructive">
-          {copy.errors.generic}
+          {cartError instanceof ApiError && cartError.status === 409 ? copy.errors.countryConflict : copy.errors.generic}
         </p>
         <Button className="mt-6" onClick={() => void refetch()}>
           {copy.errors.retry}

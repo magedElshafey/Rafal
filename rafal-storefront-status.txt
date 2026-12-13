@@ -1,0 +1,80 @@
+ M .env.example
+ M AGENTS.md
+ M docs/multi-country/BACKEND_HANDOFF.md
+ M docs/multi-country/IMPLEMENTATION.md
+ M docs/multi-country/REQUIREMENTS.md
+ M docs/multi-country/TRACEABILITY.md
+ M src/app/[locale]/(storefront)/checkout/page.tsx
+ M src/app/[locale]/(storefront)/products/[slug]/page.tsx
+ M src/features/addresses/api/address-api.server.ts
+ M src/features/affiliate-panel/actions/affiliate-payouts.ts
+ M src/features/affiliate-panel/api/affiliate-panel-api.server.ts
+ M src/features/affiliate-panel/api/parse-affiliate-panel-data.ts
+ M src/features/affiliate-panel/api/parse-affiliate-payouts.ts
+ M src/features/affiliate-panel/components/affiliate-dashboard.tsx
+ M src/features/affiliate-panel/components/affiliate-orders.tsx
+ M src/features/affiliate-panel/components/affiliate-payout-form.tsx
+ M src/features/affiliate-panel/components/affiliate-payout-history.tsx
+ M src/features/affiliate-panel/utils/affiliate-payout-validation.ts
+ M src/features/auth/hooks/use-post-auth-cart-merge.ts
+ M src/features/cart/api/cart-api.server.ts
+ M src/features/cart/api/cart-dto.ts
+ M src/features/cart/api/parse-cart-dto.ts
+ M src/features/cart/components/cart-coupon.tsx
+ M src/features/cart/server/cart-merge-boundary.ts
+ M src/features/cart/server/guest-cart-session.ts
+ M src/features/cart/types/cart.types.ts
+ M src/features/categories/api/category-fixture.ts
+ M src/features/categories/api/category-mapper.ts
+ M src/features/categories/api/get-categories.client.ts
+ M src/features/categories/api/get-categories.ts
+ M src/features/categories/types/category.types.ts
+ M src/features/checkout/api/checkout-api.server.ts
+ M src/features/checkout/api/checkout-place-dto.ts
+ M src/features/checkout/api/checkout-place-mutation.ts
+ M src/features/checkout/api/checkout-place-serializer.ts
+ M src/features/checkout/components/checkout-page.tsx
+ M src/features/checkout/server/parse-checkout-place-request.ts
+ M src/features/checkout/types/checkout.types.ts
+ M src/features/checkout/utils/checkout-place-attempt.ts
+ M src/features/home/api/get-home-data.ts
+ M src/features/location/actions/store-preference.ts
+ M src/features/location/api/store-directory.ts
+ M src/features/location/components/store-location-picker.tsx
+ M src/features/loyalty/api/loyalty-api.server.ts
+ M src/features/loyalty/api/parse-loyalty-summary.ts
+ M src/features/loyalty/components/loyalty-summary.tsx
+ M src/features/loyalty/types/loyalty.types.ts
+ M src/features/offers/api/offers-dto.ts
+ M src/features/offers/api/offers-mappers.ts
+ M src/features/offers/api/parse-offers-dto.ts
+ M src/features/offers/components/coupon-card.tsx
+ M src/features/offers/types/offers.types.ts
+ M src/features/orders/api/orders-api.server.ts
+ M src/features/orders/api/parse-orders-dto.ts
+ M src/features/orders/components/order-details-view.tsx
+ M src/features/products/api/parse-product-dto.ts
+ M src/features/products/api/product-api.server.ts
+ M src/features/products/api/product-mappers.ts
+ M src/features/products/server/product-boundary.ts
+ M src/features/settings/api/public-settings-api.server.ts
+ M src/features/wishlist/api/wishlist-api.server.ts
+ M src/lib/api/backend-request.ts
+ M src/lib/api/client-api.ts
+ M src/lib/api/server-api.ts
+ M src/lib/catalogue-scope.ts
+ M src/messages/ar/common.json
+ M src/messages/en/common.json
+ M tests/affiliate-application.test.mjs
+ M tests/checkout-payment-contract.test.mjs
+ M tests/country-feature-completion.test.mjs
+ M tests/loyalty-summary.test.mjs
+?? docs/multi-country/INTEGRATION_STATUS.md
+?? docs/multi-country/references/
+?? rafal-storefront-review.diff
+?? rafal-storefront-status.txt
+?? src/lib/api/active-country.ts
+?? src/lib/api/currency-dto.ts
+?? tests/active-country.test.mjs
+?? tests/affiliate-country-payout.test.mjs
+?? tests/currency-dto.test.mjs

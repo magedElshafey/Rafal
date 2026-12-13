@@ -1,5 +1,7 @@
 # EPIC-12 storefront backend API specification
 
+> **Historical proposal, superseded 2026-12-12:** The approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 is authoritative for both Laravel wire contracts and business behavior. Section 8 differences are approved backend behavior. Do not use the proposed contracts below for active integration where they differ.
+
 Review date: 2026-12-08. Source checkpoint: 3bc2895 plus Sprint 04 stabilization. This document replaces the earlier sprint-by-sprint handoff. It describes current consumer contracts and explicitly separates proposed backend work. It is not proof of Laravel implementation or a production acceptance certificate.
 
 ## Approval and ownership

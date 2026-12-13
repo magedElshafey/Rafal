@@ -5,6 +5,7 @@ import { getCurrentCart } from "@/features/cart/server/cart-boundary";
 import { resolveCartTransportIdentity } from "@/features/cart/server/cart-auth-context";
 import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
+import { ApiError } from "@/lib/api/api-error";
 
 const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
@@ -51,7 +52,10 @@ export async function GET(request: Request) {
       headers: { ...PRIVATE_NO_STORE_HEADERS, ...(user ? { "X-Rafal-Account-Id": user.id } : {}),
         ...(reconcile ? { "X-Rafal-Cart-Mode": guest ? "guest" : "authenticated" } : {}) },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      return Response.json({ code: "cart-country-conflict" }, { status: 409, headers: PRIVATE_NO_STORE_HEADERS });
+    }
     return Response.json(
       { code: "service-unavailable" },
       { status: 503, headers: PRIVATE_NO_STORE_HEADERS },

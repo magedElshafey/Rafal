@@ -168,6 +168,7 @@ function getAddToCartErrorMessage(
     case "line-not-found":
       return copy.serviceUnavailable;
     case "cart-session-failure":
+    case "cart-country-conflict":
       return copy.cartSessionFailure;
     case "service-unavailable":
       return copy.serviceUnavailable;

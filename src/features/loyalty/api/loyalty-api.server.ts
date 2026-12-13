@@ -6,6 +6,7 @@ import { requireUser } from "@/features/auth/server/auth-boundary";
 import { getAccessToken } from "@/features/auth/server/auth-session";
 import { parseLoyaltySummary } from "@/features/loyalty/api/parse-loyalty-summary";
 import { serverApi } from "@/lib/api/server-api";
+import { getStoreRoute } from "@/i18n/routing";
 
 export async function getLoyaltySummary(locale: Locale) {
   await requireUser("/account/loyalty", locale);
@@ -18,5 +19,7 @@ export async function getLoyaltySummary(locale: Locale) {
     method: "GET",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  return parseLoyaltySummary(payload);
+  const summary = parseLoyaltySummary(payload);
+  if (summary.countryCode !== getStoreRoute(locale).country) throw new Error("Loyalty wallet country mismatch.");
+  return summary;
 }

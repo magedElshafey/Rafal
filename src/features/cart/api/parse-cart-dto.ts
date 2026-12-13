@@ -10,6 +10,7 @@ import {
   parseVariantAttributes,
   VariantAttributesContractError,
 } from "@/lib/variant-attributes";
+import { parseCurrencyDto } from "@/lib/api/currency-dto";
 
 export class CartContractError extends Error {
   constructor(path: string, expected: string) {
@@ -286,6 +287,8 @@ function parseData(value: unknown, path: string): CartDataDto {
   const gift = record(source.gift, `${path}.gift`);
 
   return {
+    country_code: string(source.country_code, `${path}.country_code`),
+    currency: parseCurrencyDto(source.currency, `${path}.currency`),
     token: optionalString(source.token, `${path}.token`),
     city: city
       ? { id: positiveInteger(city.id, `${path}.city.id`), name: string(city.name, `${path}.city.name`) }
@@ -339,9 +342,13 @@ function parseData(value: unknown, path: string): CartDataDto {
 
 export function parseCartResponse(value: unknown): CartResponseDto {
   const source = record(value, "response");
+  const meta = source.meta === undefined || source.meta === null ? null : record(source.meta, "response.meta");
   return {
     success: boolean(source.success, "response.success"),
     message: string(source.message, "response.message"),
     data: parseData(source.data, "response.data"),
+    ...(meta && Object.hasOwn(meta, "guest_cart_discarded")
+      ? { meta: { guest_cart_discarded: boolean(meta.guest_cart_discarded, "response.meta.guest_cart_discarded") } }
+      : {}),
   };
 }

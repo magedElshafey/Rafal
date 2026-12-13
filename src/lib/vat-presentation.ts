@@ -18,21 +18,36 @@ export function vatInclusiveAmount(amount: string, rate: string): string {
   return digits.slice(0, -places) + (fraction ? `.${fraction}` : "");
 }
 
-// Reconcile independently formatted SAR rows without allocating tax to any row.
+// Reconcile independently formatted rows without allocating tax to any row.
 // This is a display difference, not a backend fee or a change to the total.
 export function vatDisplayRounding(total: string, rate: string, currency: string,
   charges: readonly string[], discounts: readonly string[]): string | null {
-  if (currency !== "SAR") return null;
-  const formatter = new Intl.NumberFormat("en", {
-    useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2,
-  });
-  const minor = (amount: string) => BigInt(formatter.format(Number(amount)).replace(".", ""));
-  const sum = (values: readonly string[]) => values.reduce(
-    (value, amount) => value + minor(vatInclusiveAmount(amount, rate)), BigInt(0));
-  const difference = minor(total) - sum(charges) + sum(discounts);
+  let decimals: number;
+  try {
+    const configured = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+    if (configured === undefined) return null;
+    decimals = configured;
+  }
+  catch { return null; }
+  const scale = BigInt(10) ** BigInt(decimals);
+  const minor = (amount: string): bigint | null => {
+    if (!/^-?\d+(?:\.\d+)?$/.test(amount)) return null;
+    const negative = amount.startsWith("-");
+    const [whole, fraction = ""] = (negative ? amount.slice(1) : amount).split(".");
+    const units = BigInt(whole) * scale + BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0") +
+      (fraction.length > decimals && fraction[decimals] >= "5" ? BigInt(1) : BigInt(0));
+    return negative ? -units : units;
+  };
+  const totalMinor = minor(total);
+  const chargeMinors = charges.map(amount => minor(vatInclusiveAmount(amount, rate)));
+  const discountMinors = discounts.map(amount => minor(vatInclusiveAmount(amount, rate)));
+  if (totalMinor === null || chargeMinors.includes(null) || discountMinors.includes(null)) return null;
+  const sum = (values: readonly (bigint | null)[]) => values.reduce<bigint>(
+    (value, amount) => value + (amount as bigint), BigInt(0));
+  const difference = totalMinor - sum(chargeMinors) + sum(discountMinors);
   const magnitude = difference < BigInt(0) ? -difference : difference;
   // Never disguise a substantive contract inconsistency as rounding.
   const rows = [...charges, ...discounts].filter(value => Number(value) !== 0).length;
   if (magnitude === BigInt(0) || magnitude > BigInt(Math.ceil((rows + 1) / 2))) return null;
-  return `${difference < BigInt(0) ? "-" : ""}${magnitude / BigInt(100)}.${(magnitude % BigInt(100)).toString().padStart(2, "0")}`;
+  return `${difference < BigInt(0) ? "-" : ""}${magnitude / scale}${decimals ? `.${(magnitude % scale).toString().padStart(decimals, "0")}` : ""}`;
 }

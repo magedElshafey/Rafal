@@ -10,6 +10,8 @@ import { CartPage } from "@/features/cart/components/cart-page";
 import { readGuestCityId } from "@/features/location/server/guest-city-session";
 import { getOffersData } from "@/features/offers/api/get-offers-data";
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
+import { ApiError } from "@/lib/api/api-error";
+import { Link } from "@/i18n/navigation";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -31,13 +33,27 @@ export default async function CartRoute() {
     }
   });
   const [cart, settings, t, attributeT, user, couponDiscovery] = await Promise.all([
-    getCurrentCart(locale, selectedCityId ?? undefined),
+    getCurrentCart(locale, selectedCityId ?? undefined).catch(error => {
+      if (error instanceof ApiError && error.status === 409) return null;
+      throw error;
+    }),
     getPublicSettings(locale),
     getTranslations({ locale, namespace: "Common.cartPage" }),
     getTranslations({ locale, namespace: "Common.productDetails.options" }),
     userPromise,
     couponDiscoveryPromise,
   ]);
+
+  if (!cart) return (
+    <Container className="main-content-spacing pb-12 lg:px-[3.75rem]">
+      <Breadcrumbs className="mb-6" label={t("breadcrumbs.label")} items={[{ label: t("breadcrumbs.home"), href: "/" }, { label: t("title") }]} />
+      <section role="alert" className="rounded-lg border border-gold-500 bg-gold-50 px-5 py-8">
+        <h1 className="text-h2 font-bold">{t("title")}</h1>
+        <p className="mt-3">{t("errors.countryConflict")}</p>
+        <Link href="/" className="mt-5 inline-block underline">{t("empty.continueShopping")}</Link>
+      </section>
+    </Container>
+  );
 
   return (
     <Container className="main-content-spacing pb-12 lg:px-[3.75rem]">
@@ -59,7 +75,7 @@ export default async function CartRoute() {
           summary: t("summary.title"), subtotal: t("summary.subtotal"), productDiscount: t("summary.productDiscount"), personalizationTotal: t("summary.personalization"), giftWrap: t("summary.giftWrap"), shipping: t("summary.shipping"), couponDiscount: t("summary.couponDiscount"), affiliateDiscount: t("summary.affiliateDiscount"), amountDue: t("summary.amountDue"), vatIncluded: t("summary.vatIncluded"), rounding: t("summary.rounding"), total: t("summary.total"), checkout: t("summary.checkout"), freeShippingQualified: t("summary.freeShippingQualified"), freeShippingRemaining: t("summary.freeShippingRemaining"),
           availability: { unavailable: t("availability.unavailable"), unconfirmed: t("availability.unconfirmed"), checkoutUnavailable: t("availability.checkoutUnavailable") },
           coupon: { affiliateDiscount: t("coupon.affiliateDiscount"), oneCode: t("coupon.oneCode"), uncertain: t("coupon.uncertain"), refresh: t("coupon.refresh"), label: t("coupon.label"), codeLabel: t("coupon.codeLabel"), codePlaceholder: t("coupon.codePlaceholder"), apply: t("coupon.apply"), applyAction: t("coupon.applyAction"), applying: t("coupon.applying"), remove: t("coupon.remove"), removeAction: t("coupon.removeAction"), removing: t("coupon.removing"), available: t("coupon.available"), invalid: t("coupon.invalid"), serviceError: t("coupon.serviceError"), discoveryError: t("coupon.discoveryError"), sessionExpired: t("coupon.sessionExpired"), applied: t("coupon.applied"), minimumOrder: t("coupon.minimumOrder"), maximumDiscount: t("coupon.maximumDiscount"), expires: t("coupon.expires") },
-          errors: { generic: t("errors.generic"), validation: t("errors.validation"), notFound: t("errors.notFound"), retry: t("errors.retry") },
+          errors: { generic: t("errors.generic"), countryConflict: t("errors.countryConflict"), validation: t("errors.validation"), notFound: t("errors.notFound"), retry: t("errors.retry") },
         }}
       />
     </Container>

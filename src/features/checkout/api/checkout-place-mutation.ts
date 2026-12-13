@@ -65,7 +65,7 @@ export async function placeCheckoutFromBrowser(
     throw new ApiError({
       status: response.status,
       code: typeof body.code === "string" ? body.code : undefined,
-      details: body.code === "checkout-changed" ? parseCheckoutConflictTotals(body.totals) : unavailableLines,
+      details: parseCheckoutConflictTotals(body.totals) ?? unavailableLines,
       message: "Checkout Place request failed.",
     });
   }

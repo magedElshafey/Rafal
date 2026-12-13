@@ -1,4 +1,3 @@
-import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
 import type { ReactNode } from "react";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -18,14 +17,12 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
     namespace: "Common.offersPage",
   });
 
-  const currency = storeDirectoryEnabled ? (await resolveStoreContext(locale)).store?.currency : "SAR";
-  if (!currency) throw new Error("Store currency is unavailable.");
   const moneyFormatter = new Intl.NumberFormat(locale, {
     style: "currency",
-    currency,
+    currency: coupon.currency.code,
     currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: coupon.currency.decimals,
+    maximumFractionDigits: coupon.currency.decimals,
   });
 
   const percentFormatter = new Intl.NumberFormat(locale, {
@@ -43,8 +40,8 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
 
   const discountValue =
     coupon.type === "percent"
-      ? percentFormatter.format(coupon.value / 100)
-      : moneyFormatter.format(coupon.value);
+      ? percentFormatter.format(Number(coupon.value) / 100)
+      : moneyFormatter.format(coupon.value as `${number}`);
 
   const hasConditions = coupon.minOrderAmount !== null || expiry !== null;
 
@@ -108,7 +105,7 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
                 <dt className="text-gray-600">{t("minimumOrder")}</dt>
 
                 <dd className="font-medium text-foreground">
-                  {moneyFormatter.format(coupon.minOrderAmount)}
+                  {moneyFormatter.format(coupon.minOrderAmount as `${number}`)}
                 </dd>
               </div>
             ) : null}

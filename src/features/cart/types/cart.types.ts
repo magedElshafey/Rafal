@@ -153,6 +153,7 @@ export type CartMutationError =
   | { code: "validation-rejected"; fields: readonly string[] }
   | { code: "line-not-found" }
   | { code: "cart-session-failure" }
+  | { code: "cart-country-conflict" }
   | { code: "service-unavailable" };
 
 export type CartMutationResult =
@@ -164,7 +165,7 @@ export type AddCartLineResult = CartMutationResult;
 
 export type CartMergeResult =
   | { ok: true; merged: false }
-  | { ok: true; merged: true; cart: CartSnapshot }
+  | { ok: true; merged: true; cart: CartSnapshot | null; guestCartDiscarded?: boolean }
   | {
       ok: false;
       error: { code: "unauthorized" | "service-unavailable" };

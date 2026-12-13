@@ -59,6 +59,7 @@ function errorKey(error: AddCartLineError) {
     case "variant-invalid":
       return "errors.variantInvalid";
     case "cart-session-failure":
+    case "cart-country-conflict":
       return "errors.cartSessionFailure";
     case "invalid-personalization":
       return "errors.invalidPersonalization";

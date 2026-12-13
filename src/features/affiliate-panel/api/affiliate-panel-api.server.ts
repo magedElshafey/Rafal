@@ -19,15 +19,18 @@ import { parseAffiliateCode, parseAffiliateDashboard, parseAffiliateOrders } fro
 import type { DashboardFilter, OrdersFilter } from "../utils/affiliate-panel-filters";
 import type { AffiliatePayoutInput } from "../utils/affiliate-payout-validation";
 import { confirmCreatedAffiliatePayout, parseAffiliatePayouts } from "./parse-affiliate-payouts";
+import { getStoreRoute } from "@/i18n/routing";
 
 function affiliateHeaders(accessToken?: string): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 }
 
 export async function getAffiliatePayouts(locale: Locale, token: string) {
-  return parseAffiliatePayouts(await serverApi.request<unknown>({
+  const data = parseAffiliatePayouts(await serverApi.request<unknown>({
     locale, path: "/affiliate/payouts", headers: affiliateHeaders(token), cache: "no-store",
   }));
+  if (data.countryCode !== getStoreRoute(locale).country) throw new Error("Affiliate wallet country mismatch.");
+  return data;
 }
 
 export async function createAffiliatePayout(locale: Locale, token: string, body: AffiliatePayoutInput) {
@@ -41,9 +44,11 @@ export async function createAffiliatePayout(locale: Locale, token: string, body:
 }
 
 export async function getAffiliateDashboard(locale: Locale, token: string, query: DashboardFilter) {
-  return parseAffiliateDashboard(await serverApi.request<unknown>({
+  const data = parseAffiliateDashboard(await serverApi.request<unknown>({
     locale, path: "/affiliate/dashboard", headers: affiliateHeaders(token), query, cache: "no-store",
   }));
+  if (data.countryCode !== getStoreRoute(locale).country) throw new Error("Affiliate dashboard country mismatch.");
+  return data;
 }
 
 export async function getAffiliateCode(locale: Locale, token: string) {

@@ -30,6 +30,7 @@ function harness() {
         requests.push(request); if (state.error) throw state.error;
         const { quantity, product_variant_id, personalization_text, personalization_language } = request.body;
         return { success: true, message: "Synthetic cart", data: {
+          country_code: "SA", currency: { code: "SAR", symbol: "ر.س", decimals: 2 },
           items_count: quantity, lines_count: 1,
           items: [{ id: 91, quantity, personalization: personalization_text === undefined ? null : { text: personalization_text, language: personalization_language },
             product: { id: 33, slug: "synthetic", name: "Synthetic", image: null, personalizable: personalization_text !== undefined },

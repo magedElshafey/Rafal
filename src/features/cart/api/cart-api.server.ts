@@ -19,6 +19,8 @@ import {
 } from "@/features/cart/server/cart-add-diagnostics";
 import { serverApi } from "@/lib/api/server-api";
 import { parseCartRecommendationsResponse } from "./parse-cart-recommendations";
+import { getStoreRoute } from "@/i18n/routing";
+import { ApiError } from "@/lib/api/api-error";
 
 export type CartTransportIdentity =
   | { kind: "guest"; token: string | null }
@@ -39,6 +41,7 @@ async function cartRequest<TBody = unknown>({
   locale,
   query,
   diagnostics,
+  allowOtherCountry = false,
 }: {
   body?: TBody;
   identity: CartTransportIdentity;
@@ -47,6 +50,7 @@ async function cartRequest<TBody = unknown>({
   locale: Locale;
   query?: { city_id: number };
   diagnostics?: CartAddDiagnostics;
+  allowOtherCountry?: boolean;
 }): Promise<CartResponseDto> {
   diagnostics?.stage("laravel-request-start");
   const payload = await serverApi.request<unknown, TBody>({ locale,
@@ -58,6 +62,12 @@ async function cartRequest<TBody = unknown>({
   });
   diagnostics?.stage("laravel-response", getCartAddResponseFacts(payload));
   const response = parseCartResponse(payload);
+  if (!allowOtherCountry && response.data.country_code !== getStoreRoute(locale).country) {
+    throw new ApiError({ status: 409, code: "cart-country-conflict", message: "Cart belongs to another country." });
+  }
+  if (response.data.currency.code !== response.data.totals.currency) {
+    throw new Error("Cart projection does not match the selected store.");
+  }
   diagnostics?.stage("parse-complete");
   return response;
 }
@@ -66,12 +76,14 @@ export function getCartDto(
   identity: CartTransportIdentity,
   locale: Locale,
   cityId?: number,
+  allowOtherCountry = false,
 ) {
   return cartRequest({
     identity,
     locale,
     path: cartContractEndpoints.current,
     query: cityId === undefined ? undefined : { city_id: cityId },
+    allowOtherCountry,
   });
 }
 
@@ -158,5 +170,9 @@ export async function mergeGuestCartDto(
       "Accept-Language": locale,
     },
   });
-  return parseCartResponse(payload);
+  const response = parseCartResponse(payload);
+  if (response.data.currency.code !== response.data.totals.currency) {
+    throw new Error("Merged cart projection does not match the selected store.");
+  }
+  return response;
 }

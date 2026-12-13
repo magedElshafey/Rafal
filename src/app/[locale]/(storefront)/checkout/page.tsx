@@ -22,6 +22,7 @@ import type {
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
 import { getLoyaltySummary } from "@/features/loyalty/api/loyalty-api.server";
 import { readCurrentCheckoutPaymentMethods } from "@/features/checkout/server/checkout-boundary";
+import { getStoreCities } from "@/features/location/api/store-directory";
 import {
   getVariantAttributeEntries,
   getVariantAttributeLabel,
@@ -48,8 +49,9 @@ async function readAddresses(
   locale: Awaited<ReturnType<typeof getLocale>>,
 ): Promise<{ addresses: readonly Address[]; unavailable: boolean }> {
   try {
-    const page = await getAddressPage(locale, 1);
-    return { addresses: page.items, unavailable: false };
+    const [page, cities] = await Promise.all([getAddressPage(locale, 1), getStoreCities(locale, getStoreRoute(locale).country)]);
+    const cityIds = new Set(cities.map(city => city.id));
+    return { addresses: page.items.filter(address => cityIds.has(address.city.id)), unavailable: false };
   } catch (error) {
     if (isRecoverableAddressListError(error)) {
       return { addresses: [], unavailable: true };

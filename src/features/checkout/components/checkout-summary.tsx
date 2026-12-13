@@ -63,7 +63,8 @@ function formatMoney(locale: Locale, amount: string, currency: string, vatRate?:
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
-  }).format(Number(vatRate === undefined ? amount : vatInclusiveAmount(amount, vatRate)));
+    useGrouping: false,
+  }).format((vatRate === undefined ? amount : vatInclusiveAmount(amount, vatRate)) as `${number}`);
 }
 
 function isNonZero(value: string) {

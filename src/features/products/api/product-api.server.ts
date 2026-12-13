@@ -18,7 +18,6 @@ import {
   type ProductListQueryInput,
 } from "@/features/products/api/product-api-query";
 import { optionalAuthProductRead } from "@/features/products/api/optional-auth-product-read";
-import { getStoreRoute } from "@/i18n/routing";
 import type { ProductDto } from "./product-dto";
 import { resolveStoreContext } from "@/features/location/api/store-directory";
 
@@ -26,7 +25,7 @@ async function storeMatcher(locale: Locale) {
   if (process.env.RAFAL_MULTI_COUNTRY !== "1") return () => true;
   const { store } = await resolveStoreContext(locale);
   return (product: ProductDto) => !!store &&
-    product.country_code === getStoreRoute(locale).country && product.currency === store.currency;
+    product.currency === store.currency;
 }
 
 export type GetProductsRequest = ProductListQueryInput & {
@@ -89,7 +88,7 @@ export async function getProductBySlugDto({
   });
 
   const response = parseProductDetailsResponse(payload);
-  if (!(await storeMatcher(locale))(response.data) || (response.data.country_code && !response.data.variants.length)) {
+  if (!(await storeMatcher(locale))(response.data) || !response.data.variants.length) {
     // Only an explicit backend unavailability response establishes country
     // eligibility. A mismatched or malformed successful projection is a
     // contract failure, not evidence that the product is disabled here.

@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations, type Locale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
 import { CheckoutLoyalty } from "@/features/checkout/components/checkout-loyalty";
-import { parseCheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
 import { Suspense, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -48,7 +47,6 @@ import type {
   CheckoutGiftWrapConfig,
   CheckoutPlaceRequest,
   CheckoutQuoteRequest,
-  CheckoutQuote,
   CheckoutUnavailableLine,
 } from "@/features/checkout/types/checkout.types";
 import {
@@ -290,8 +288,8 @@ export function CheckoutPage({
     ? { kind: "authenticated" }
     : guestBuyer;
   const placeRequest: CheckoutPlaceRequest | null =
-    destination && shippingMethodId !== null && buyer
-      ? { destination, shippingMethodId, buyer, usePoints: isAuthenticated ? usePoints : 0, ...(selectedPaymentCode !== "bank_transfer" ? { paymentMethod: selectedPaymentCode } : {}) }
+    destination && shippingMethodId !== null && buyer && quote
+      ? { destination, shippingMethodId, buyer, expectedTotal: quote.totals.total, usePoints: isAuthenticated ? usePoints : 0, ...(selectedPaymentCode !== "bank_transfer" ? { paymentMethod: selectedPaymentCode } : {}) }
       : null;
   const paymentReady = (getStoreRoute(locale).country === "SA" || selectedPaymentDiscovery?.discovery === paymentDiscovery) && canSubmitCheckoutPayment(selectedPaymentCode, selectedPaymentDiscovery?.discovery === paymentDiscovery, selectedPaymentDiscovery?.bnplAvailable === true);
   // Mutation error state can arrive before placeOrder records the outcome.
@@ -300,10 +298,9 @@ export function CheckoutPage({
     !isDefinitivePrePlaceRejection(placeMutation.error);
   const placeReady = Boolean(
     !preparingPlace &&
-    (!isAuthenticated || getStoreRoute(locale).country !== "SA" || (quote?.totals.loyalty && Number(quote.totals.amountDue) > 0 &&
-      (usePoints === 1
-        ? quote.totals.loyalty.disabledReason === null && quote.totals.loyalty.usable > 0 && quote.totals.loyalty.pointsUsed > 0
-        : quote.totals.loyalty.pointsUsed === 0 && Number(quote.totals.loyalty.amountApplied) === 0))) &&
+    (!isAuthenticated || (usePoints === 0
+      ? !quote?.totals.loyalty || (quote.totals.loyalty.pointsUsed === 0 && Number(quote.totals.loyalty.amountApplied) === 0)
+      : !!quote?.totals.loyalty && Number(quote.totals.amountDue) > 0 && quote.totals.loyalty.disabledReason === null && quote.totals.loyalty.usable > 0 && quote.totals.loyalty.pointsUsed > 0)) &&
     !cityTransitionLocked &&
       paymentReady &&
       placeRequest &&
@@ -352,7 +349,7 @@ export function CheckoutPage({
       if (submittedInputsVersion !== quoteInputsVersionRef.current || recipientGiftPendingRef.current || giftAddOnPendingRef.current) return;
       requestStarted = true;
       placeAttemptLockedRef.current = true;
-      const result = await placeMutation.mutateAsync(placeRequest);
+      const result = await placeMutation.mutateAsync({ ...placeRequest, expectedTotal: fresh.data.totals.total });
       // Keep the browser protocol narrow until pending-order cleanup is agreed.
       if (result.kind !== "verification-required" && result.kind !== "confirmed" && result.kind !== "hosted-payment-required") {
         throw new Error("Unsupported Checkout result.");
@@ -398,7 +395,7 @@ export function CheckoutPage({
           setPlaceOutcome({ kind: "unknown" });
         }
       }
-      if (error instanceof ApiError && error.code === "unavailable-lines") {
+      if (error instanceof ApiError && (error.code === "unavailable-lines" || (error.status === 409 && Array.isArray(error.details)))) {
         const lines = Array.isArray(error.details)
           ? error.details.filter(
               (line): line is CheckoutUnavailableLine =>
@@ -406,27 +403,6 @@ export function CheckoutPage({
             )
           : [];
         setPlaceUnavailableLines(lines);
-      } else if (
-        error instanceof ApiError &&
-        error.status === 409 && error.code === "checkout-changed"
-      ) {
-        const totals = parseCheckoutConflictTotals(error.details);
-        if (totals && request) {
-          queryClient.setQueryData<CheckoutQuote>(checkoutQuoteQueryKey(locale, request), previous => {
-            if (!previous?.totals.loyalty) return previous;
-            return { ...previous, totals: {
-              ...previous.totals,
-              total: totals.total,
-              vat: { ...previous.totals.vat, amount: totals.vat.amount },
-              amountDue: totals.amount_due,
-              loyalty: { ...previous.totals.loyalty, pointsUsed: totals.loyalty.points_used,
-                amountApplied: totals.loyalty.amount_applied, amountDue: totals.amount_due },
-            } };
-          });
-        }
-        setReviewQuote(true);
-        // Refresh eligibility through the existing query; never resubmit Place.
-        await quoteQuery.refetch();
       }
     } finally {
       recommendationTransition.finish();
@@ -507,11 +483,12 @@ export function CheckoutPage({
         </div>
         <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
           <CheckoutSummary
-            quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && quoteQuery.error.code === "checkout-changed"}
+            quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409}
             onRetry={() => void quoteQuery.refetch()}
-            loyaltyLabels={isAuthenticated && getStoreRoute(locale).country === "SA" ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
-            loyaltyCard={isAuthenticated && getStoreRoute(locale).country === "SA" ? <CheckoutLoyalty
+            loyaltyLabels={isAuthenticated ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
+            loyaltyCard={isAuthenticated ? <CheckoutLoyalty
               locale={locale}
+              currency={quote?.totals.currency}
               loyalty={quote?.totals.loyalty}
               checked={usePoints === 1}
               loading={quoteLoading}
@@ -528,7 +505,7 @@ export function CheckoutPage({
                 setUsePoints(next);
                 placeMutation.reset();
               }}
-            /> : isAuthenticated ? <p role="status" className="rounded-lg bg-gray-50 p-3 type-body-sm text-gray-700">{loyaltyT("saudiOnly")}</p> : null}
+            /> : null}
             copy={copy.summary}
             hasDestination={hasDestination}
             isLoading={quoteLoading}

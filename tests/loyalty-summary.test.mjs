@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -19,8 +19,8 @@ function load(path, stubs = {}) {
   );
   return loaded.exports;
 }
-const fixture = name => JSON.parse(readFileSync(new URL(`../src/docs/reference/loyalty/fixtures/loyalty-${name}.json`, import.meta.url), "utf8"));
-const parser = load("src/features/loyalty/api/parse-loyalty-summary.ts");
+const fixture = name => { const payload = JSON.parse(readFileSync(new URL(`../src/docs/reference/loyalty/fixtures/loyalty-${name}.json`, import.meta.url), "utf8")); payload.data.value = payload.data.value_sar; delete payload.data.value_sar; payload.data.currency = { code: "SAR", symbol: "SAR", decimals: 2 }; payload.data.country_code = "SA"; return payload; };
+const parser = load("src/features/loyalty/api/parse-loyalty-summary.ts", { "@/lib/api/currency-dto": { parseCurrencyDto: value => value } });
 const parse = parser.parseLoyaltySummary;
 const translator = locale => createTranslator({ locale, namespace: "loyalty", messages: JSON.parse(readFileSync(new URL(`../src/messages/${locale}/account.json`, import.meta.url), "utf8")) });
 const summaryModule = load("src/features/loyalty/components/loyalty-summary.tsx", {
@@ -35,7 +35,7 @@ test("all supplied summary lifecycle fixtures retain backend money, points and n
   for (const name of ["before_order", "confirmed", "processing", "shipped", "delivered", "returned"]) {
     const payload = fixture(name), summary = parse(payload);
     assert.equal(summary.available, payload.data.available);
-    assert.equal(summary.valueSar, payload.data.value_sar);
+    assert.equal(summary.value, payload.data.value);
     assert.equal(summary.pending, payload.data.pending);
     assert.equal(summary.pendingAvailableOn, payload.data.pending_available_on);
     assert.equal(summary.isPaused, payload.data.is_paused);
@@ -43,8 +43,8 @@ test("all supplied summary lifecycle fixtures retain backend money, points and n
 });
 
 test("failed envelopes and missing/malformed consumed fields never become zero", () => {
-  for (const mutate of [p => { p.success = false; }, p => { delete p.data.value_sar; },
-    p => { p.data.value_sar = null; }, p => { p.data.value_sar = ""; }, p => { p.data.value_sar = "NaN"; },
+  for (const mutate of [p => { p.success = false; }, p => { delete p.data.value; },
+    p => { p.data.value = null; }, p => { p.data.value = ""; }, p => { p.data.value = "NaN"; },
     p => { p.data.available = "100"; }, p => { delete p.data.pending; }, p => { p.data.is_paused = "false"; },
     p => { p.data.pending_available_on = "invalid"; }, p => { delete p.data.how_it_works.redeem_amount; },
     p => { p.data.expiring_soon = { points: 1 }; }]) {
@@ -56,7 +56,7 @@ test("failed envelopes and missing/malformed consumed fields never become zero",
 test("real zero balance, pending date, expiry and SAR value render in AR/EN", async () => {
   for (const locale of ["ar", "en"]) {
     const t = translator(locale), number = new Intl.NumberFormat(locale);
-    const empty = fixture("before_order"); empty.data.available = 0; empty.data.value_sar = "0.00";
+    const empty = fixture("before_order"); empty.data.available = 0; empty.data.value = "0.00";
     assert.ok((await render(empty, locale)).includes(`<bdi>${number.format(0)}</bdi>`));
     const payload = fixture("delivered");
     // Synthetic expiry edge case using the supplied timestamp shape.
@@ -66,7 +66,7 @@ test("real zero balance, pending date, expiry and SAR value render in AR/EN", as
     assert.ok(html.includes('dateTime="2026-11-29T14:12:51+03:00"'));
     assert.ok(html.includes('dateTime="2026-11-21T21:29:08+03:00"'));
     assert.ok(html.includes(t("balance.description")));
-    const funded = fixture("before_order"); funded.data.value_sar = "17.25";
+    const funded = fixture("before_order"); funded.data.value = "17.25";
     const formatted = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(17.25);
     assert.ok((await render(funded, locale)).includes(formatted));
     assert.ok(!(await render(fixture("confirmed"), locale)).includes("<time"));
@@ -76,7 +76,7 @@ test("real zero balance, pending date, expiry and SAR value render in AR/EN", as
 test("negative and paused flags retain actual balance; paused hides rules; both notices coexist", async () => {
   for (const locale of ["ar", "en"]) {
     const payload = fixture("before_order");
-    payload.data.available = -20; payload.data.value_sar = "-1.00"; payload.data.is_negative = true;
+    payload.data.available = -20; payload.data.value = "-1.00"; payload.data.is_negative = true;
     const t = translator(locale);
     let html = await render(payload, locale);
     assert.ok(html.includes(`<bdi>${new Intl.NumberFormat(locale).format(-20)}</bdi>`));
@@ -109,9 +109,10 @@ test("server read keeps credentials server-side, uses one shared API request, an
     "@/features/auth/server/auth-boundary": { requireUser: async (...args) => { calls.push(["auth", ...args]); if (failAuth) throw new Error("sign-in redirect"); } },
     "@/features/auth/server/auth-session": { getAccessToken: async () => token },
     "@/features/loyalty/api/parse-loyalty-summary": parser,
+    "@/i18n/routing": { getStoreRoute: () => ({ country: "SA" }) },
     "@/lib/api/server-api": { serverApi: { request: async input => { calls.push(["request", input]); if (failRequest) throw new Error("upstream unavailable"); return fixture("before_order"); } } },
   });
-  assert.equal((await api.getLoyaltySummary("ar")).valueSar, "5.00");
+  assert.equal((await api.getLoyaltySummary("ar")).value, "5.00");
   assert.deepEqual(calls, [["auth", "/account/loyalty", "ar"], ["request", { locale: "ar", path: "/loyalty", method: "GET", headers: { Authorization: "Bearer synthetic-token" } }]]);
   calls.length = 0; token = null;
   await assert.rejects(api.getLoyaltySummary("en"), /authenticated session/);

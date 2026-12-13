@@ -17,9 +17,11 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
   error?: "restricted" | "unavailable";
 }) {
   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Riyadh" });
-  const money = (value: string) => currency.format(value as `${number}`);
+  const money = (value: string, currency: {code: string; decimals: number}) => new Intl.NumberFormat(locale, {
+    style: "currency", currency: currency.code, minimumFractionDigits: currency.decimals,
+    maximumFractionDigits: currency.decimals,
+  }).format(value as `${number}`);
   const pagination = data?.pagination;
   const outOfRange = pagination && pagination.current_page > pagination.last_page;
   const nextPage = pagination ? getNextPageParam(pagination) : undefined;
@@ -48,7 +50,7 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
           {data.orders.length ? (
             <ul className="grid gap-3 md:grid-cols-2">
               {data.orders.map((order) => {
-                const showAdjustment = !/^-?0+\.00$/.test(order.adjustment) || Boolean(order.adjustmentLabel);
+                const showAdjustment = Number(order.adjustment) !== 0 || Boolean(order.adjustmentLabel);
                 return (
                   <li key={order.orderNumber} className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -57,11 +59,11 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
                     </div>
                     <p className="break-words type-body font-bold text-gold-900">{order.statusLabel}</p>
                     <dl className="grid gap-3 sm:grid-cols-2">
-                      <div><dt>{t("orders.base")}</dt><dd><bdi>{money(order.base)}</bdi></dd></div>
-                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{money(order.commission)}</bdi></dd></div>
+                      <div><dt>{t("orders.base")}</dt><dd><bdi>{money(order.base, order.currency)}</bdi></dd></div>
+                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{money(order.commission, order.currency)}</bdi></dd></div>
                       {showAdjustment ? <div className="min-w-0">
                         <dt className="break-words">{order.adjustmentLabel || t("orders.adjustment")}</dt>
-                        <dd><bdi>{money(order.adjustment)}</bdi></dd>
+                        <dd><bdi>{money(order.adjustment, order.currency)}</bdi></dd>
                       </div> : null}
                     </dl>
                   </li>

@@ -5,6 +5,7 @@ import { mapProductDtoToListingProduct } from "@/features/products/api/product-m
 export function mapOffersDto(dto: OffersDto): Offers {
   return {
     coupons: dto.data.coupons.map((coupon) => ({
+      currency: coupon.currency,
       code: coupon.code,
       name: coupon.name,
       description: coupon.description,

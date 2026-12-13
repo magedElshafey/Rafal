@@ -79,6 +79,8 @@ test("VAT display uses exact decimals and reconciles formatting without changing
   assert.equal(vatDisplayRounding("0.07", "15", "SAR", ["0.03", "0.03"], []), "0.01");
   assert.equal(vatDisplayRounding("0.11", "15", "SAR", ["0.05", "0.05"], []), "-0.01");
   assert.equal(vatDisplayRounding("100", "15", "SAR", ["100"], []), null);
+  assert.equal(vatDisplayRounding("0.069", "15", "KWD", ["0.03", "0.03"], []), "-0.001");
+  assert.equal(vatDisplayRounding("0.070", "15", "KWD", ["0.03", "0.03"], []), null);
 });
 
 test("AR/EN checkout renders inclusive subtotal, fees and discounts with unchanged VAT, total and amount due", () => {
@@ -102,7 +104,7 @@ test("AR/EN checkout renders inclusive subtotal, fees and discounts with unchang
       items: [{ id: "1", productSlug: "test", name: "Test", quantity: 1, variantAttributes: [], lineTotal: { amount: vatInclusiveAmount("200", "15"), currency: "SAR" } }],
       loyaltyLabels: { applied: "Applied", due: "Amount due" },
     }));
-    const format = value => new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(Number(value));
+    const format = value => new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", useGrouping: false }).format(Number(value));
     for (const value of [...scenario.expected, scenario.total, scenario.vatAmount, 230]) assert.ok(html.includes(format(value)), `${locale}: ${value}`);
     assert.ok(html.includes(messages().checkoutPage.summary.vat.replace("{rate}", "15")));
     assert.equal(html.includes(messages().checkoutPage.summary.rounding), scenario.total === "0.07");
@@ -132,10 +134,11 @@ test("Place 0/1 reaches multipart for every address and preserves verified Loyal
     backend.data.payment.method = "tap";
     backend.data.loyalty = JSON.parse(read("src/docs/reference/loyalty/fixtures/order-created-selected-fields.json")).data.loyalty;
     if (!usePoints) Object.assign(backend.data.loyalty, { points_redeemed: 0, amount_applied: "0.00", amount_due: "2093.00" });
-    const request = parseCheckoutPlaceRequest({ destination, shippingMethodId: 2, usePoints, buyer: { kind: "authenticated" }, paymentMethod: "tap" });
+    const request = parseCheckoutPlaceRequest({ destination, shippingMethodId: 2, expectedTotal: "2093.00", usePoints, buyer: { kind: "authenticated" }, paymentMethod: "tap" });
     assert.equal(request.usePoints, usePoints);
     const result = await placeCheckout({ kind: "authenticated", bearerToken: "synthetic" }, "en", request);
     assert.equal(calls.at(-1).body.get("use_points"), String(usePoints));
+    assert.equal(calls.at(-1).body.get("expected_total"), "2093.00");
     assert.equal(calls.at(-1).path, "/checkout/place");
     const browser = parseCheckoutPlaceResult(JSON.parse(JSON.stringify(result)));
     assert.equal(browser.kind, "hosted-payment-required");
@@ -143,8 +146,8 @@ test("Place 0/1 reaches multipart for every address and preserves verified Loyal
     assert.equal(browser.loyalty.amount_due, usePoints ? "2088.00" : "2093.00");
     assert.equal(browser.loyalty.earned_status, null);
   }
-  for (const usePoints of [true, "1", 2, null]) assert.equal(parseCheckoutPlaceRequest({ destination: destinations[0], shippingMethodId: 1, usePoints, buyer: { kind: "authenticated" } }), null);
-  const guest = { destination: destinations[1], shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.com", phone: "0501234567" } };
+  for (const usePoints of [true, "1", 2, null]) assert.equal(parseCheckoutPlaceRequest({ destination: destinations[0], shippingMethodId: 1, expectedTotal: "2093.00", usePoints, buyer: { kind: "authenticated" } }), null);
+  const guest = { destination: destinations[1], shippingMethodId: 1, expectedTotal: "2093.00", buyer: { kind: "guest", name: "Test", email: "test@example.com", phone: "0501234567" } };
   assert.equal(parseCheckoutPlaceRequest({ ...guest, usePoints: 1 }), null);
   assert.equal(parseCheckoutPlaceRequest({ ...guest, usePoints: 0 }).usePoints, 0);
 });
@@ -197,14 +200,15 @@ test("guest quotes tolerate absent Loyalty and reject points ON before sending",
   const count = calls.length;
   await assert.rejects(quoteCheckout({ kind: "guest", token: "synthetic" }, "en", { destination: destinations[1], usePoints: 1 }));
   assert.equal(calls.length, count);
-  await assert.rejects(quoteCheckout({ kind: "authenticated", bearerToken: "synthetic" }, "en", { destination: destinations[0], usePoints: 0 }));
+  assert.equal((await quoteCheckout({ kind: "authenticated", bearerToken: "synthetic" }, "en", { destination: destinations[0], usePoints: 0 })).totals.loyalty, null);
+  await assert.rejects(quoteCheckout({ kind: "authenticated", bearerToken: "synthetic" }, "en", { destination: destinations[0], usePoints: 1 }));
 });
 
 test("AR/EN card renders backend eligibility, known/unknown reasons, loading and retry safely", () => {
   for (locale of ["ar", "en"]) {
     for (const name of ["funded_points_on", "funded_points_off", "zero_balance_points_on", "pending_order_points_on"]) {
       const loyalty = map(fixture(name)).totals.loyalty;
-      const props = { locale, loyalty, checked: false, loading: false, locked: false, hasDestination: true, error: false, maxRedeemPercent: 50 };
+      const props = { locale, currency: "SAR", loyalty, checked: false, loading: false, locked: false, hasDestination: true, error: false, maxRedeemPercent: 50 };
       const html = renderToStaticMarkup(React.createElement(CheckoutLoyalty, props));
       assert.ok(html.includes('role="switch"'));
       assert.equal(html.includes('disabled=""'), loyalty.disabledReason !== null || loyalty.usable <= 0);
@@ -220,7 +224,7 @@ test("AR/EN card renders backend eligibility, known/unknown reasons, loading and
     const quote = map(fixture("funded_points_on"));
     const html = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: messages().checkoutPage.summary, hasDestination: true, isLoading: false, items: [], locale, quote, loyaltyLabels: { applied: t()("tender"), due: t()("due") } }));
     assert.ok(html.indexOf(t()("tender")) > html.indexOf(messages().checkoutPage.summary.vat.split("{")[0]));
-    for (const amount of [2093, 273, 5, 2088]) assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(amount)));
+    for (const amount of [2093, 273, 5, 2088]) assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", useGrouping: false }).format(amount)));
   }
 });
 

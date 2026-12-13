@@ -24,10 +24,11 @@ export async function getCategoriesPageClient({
   const response = await createClientApi(locale, scoped ? getStoreRoute(locale).country : undefined).request<CategoriesResponseDto>(
     {
       path: "/categories",
-      query: { page },
+      query: undefined,
       signal,
     },
   );
+  void page;
 
   return mapCategoriesResponseDto(response);
 }

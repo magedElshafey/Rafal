@@ -1,5 +1,7 @@
 # EPIC-12 acceptance traceability — final feature completion
 
+> **Historical fixture assessment:** The owner approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 on 2026-12-12 as the sole integration and business authority. Earlier classifications below reflect proposed contracts and mock evidence, not current Laravel acceptance. Use [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) for current verified progress.
+
 ## Current completion delta — 2026-12-08
 
 Local and remote `dev` checkpoint: `1dc8050`. This matrix supersedes earlier temporary gates. Sources: User Stories v0.2 (21 Nov), its appendices, and the explicit final completion request. Completed means frontend implementation, not live integration or manual acceptance.

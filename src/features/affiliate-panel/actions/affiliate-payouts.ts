@@ -21,7 +21,7 @@ type PayoutBlock = "pending" | "negative" | "ineligible";
 
 function blockReason(data: AffiliatePayouts): PayoutBlock | undefined {
   if (data.payouts.some((payout) => payout.status === "pending")) return "pending";
-  if (payoutMinorUnits(data.availableBalance) < BigInt(0)) return "negative";
+  if (payoutMinorUnits(data.availableBalance, data.currency.decimals) < BigInt(0)) return "negative";
   if (!data.canRequestPayout) return "ineligible";
 }
 
@@ -75,11 +75,11 @@ export async function requestAffiliatePayout(input: unknown, localeValue: unknow
   const blocked = blockReason(context.data);
   if (blocked) return { kind: blocked };
   const { minPayout, availableBalance } = context.data;
-  const fields = validateAffiliatePayout(body, minPayout, availableBalance);
+  const fields = validateAffiliatePayout(body, minPayout, availableBalance, context.data.currency.decimals);
   if (Object.keys(fields).length) return { kind: "validation", fields } as const;
 
   try {
-    await createAffiliatePayout(locale, context.token, { ...body, amount: normalizePayoutAmount(body.amount) });
+    await createAffiliatePayout(locale, context.token, { ...body, amount: normalizePayoutAmount(body.amount, context.data.currency.decimals), iban: body.iban.replace(/\s+/g, "").toUpperCase() });
     return { kind: "created" } as const;
   } catch (error) {
     const failure = accessFailure(error);

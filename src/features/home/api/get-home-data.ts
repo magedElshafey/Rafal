@@ -404,7 +404,7 @@ function mapProducts(
   currency?: string,
 ): readonly ListingProduct[] {
   return products.flatMap((product) => {
-    const mapped = !country || (product.country_code === country && product.currency === currency)
+    const mapped = !country || product.currency === currency
       ? mapProductDtoToListingProduct(product) : null;
     return mapped ? [mapped] : [];
   });
@@ -440,9 +440,7 @@ export async function getHomeData(
       warehouseId: response.data.location.warehouse_id,
       message: response.data.location.message,
     },
-    banners: resolveBannerSlots(country && getStoreRoute(locale).language === "en"
-      ? response.data.banners.flatMap((banner) => banner.image_url_en ? [{ ...banner, image_url: banner.image_url_en }] : [])
-      : response.data.banners),
+    banners: resolveBannerSlots(response.data.banners),
     categories: response.data.categories.map(mapCategoryDto),
     newArrivals: mapProducts(response.data.new_arrivals, country, currency),
     onDiscount: mapProducts(response.data.on_discount, country, currency),

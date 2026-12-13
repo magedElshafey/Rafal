@@ -57,7 +57,8 @@ function formatMoney(locale: Locale, amount: string, currency: string) {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
-  }).format(Number(amount));
+    useGrouping: false,
+  }).format(amount as `${number}`);
 }
 
 function unavailableLineLabel(

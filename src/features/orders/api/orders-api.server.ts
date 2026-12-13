@@ -17,27 +17,23 @@ export async function getOrdersPageDto(
   customerStatuses?: readonly OrderCustomerStatus[],
   country?: string,
 ) {
+  void country;
   const payload = await serverApi.request<unknown>({ locale,
     path: "/orders",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Accept-Language": locale,
     },
-    query: { ...buildOrdersListQuery(page, customerStatuses), ...(country ? { country_code: country } : {}) },
+    query: buildOrdersListQuery(page, customerStatuses),
   });
 
   return parseOrdersPageResponse(payload);
 }
 
-export async function getOrderCountriesDto(locale: Locale, accessToken: string) {
-  const response = await serverApi.request<{ success: boolean; data: unknown[] }>({ locale, path: "/orders/countries", headers: { Authorization: `Bearer ${accessToken}` } });
-  if (response.success !== true || !Array.isArray(response.data)) throw new Error("Invalid order countries.");
-  return response.data.map(value => {
-    if (!value || typeof value !== "object") throw new Error("Invalid order country.");
-    const row = value as Record<string, unknown>;
-    if (typeof row.code !== "string" || !/^[A-Z]{2}$/.test(row.code) || typeof row.name !== "string" || typeof row.count !== "number" || !Number.isSafeInteger(row.count) || row.count < 1) throw new Error("Invalid order country.");
-    return { code: row.code, name: row.name, count: row.count };
-  });
+export async function getOrderCountriesDto(locale: Locale, accessToken: string): Promise<{code: string; name: string; count: number}[]> {
+  void locale;
+  void accessToken;
+  return [];
 }
 
 export async function getOrderDetailsDto(

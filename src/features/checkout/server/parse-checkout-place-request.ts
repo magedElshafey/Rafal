@@ -23,14 +23,16 @@ export function parseCheckoutPlaceRequest(
 ): CheckoutPlaceRequest | null {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["destination", "shippingMethodId", "buyer", "paymentMethod", "usePoints"])
+    !hasOnlyKeys(value, ["destination", "shippingMethodId", "buyer", "paymentMethod", "usePoints", "expectedTotal"])
   ) {
     return null;
   }
 
   const destination = parseCheckoutDestination(value.destination);
   const shippingMethodId = positiveInteger(value.shippingMethodId);
-  if (!destination || !shippingMethodId || !isRecord(value.buyer)) return null;
+  if (!destination || !shippingMethodId || !isRecord(value.buyer) ||
+      typeof value.expectedTotal !== "string" || !/^\d+\.\d{2,3}$/.test(value.expectedTotal)) return null;
+  const expectedTotal = value.expectedTotal;
   const method = value.paymentMethod;
   if (value.usePoints !== undefined && value.usePoints !== 0 && value.usePoints !== 1) return null;
   const points: Pick<CheckoutPlaceRequest, "usePoints"> = value.usePoints === undefined ? {} : { usePoints: value.usePoints };
@@ -42,6 +44,7 @@ export function parseCheckoutPlaceRequest(
   ) {
     return {
       destination,
+      expectedTotal,
       ...points,
       shippingMethodId,
       buyer: { kind: "authenticated" },
@@ -64,5 +67,5 @@ export function parseCheckoutPlaceRequest(
     email: value.buyer.email,
     phone: value.buyer.phone,
   });
-  return buyer ? { destination, shippingMethodId, buyer, ...points, ...(method === undefined ? {} : { paymentMethod: method }) } : null;
+  return buyer ? { destination, expectedTotal, shippingMethodId, buyer, ...points, ...(method === undefined ? {} : { paymentMethod: method }) } : null;
 }

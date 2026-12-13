@@ -1,0 +1,2202 @@
+diff --git a/.env.example b/.env.example
+index 7257af8..d744640 100644
+--- a/.env.example
++++ b/.env.example
+@@ -9,6 +9,6 @@ MOCK_AUTH_STATE=guest
+ # Empty disables provider traffic; manual address entry remains available.
+ NEXT_PUBLIC_LOCATIONIQ_TOKEN=
+ 
+-# Optional local Sprint 01 flags. See docs/multi-country/IMPLEMENTATION.md.
+-RAFAL_MULTI_COUNTRY=0
++# Real multi-country integration. Inactive stores remain unavailable via /countries.
++RAFAL_MULTI_COUNTRY=1
+ RAFAL_MULTI_COUNTRY_MOCK=0
+diff --git a/AGENTS.md b/AGENTS.md
+index 956e7bf..dcf2691 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -518,4 +518,23 @@ This version has breaking changes — APIs, conventions, and file structure may
+ 
+ This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+ 
++## Engineering and Context Efficiency
++
++- Prioritize fast, correct delivery over architectural exploration.
++- Read only files relevant to the assigned task.
++- Do not repeatedly audit the repository or reread historical documentation.
++- Continue from the current implementation.
++- Prefer existing components, utilities and architectural patterns.
++- Avoid unnecessary abstractions, defensive parsing and runtime validation.
++- Handle nullable and optional presentation fields gracefully.
++- Preserve critical commerce, financial and security invariants.
++- Implement directly without producing lengthy plans.
++- Run focused tests and TypeScript only unless broader validation is requested.
++- Avoid repeated production builds.
++- Do not perform browser automation unless explicitly requested.
++- Manual smoke testing is owned by the developer.
++- Keep final reports concise, maximum 15 lines.
++- Do not reproduce large diffs in the final report.
++- Do not commit, push, merge or deploy without approval.
++
+ <!-- END:nextjs-agent-rules -->
+diff --git a/docs/multi-country/BACKEND_HANDOFF.md b/docs/multi-country/BACKEND_HANDOFF.md
+index 27a37ec..26a9ea5 100644
+--- a/docs/multi-country/BACKEND_HANDOFF.md
++++ b/docs/multi-country/BACKEND_HANDOFF.md
+@@ -1,5 +1,7 @@
+ # EPIC-12 storefront backend API specification
+ 
++> **Historical proposal, superseded 2026-12-12:** The approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 is authoritative for both Laravel wire contracts and business behavior. Section 8 differences are approved backend behavior. Do not use the proposed contracts below for active integration where they differ.
++
+ Review date: 2026-12-08. Source checkpoint: 3bc2895 plus Sprint 04 stabilization. This document replaces the earlier sprint-by-sprint handoff. It describes current consumer contracts and explicitly separates proposed backend work. It is not proof of Laravel implementation or a production acceptance certificate.
+ 
+ ## Approval and ownership
+diff --git a/docs/multi-country/IMPLEMENTATION.md b/docs/multi-country/IMPLEMENTATION.md
+index 42ed67c..00a632b 100644
+--- a/docs/multi-country/IMPLEMENTATION.md
++++ b/docs/multi-country/IMPLEMENTATION.md
+@@ -1,5 +1,7 @@
+ # EPIC-12 implementation and Sprint 04 engineering review
+ 
++> **Integration update 2026-12-12:** The owner approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 as the contract and business source of truth. Earlier mock-based implementation notes below are historical. Current verified progress and blockers are tracked in [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md).
++
+ Reviewed 2026-12-08. Work continues on dev from 3bc28956dda30ccdb6cff70ad4ecca564629437e, verified against remote dev with read-only ls-remote. Pre-EPIC-12 baseline 4043426 exists. No historical patch was reapplied, branch created, reset, commit, push, merge or deploy performed.
+ 
+ ## Findings and fixes
+diff --git a/docs/multi-country/REQUIREMENTS.md b/docs/multi-country/REQUIREMENTS.md
+index 57f1e92..4e29cb8 100644
+--- a/docs/multi-country/REQUIREMENTS.md
++++ b/docs/multi-country/REQUIREMENTS.md
+@@ -1,5 +1,7 @@
+ # EPIC-12 current requirements — Sprints 01–04
+ 
++> **Approved 2026-12-12 source-of-truth change:** `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 governs both implemented API contracts and business behavior. Its Section 8 differences are approved backend behavior, not pending decisions. The historical requirements below describe the earlier proposal and must not drive active implementation where they conflict with the guide. In particular: `X-Country`, active/default lifecycle, one cart per customer/token, shared addresses, currency objects, per-country loyalty and affiliate wallets, manual country price rows, country-scoped categories/blog, shared About/contact details, and all-country legal page fallback are approved.
++
+ Updated 2026-12-08 against User Stories v0.2 and the explicit phone OTP approval. This is the current scope; earlier sprint delivery gates do not override the enabled Sprint 03 commerce flows.
+ 
+ ## Approved requirements
+diff --git a/docs/multi-country/TRACEABILITY.md b/docs/multi-country/TRACEABILITY.md
+index c1c9325..b2e3030 100644
+--- a/docs/multi-country/TRACEABILITY.md
++++ b/docs/multi-country/TRACEABILITY.md
+@@ -1,5 +1,7 @@
+ # EPIC-12 acceptance traceability — final feature completion
+ 
++> **Historical fixture assessment:** The owner approved `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 on 2026-12-12 as the sole integration and business authority. Earlier classifications below reflect proposed contracts and mock evidence, not current Laravel acceptance. Use [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) for current verified progress.
++
+ ## Current completion delta — 2026-12-08
+ 
+ Local and remote `dev` checkpoint: `1dc8050`. This matrix supersedes earlier temporary gates. Sources: User Stories v0.2 (21 Nov), its appendices, and the explicit final completion request. Completed means frontend implementation, not live integration or manual acceptance.
+diff --git a/src/app/[locale]/(storefront)/checkout/page.tsx b/src/app/[locale]/(storefront)/checkout/page.tsx
+index 54939d7..6b622b4 100644
+--- a/src/app/[locale]/(storefront)/checkout/page.tsx
++++ b/src/app/[locale]/(storefront)/checkout/page.tsx
+@@ -22,6 +22,7 @@ import type {
+ import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
+ import { getLoyaltySummary } from "@/features/loyalty/api/loyalty-api.server";
+ import { readCurrentCheckoutPaymentMethods } from "@/features/checkout/server/checkout-boundary";
++import { getStoreCities } from "@/features/location/api/store-directory";
+ import {
+   getVariantAttributeEntries,
+   getVariantAttributeLabel,
+@@ -48,8 +49,9 @@ async function readAddresses(
+   locale: Awaited<ReturnType<typeof getLocale>>,
+ ): Promise<{ addresses: readonly Address[]; unavailable: boolean }> {
+   try {
+-    const page = await getAddressPage(locale, 1);
+-    return { addresses: page.items, unavailable: false };
++    const [page, cities] = await Promise.all([getAddressPage(locale, 1), getStoreCities(locale, getStoreRoute(locale).country)]);
++    const cityIds = new Set(cities.map(city => city.id));
++    return { addresses: page.items.filter(address => cityIds.has(address.city.id)), unavailable: false };
+   } catch (error) {
+     if (isRecoverableAddressListError(error)) {
+       return { addresses: [], unavailable: true };
+diff --git a/src/app/[locale]/(storefront)/products/[slug]/page.tsx b/src/app/[locale]/(storefront)/products/[slug]/page.tsx
+index 7ed4a37..dd6442f 100644
+--- a/src/app/[locale]/(storefront)/products/[slug]/page.tsx
++++ b/src/app/[locale]/(storefront)/products/[slug]/page.tsx
+@@ -35,9 +35,6 @@ import { RecommendationRowSkeleton } from "@/features/products/components/recomm
+ import { getLocalizedAlternates } from "@/lib/seo/alternates";
+ import { getStoreLocale, getStoreRoute, mainStoreCode } from "@/i18n/routing";
+ import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
+-import { Link } from "@/i18n/navigation";
+-import { buttonVariants } from "@/components/ui/button";
+-import { InfoIcon } from "@/components/ui/icons";
+ import type { VariantAvailabilityById } from "@/features/products/types/product-availability.types";
+ import { sanitizeHtmlToText } from "@/lib/security/sanitize-html";
+ 
+@@ -151,23 +148,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
+     ]);
+   if (!product) notFound();
+   if ("unavailable" in product) {
+-    if (product.inCountry) {
+-      const context = await resolveStoreContext(locale);
+-      const country = context.store?.name[context.language] ?? context.country;
+-      return <Container className="main-content-spacing space-y-12">
+-        <Breadcrumbs label={t("breadcrumbs.label")} items={[
+-          { label: t("breadcrumbs.home"), href: "/" }, { label: t("countryCatalogue.product") },
+-        ]} />
+-        <section className="flex flex-col items-center gap-4 py-12 text-center">
+-          <span className="flex size-16 items-center justify-center rounded-full bg-gold-50"><InfoIcon size={24} /></span>
+-          <h1 className="text-h3">{t("countryCatalogue.unavailable", { country })}</h1>
+-          <p className="type-body text-gray-600">{t("countryCatalogue.browseDescription", { country })}</p>
+-          <Link href="/products" className={buttonVariants()}>{t("countryCatalogue.browse", { country })}</Link>
+-        </section>
+-        <ProductRecommendationsSection slug={slug} productId="" locale={locale} cityId={cityId}
+-          accountId={null} title={t("countryCatalogue.similar", { country })} />
+-      </Container>;
+-    }
+     return (
+       <Container className="main-content-spacing">
+         <div role="alert" className="flex flex-col items-center rounded-lg border border-gray-200 bg-gray-50 p-6 text-center sm:p-8">
+diff --git a/src/features/addresses/api/address-api.server.ts b/src/features/addresses/api/address-api.server.ts
+index a56f95e..d542d65 100644
+--- a/src/features/addresses/api/address-api.server.ts
++++ b/src/features/addresses/api/address-api.server.ts
+@@ -1,14 +1,6 @@
+ import "server-only";
+ 
+ import type { Locale } from "next-intl";
+-import { getStoreRoute } from "@/i18n/routing";
+-import { AddressContractError } from "./parse-address-dto";
+-import type { AddressDto } from "./address-dto";
+-
+-function assertCountry(address: AddressDto, locale: Locale) {
+-  if ((process.env.RAFAL_MULTI_COUNTRY === "1" || address.country_code !== undefined) &&
+-    address.country_code !== getStoreRoute(locale).country) throw new AddressContractError("country_code", "the current country");
+-}
+ 
+ import {
+   parseAddressListResponse,
+@@ -48,7 +40,6 @@ export async function getAddressPageDto(
+     query: { page, per_page: ADDRESS_PAGE_SIZE },
+   });
+   const response = parseAddressListResponse(payload);
+-  response.data.forEach(address => assertCountry(address, locale));
+   return response;
+ }
+ 
+@@ -61,10 +52,9 @@ export async function createAddressDto(
+     path: "/addresses",
+     method: "POST",
+     headers: authHeaders(locale, accessToken),
+-    body: { ...mapCreateAddressInput(input), ...(process.env.RAFAL_MULTI_COUNTRY === "1" ? { country_code: getStoreRoute(locale).country } : {}) },
++    body: mapCreateAddressInput(input),
+   });
+   const response = parseAddressResponse(payload);
+-  assertCountry(response.data, locale);
+   return response;
+ }
+ 
+@@ -78,10 +68,9 @@ export async function updateAddressDto(
+     path: `/addresses/${addressId}`,
+     method: "PUT",
+     headers: authHeaders(locale, accessToken),
+-    body: { ...mapUpdateAddressInput(input), ...(process.env.RAFAL_MULTI_COUNTRY === "1" ? { country_code: getStoreRoute(locale).country } : {}) },
++    body: mapUpdateAddressInput(input),
+   });
+   const response = parseAddressResponse(payload);
+-  assertCountry(response.data, locale);
+   return response;
+ }
+ 
+diff --git a/src/features/affiliate-panel/actions/affiliate-payouts.ts b/src/features/affiliate-panel/actions/affiliate-payouts.ts
+index e51b8d9..600b876 100644
+--- a/src/features/affiliate-panel/actions/affiliate-payouts.ts
++++ b/src/features/affiliate-panel/actions/affiliate-payouts.ts
+@@ -21,7 +21,7 @@ type PayoutBlock = "pending" | "negative" | "ineligible";
+ 
+ function blockReason(data: AffiliatePayouts): PayoutBlock | undefined {
+   if (data.payouts.some((payout) => payout.status === "pending")) return "pending";
+-  if (payoutMinorUnits(data.availableBalance) < BigInt(0)) return "negative";
++  if (payoutMinorUnits(data.availableBalance, data.currency.decimals) < BigInt(0)) return "negative";
+   if (!data.canRequestPayout) return "ineligible";
+ }
+ 
+@@ -75,11 +75,11 @@ export async function requestAffiliatePayout(input: unknown, localeValue: unknow
+   const blocked = blockReason(context.data);
+   if (blocked) return { kind: blocked };
+   const { minPayout, availableBalance } = context.data;
+-  const fields = validateAffiliatePayout(body, minPayout, availableBalance);
++  const fields = validateAffiliatePayout(body, minPayout, availableBalance, context.data.currency.decimals);
+   if (Object.keys(fields).length) return { kind: "validation", fields } as const;
+ 
+   try {
+-    await createAffiliatePayout(locale, context.token, { ...body, amount: normalizePayoutAmount(body.amount) });
++    await createAffiliatePayout(locale, context.token, { ...body, amount: normalizePayoutAmount(body.amount, context.data.currency.decimals), iban: body.iban.replace(/\s+/g, "").toUpperCase() });
+     return { kind: "created" } as const;
+   } catch (error) {
+     const failure = accessFailure(error);
+diff --git a/src/features/affiliate-panel/api/affiliate-panel-api.server.ts b/src/features/affiliate-panel/api/affiliate-panel-api.server.ts
+index fb1c39f..9819da1 100644
+--- a/src/features/affiliate-panel/api/affiliate-panel-api.server.ts
++++ b/src/features/affiliate-panel/api/affiliate-panel-api.server.ts
+@@ -19,15 +19,18 @@ import { parseAffiliateCode, parseAffiliateDashboard, parseAffiliateOrders } fro
+ import type { DashboardFilter, OrdersFilter } from "../utils/affiliate-panel-filters";
+ import type { AffiliatePayoutInput } from "../utils/affiliate-payout-validation";
+ import { confirmCreatedAffiliatePayout, parseAffiliatePayouts } from "./parse-affiliate-payouts";
++import { getStoreRoute } from "@/i18n/routing";
+ 
+ function affiliateHeaders(accessToken?: string): HeadersInit {
+   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+ }
+ 
+ export async function getAffiliatePayouts(locale: Locale, token: string) {
+-  return parseAffiliatePayouts(await serverApi.request<unknown>({
++  const data = parseAffiliatePayouts(await serverApi.request<unknown>({
+     locale, path: "/affiliate/payouts", headers: affiliateHeaders(token), cache: "no-store",
+   }));
++  if (data.countryCode !== getStoreRoute(locale).country) throw new Error("Affiliate wallet country mismatch.");
++  return data;
+ }
+ 
+ export async function createAffiliatePayout(locale: Locale, token: string, body: AffiliatePayoutInput) {
+@@ -41,9 +44,11 @@ export async function createAffiliatePayout(locale: Locale, token: string, body:
+ }
+ 
+ export async function getAffiliateDashboard(locale: Locale, token: string, query: DashboardFilter) {
+-  return parseAffiliateDashboard(await serverApi.request<unknown>({
++  const data = parseAffiliateDashboard(await serverApi.request<unknown>({
+     locale, path: "/affiliate/dashboard", headers: affiliateHeaders(token), query, cache: "no-store",
+   }));
++  if (data.countryCode !== getStoreRoute(locale).country) throw new Error("Affiliate dashboard country mismatch.");
++  return data;
+ }
+ 
+ export async function getAffiliateCode(locale: Locale, token: string) {
+diff --git a/src/features/affiliate-panel/api/parse-affiliate-panel-data.ts b/src/features/affiliate-panel/api/parse-affiliate-panel-data.ts
+index 81298c8..95ff980 100644
+--- a/src/features/affiliate-panel/api/parse-affiliate-panel-data.ts
++++ b/src/features/affiliate-panel/api/parse-affiliate-panel-data.ts
+@@ -2,6 +2,7 @@ import { createRuntimeValidators } from "@/lib/api/runtime-validation";
+ import type { PaginationMeta } from "@/lib/api/pagination";
+ import { AffiliatePanelContractError } from "./parse-affiliate-panel-dto";
+ import { affiliateOrderStatuses, affiliatePeriods, isAffiliateDate } from "../utils/affiliate-panel-filters";
++import { parseCurrencyDto, type CurrencyDto } from "@/lib/api/currency-dto";
+ 
+ const v = createRuntimeValidators((path, expected) => new AffiliatePanelContractError(path, expected));
+ 
+@@ -18,9 +19,9 @@ function integer(value: unknown, path: string, minimum = 0) {
+   return value;
+ }
+ 
+-function money(value: unknown, path: string) {
+-  if (typeof value !== "string" || !/^-?\d+\.\d{2}$/.test(value)) {
+-    throw new AffiliatePanelContractError(path, "a monetary string with two decimal places");
++function money(value: unknown, path: string, currency: CurrencyDto) {
++  if (typeof value !== "string" || !new RegExp(`^-?\\d+\\.\\d{${currency.decimals}}$`).test(value)) {
++    throw new AffiliatePanelContractError(path, `a monetary string with ${currency.decimals} decimal places`);
+   }
+   return value;
+ }
+@@ -30,6 +31,7 @@ export function parseAffiliateDashboard(value: unknown) {
+   const period = v.parseRecord(data.period, "period");
+   const tiles = v.parseRecord(data.tiles, "tiles");
+   const balances = v.parseRecord(data.balances, "balances");
++  const currency = parseCurrencyDto(data.currency, "currency");
+   const key = affiliatePeriods.find((item) => item === period.key);
+   if (!key || !isAffiliateDate(period.from) || !isAffiliateDate(period.to) || period.from > period.to) {
+     throw new AffiliatePanelContractError("period", "a supported period with valid dates");
+@@ -38,19 +40,21 @@ export function parseAffiliateDashboard(value: unknown) {
+     throw new AffiliatePanelContractError("status", "active or suspended");
+   }
+   return {
++    currency,
++    countryCode: v.parseNonEmptyString(data.country_code, "country_code"),
+     period: { key, from: period.from, to: period.to },
+     tiles: {
+       ordersCount: integer(tiles.orders_count, "tiles.orders_count"),
+-      sales: money(tiles.sales, "tiles.sales"),
+-      commission: money(tiles.commission, "tiles.commission"),
++      sales: money(tiles.sales, "tiles.sales", currency),
++      commission: money(tiles.commission, "tiles.commission", currency),
+     },
+     balances: {
+-      pending: money(balances.pending, "balances.pending"),
+-      available: money(balances.available, "balances.available"),
+-      totalPaid: money(balances.total_paid, "balances.total_paid"),
++      pending: money(balances.pending, "balances.pending", currency),
++      available: money(balances.available, "balances.available", currency),
++      totalPaid: money(balances.total_paid, "balances.total_paid", currency),
+     },
+     canRequestPayout: v.parseBoolean(data.can_request_payout, "can_request_payout"),
+-    minPayout: money(data.min_payout, "min_payout"),
++    minPayout: money(data.min_payout, "min_payout", currency),
+     status: data.status,
+     banner: v.parseNullableString(data.banner, "banner"),
+   };
+@@ -83,6 +87,7 @@ export function parseAffiliateOrders(value: unknown) {
+   const orders = v.parseArray(envelope.data, "data").map((item, index) => {
+     const path = `data[${index}]`;
+     const row = v.parseRecord(item, path);
++    const currency = parseCurrencyDto(row.currency, `${path}.currency`);
+     const status = affiliateOrderStatuses.find((value) => value === row.status);
+     if (!status) throw new AffiliatePanelContractError(`${path}.status`, "a commission status");
+     const date = v.parseNonEmptyString(row.date, `${path}.date`);
+@@ -92,11 +97,12 @@ export function parseAffiliateOrders(value: unknown) {
+     return {
+       date,
+       orderNumber: v.parseNonEmptyString(row.order_number, `${path}.order_number`),
+-      base: money(row.base, `${path}.base`),
+-      commission: money(row.commission, `${path}.commission`),
++      currency,
++      base: money(row.base, `${path}.base`, currency),
++      commission: money(row.commission, `${path}.commission`, currency),
+       status,
+       statusLabel: v.parseNonEmptyString(row.status_label, `${path}.status_label`),
+-      adjustment: money(row.adjustment, `${path}.adjustment`),
++      adjustment: money(row.adjustment, `${path}.adjustment`, currency),
+       adjustmentLabel: v.parseNullableString(row.adjustment_label, `${path}.adjustment_label`),
+     };
+   });
+diff --git a/src/features/affiliate-panel/api/parse-affiliate-payouts.ts b/src/features/affiliate-panel/api/parse-affiliate-payouts.ts
+index cb19079..c7e0a4f 100644
+--- a/src/features/affiliate-panel/api/parse-affiliate-payouts.ts
++++ b/src/features/affiliate-panel/api/parse-affiliate-payouts.ts
+@@ -1,6 +1,7 @@
+ import { createRuntimeValidators } from "@/lib/api/runtime-validation";
+ import { AffiliatePanelContractError } from "./parse-affiliate-panel-dto";
+ import { isAffiliateDate } from "../utils/affiliate-panel-filters";
++import { parseCurrencyDto, type CurrencyDto } from "@/lib/api/currency-dto";
+ 
+ const v = createRuntimeValidators((path, expected) => new AffiliatePanelContractError(path, expected));
+ 
+@@ -10,9 +11,9 @@ function successfulData(payload: unknown) {
+   return v.parseRecord(envelope.data, "response.data");
+ }
+ 
+-function money(value: unknown, path: string) {
+-  if (typeof value !== "string" || !/^-?\d+\.\d{2}$/.test(value)) {
+-    throw new AffiliatePanelContractError(path, "a monetary string with two decimal places");
++function money(value: unknown, path: string, currency: CurrencyDto) {
++  if (typeof value !== "string" || !new RegExp(`^-?\\d+\\.\\d{${currency.decimals}}$`).test(value)) {
++    throw new AffiliatePanelContractError(path, `a monetary string with ${currency.decimals} decimal places`);
+   }
+   return value;
+ }
+@@ -52,10 +53,13 @@ function payoutId(value: unknown, path: string) {
+ 
+ export function parseAffiliatePayouts(payload: unknown) {
+   const data = successfulData(payload);
++  const currency = parseCurrencyDto(data.currency, "currency");
+   const bank = data.bank_details === null ? null : v.parseRecord(data.bank_details, "bank_details");
+   return {
+-    availableBalance: money(data.available_balance, "available_balance"),
+-    minPayout: money(data.min_payout, "min_payout"),
++    currency,
++    countryCode: v.parseNonEmptyString(data.country_code, "country_code"),
++    availableBalance: money(data.available_balance, "available_balance", currency),
++    minPayout: money(data.min_payout, "min_payout", currency),
+     canRequestPayout: v.parseBoolean(data.can_request_payout, "can_request_payout"),
+     bankDetails: bank ? {
+       beneficiaryName: redactIban(v.parseNonEmptyString(bank.beneficiary_name, "bank_details.beneficiary_name")),
+@@ -64,13 +68,15 @@ export function parseAffiliatePayouts(payload: unknown) {
+     payouts: v.parseArray(data.payouts, "payouts").map((value, index) => {
+       const path = `payouts[${index}]`;
+       const row = v.parseRecord(value, path);
++      const payoutCurrency = parseCurrencyDto(row.currency, `${path}.currency`);
+       const status = row.status;
+       if (status !== "pending" && status !== "paid" && status !== "rejected") {
+         throw new AffiliatePanelContractError(`${path}.status`, "a payout status");
+       }
+       return {
+         id: payoutId(row.id, `${path}.id`),
+-        amount: money(row.amount, `${path}.amount`),
++        currency: payoutCurrency,
++        amount: money(row.amount, `${path}.amount`, payoutCurrency),
+         status,
+         statusLabel: redactIban(v.parseNonEmptyString(row.status_label, `${path}.status_label`)),
+         beneficiaryName: redactIban(v.parseNonEmptyString(row.beneficiary_name, `${path}.beneficiary_name`)),
+diff --git a/src/features/affiliate-panel/components/affiliate-dashboard.tsx b/src/features/affiliate-panel/components/affiliate-dashboard.tsx
+index 08014f1..f05efeb 100644
+--- a/src/features/affiliate-panel/components/affiliate-dashboard.tsx
++++ b/src/features/affiliate-panel/components/affiliate-dashboard.tsx
+@@ -16,7 +16,8 @@ export async function AffiliateDashboard({
+   error?: "restricted" | "unavailable";
+ }) {
+   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
+-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
++  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: data?.currency.code ?? "SAR",
++    minimumFractionDigits: data?.currency.decimals ?? 2, maximumFractionDigits: data?.currency.decimals ?? 2 });
+   const count = new Intl.NumberFormat(locale);
+   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+   const money = (value: string) => currency.format(value as `${number}`);
+diff --git a/src/features/affiliate-panel/components/affiliate-orders.tsx b/src/features/affiliate-panel/components/affiliate-orders.tsx
+index eaa0f91..8fd2110 100644
+--- a/src/features/affiliate-panel/components/affiliate-orders.tsx
++++ b/src/features/affiliate-panel/components/affiliate-orders.tsx
+@@ -17,9 +17,11 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
+   error?: "restricted" | "unavailable";
+ }) {
+   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
+-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
+   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Riyadh" });
+-  const money = (value: string) => currency.format(value as `${number}`);
++  const money = (value: string, currency: {code: string; decimals: number}) => new Intl.NumberFormat(locale, {
++    style: "currency", currency: currency.code, minimumFractionDigits: currency.decimals,
++    maximumFractionDigits: currency.decimals,
++  }).format(value as `${number}`);
+   const pagination = data?.pagination;
+   const outOfRange = pagination && pagination.current_page > pagination.last_page;
+   const nextPage = pagination ? getNextPageParam(pagination) : undefined;
+@@ -48,7 +50,7 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
+           {data.orders.length ? (
+             <ul className="grid gap-3 md:grid-cols-2">
+               {data.orders.map((order) => {
+-                const showAdjustment = !/^-?0+\.00$/.test(order.adjustment) || Boolean(order.adjustmentLabel);
++                const showAdjustment = Number(order.adjustment) !== 0 || Boolean(order.adjustmentLabel);
+                 return (
+                   <li key={order.orderNumber} className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4">
+                     <div className="flex flex-wrap items-baseline justify-between gap-2">
+@@ -57,11 +59,11 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
+                     </div>
+                     <p className="break-words type-body font-bold text-gold-900">{order.statusLabel}</p>
+                     <dl className="grid gap-3 sm:grid-cols-2">
+-                      <div><dt>{t("orders.base")}</dt><dd><bdi>{money(order.base)}</bdi></dd></div>
+-                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{money(order.commission)}</bdi></dd></div>
++                      <div><dt>{t("orders.base")}</dt><dd><bdi>{money(order.base, order.currency)}</bdi></dd></div>
++                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{money(order.commission, order.currency)}</bdi></dd></div>
+                       {showAdjustment ? <div className="min-w-0">
+                         <dt className="break-words">{order.adjustmentLabel || t("orders.adjustment")}</dt>
+-                        <dd><bdi>{money(order.adjustment)}</bdi></dd>
++                        <dd><bdi>{money(order.adjustment, order.currency)}</bdi></dd>
+                       </div> : null}
+                     </dl>
+                   </li>
+diff --git a/src/features/affiliate-panel/components/affiliate-payout-form.tsx b/src/features/affiliate-panel/components/affiliate-payout-form.tsx
+index 5be713d..f89e6f0 100644
+--- a/src/features/affiliate-panel/components/affiliate-payout-form.tsx
++++ b/src/features/affiliate-panel/components/affiliate-payout-form.tsx
+@@ -15,13 +15,14 @@ type Feedback = Exclude<
+   "onboarding" | "signIn"
+ >;
+ 
+-export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible }: {
++export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible, decimals }: {
+   affiliateId: number;
+   available?: string;
+   minimum: string;
+   beneficiary: string;
+   knownIds: number[];
+   eligible: boolean;
++  decimals: number;
+ }) {
+   const t = useTranslations("AffiliatePanel.payouts");
+   const locale = useLocale();
+@@ -56,7 +57,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
+       iban: ibanRef.current?.value ?? "",
+       save_bank_details: form.get("save_bank_details") === "on",
+     };
+-    const errors = validateAffiliatePayout(input, minimum, available);
++    const errors = validateAffiliatePayout(input, minimum, available, decimals);
+     setFields(errors);
+     if (Object.keys(errors).length) {
+       setFeedback("validation");
+@@ -139,7 +140,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
+           <InputField id="payout-beneficiary" name="beneficiary_name" label={t("beneficiary")} defaultValue={beneficiary}
+             autoComplete="off" required error={fieldError("beneficiary_name")} />
+           <InputField id="payout-iban" ref={ibanRef} label={t("iban")} autoComplete="off" autoCapitalize="characters"
+-            spellCheck={false} dir="ltr" maxLength={24} required error={fieldError("iban")} />
++            spellCheck={false} dir="ltr" maxLength={34} required error={fieldError("iban")} />
+           <div className="flex items-center gap-3 sm:col-span-2">
+             <Checkbox id="payout-save-details" name="save_bank_details" value="on" disabled={blocked} />
+             <label htmlFor="payout-save-details" className="type-body">{t("saveDetails")}</label>
+diff --git a/src/features/affiliate-panel/components/affiliate-payout-history.tsx b/src/features/affiliate-panel/components/affiliate-payout-history.tsx
+index 94de529..042b7dd 100644
+--- a/src/features/affiliate-panel/components/affiliate-payout-history.tsx
++++ b/src/features/affiliate-panel/components/affiliate-payout-history.tsx
+@@ -11,10 +11,11 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error
+   error?: "restricted" | "unavailable";
+ }) {
+   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
+-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" });
++  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: data?.currency.code ?? "SAR",
++    minimumFractionDigits: data?.currency.decimals ?? 2, maximumFractionDigits: data?.currency.decimals ?? 2 });
+   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Riyadh" });
+   const money = (value: string) => currency.format(value as `${number}`);
+-  const eligible = data && data.canRequestPayout && payoutMinorUnits(data.availableBalance) > BigInt(0)
++  const eligible = data && data.canRequestPayout && payoutMinorUnits(data.availableBalance, data.currency.decimals) > BigInt(0)
+     && !data.payouts.some(({ status }) => status === "pending");
+ 
+   return (
+@@ -35,7 +36,7 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error
+           </dl>
+       ) : null}
+       {/* Keep the current account's form mounted if refreshed payout data is unavailable. */}
+-      <AffiliatePayoutForm key={affiliateId} affiliateId={affiliateId} eligible={Boolean(eligible)}
++      <AffiliatePayoutForm key={affiliateId} affiliateId={affiliateId} eligible={Boolean(eligible)} decimals={data?.currency.decimals ?? 2}
+         available={data?.availableBalance} minimum={data?.minPayout ?? "0.00"} beneficiary={data?.bankDetails?.beneficiaryName ?? ""}
+         knownIds={data?.payouts.map(({ id }) => id) ?? []} />
+       {data ? (
+@@ -46,7 +47,10 @@ export async function AffiliatePayoutHistory({ locale, affiliateId, data, error
+                 {data.payouts.map((payout) => (
+                   <li key={payout.id} className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4">
+                     <div className="flex flex-wrap items-baseline justify-between gap-2">
+-                      <h3 className="break-all text-h4 font-bold"><bdi>{money(payout.amount)}</bdi></h3>
++                      <h3 className="break-all text-h4 font-bold"><bdi>{new Intl.NumberFormat(locale, {
++                        style: "currency", currency: payout.currency.code,
++                        minimumFractionDigits: payout.currency.decimals, maximumFractionDigits: payout.currency.decimals,
++                      }).format(payout.amount as `${number}`)}</bdi></h3>
+                       <p className="break-words type-body font-bold text-gold-900">{payout.statusLabel}</p>
+                     </div>
+                     <dl className="grid gap-3 sm:grid-cols-2">
+diff --git a/src/features/affiliate-panel/utils/affiliate-payout-validation.ts b/src/features/affiliate-panel/utils/affiliate-payout-validation.ts
+index 1c70b79..08cb4b8 100644
+--- a/src/features/affiliate-panel/utils/affiliate-payout-validation.ts
++++ b/src/features/affiliate-panel/utils/affiliate-payout-validation.ts
+@@ -8,28 +8,28 @@ export type AffiliatePayoutInput = {
+ export type PayoutField = "amount" | "beneficiary_name" | "iban";
+ export type PayoutErrors = Partial<Record<PayoutField, "invalid" | "minimum" | "available">>;
+ 
+-export function payoutMinorUnits(decimal: string): bigint {
++export function payoutMinorUnits(decimal: string, decimals = 2): bigint {
+   const [whole, fraction = ""] = decimal.split(".");
+-  return BigInt(whole + fraction.padEnd(2, "0"));
++  return BigInt(whole + fraction.padEnd(decimals, "0"));
+ }
+ 
+-export function validateAffiliatePayout(value: AffiliatePayoutInput, minimum: string, available: string): PayoutErrors {
++export function validateAffiliatePayout(value: AffiliatePayoutInput, minimum: string, available: string, decimals = 2): PayoutErrors {
+   const errors: PayoutErrors = {};
+   const amount = value.amount.trim();
+-  if (!/^\d{1,64}(?:\.\d{1,2})?$/.test(amount) || payoutMinorUnits(amount) <= BigInt(0)) {
++  if (!new RegExp(`^\\d{1,64}(?:\\.\\d{1,${decimals}})?$`).test(amount) || payoutMinorUnits(amount, decimals) <= BigInt(0)) {
+     errors.amount = "invalid";
+-  } else if (payoutMinorUnits(amount) < payoutMinorUnits(minimum)) {
++  } else if (payoutMinorUnits(amount, decimals) < payoutMinorUnits(minimum, decimals)) {
+     errors.amount = "minimum";
+-  } else if (payoutMinorUnits(amount) > payoutMinorUnits(available)) {
++  } else if (payoutMinorUnits(amount, decimals) > payoutMinorUnits(available, decimals)) {
+     errors.amount = "available";
+   }
+   const nameLength = Array.from(value.beneficiary_name.trim()).length;
+   if (nameLength < 3 || nameLength > 100) errors.beneficiary_name = "invalid";
+-  if (!/^SA\d{22}$/.test(value.iban.trim())) errors.iban = "invalid";
++  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value.iban.trim().replace(/\s+/g, ""))) errors.iban = "invalid";
+   return errors;
+ }
+ 
+-export function normalizePayoutAmount(amount: string): string {
++export function normalizePayoutAmount(amount: string, decimals = 2): string {
+   const [whole, fraction = ""] = amount.trim().split(".");
+-  return `${BigInt(whole)}.${fraction.padEnd(2, "0")}`;
++  return `${BigInt(whole)}.${fraction.padEnd(decimals, "0")}`;
+ }
+diff --git a/src/features/auth/hooks/use-post-auth-cart-merge.ts b/src/features/auth/hooks/use-post-auth-cart-merge.ts
+index fc87c55..eaaed72 100644
+--- a/src/features/auth/hooks/use-post-auth-cart-merge.ts
++++ b/src/features/auth/hooks/use-post-auth-cart-merge.ts
+@@ -1,6 +1,8 @@
+ "use client";
+ 
+ import { useCallback, useTransition } from "react";
++import { useTranslations } from "next-intl";
++import { useRafalToast } from "@/lib/rafal-toast";
+ import { useQueryClient } from "@tanstack/react-query";
+ import type { Locale } from "next-intl";
+ 
+@@ -15,6 +17,8 @@ import { useRouter } from "@/i18n/navigation";
+ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
+   const queryClient = useQueryClient();
+   const router = useRouter();
++  const t = useTranslations("Common.storePicker");
++  const toast = useRafalToast();
+   const [retryPending, startRetryTransition] = useTransition();
+ 
+   const mergeAndContinue = useCallback(async () => {
+@@ -32,6 +36,7 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
+ 
+       if (result.merged) {
+         setCurrentCartQueryData(queryClient, locale, result.cart);
++        if (result.guestCartDiscarded) toast.warning(t("guestCartDiscarded"));
+       } else {
+         await invalidateCurrentCartQueries(queryClient);
+       }
+@@ -44,7 +49,7 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
+     } finally {
+       recommendationTransition.finish();
+     }
+-  }, [locale, queryClient, returnTo, router]);
++  }, [locale, queryClient, returnTo, router, t, toast]);
+ 
+   const retryMerge = () => {
+     startRetryTransition(async () => mergeAndContinue());
+diff --git a/src/features/cart/api/cart-api.server.ts b/src/features/cart/api/cart-api.server.ts
+index 7ac104f..5833f2b 100644
+--- a/src/features/cart/api/cart-api.server.ts
++++ b/src/features/cart/api/cart-api.server.ts
+@@ -19,6 +19,7 @@ import {
+ } from "@/features/cart/server/cart-add-diagnostics";
+ import { serverApi } from "@/lib/api/server-api";
+ import { parseCartRecommendationsResponse } from "./parse-cart-recommendations";
++import { getStoreRoute } from "@/i18n/routing";
+ 
+ export type CartTransportIdentity =
+   | { kind: "guest"; token: string | null }
+@@ -58,6 +59,10 @@ async function cartRequest<TBody = unknown>({
+   });
+   diagnostics?.stage("laravel-response", getCartAddResponseFacts(payload));
+   const response = parseCartResponse(payload);
++  if (response.data.country_code !== getStoreRoute(locale).country ||
++      response.data.currency.code !== response.data.totals.currency) {
++    throw new Error("Cart projection does not match the selected store.");
++  }
+   diagnostics?.stage("parse-complete");
+   return response;
+ }
+@@ -158,5 +163,10 @@ export async function mergeGuestCartDto(
+       "Accept-Language": locale,
+     },
+   });
+-  return parseCartResponse(payload);
++  const response = parseCartResponse(payload);
++  if (response.data.country_code !== getStoreRoute(locale).country ||
++      response.data.currency.code !== response.data.totals.currency) {
++    throw new Error("Merged cart projection does not match the selected store.");
++  }
++  return response;
+ }
+diff --git a/src/features/cart/api/cart-dto.ts b/src/features/cart/api/cart-dto.ts
+index d52f869..c48c023 100644
+--- a/src/features/cart/api/cart-dto.ts
++++ b/src/features/cart/api/cart-dto.ts
+@@ -59,6 +59,8 @@ export type CartCouponDto = {
+ );
+ 
+ export type CartDataDto = {
++  country_code: string;
++  currency: { code: string; symbol: string; decimals: number };
+   token: string | undefined;
+   city: CartCityDto | undefined;
+   items_count: number;
+@@ -98,7 +100,7 @@ export type CartDataDto = {
+   };
+ };
+ 
+-export type CartResponseDto = { success: boolean; message: string; data: CartDataDto };
++export type CartResponseDto = { success: boolean; message: string; data: CartDataDto; meta?: { guest_cart_discarded?: boolean } };
+ export type AddCartItemDto = {
+   product_variant_id: number;
+   city_id: number;
+diff --git a/src/features/cart/api/parse-cart-dto.ts b/src/features/cart/api/parse-cart-dto.ts
+index 399ea62..adbf63f 100644
+--- a/src/features/cart/api/parse-cart-dto.ts
++++ b/src/features/cart/api/parse-cart-dto.ts
+@@ -10,6 +10,7 @@ import {
+   parseVariantAttributes,
+   VariantAttributesContractError,
+ } from "@/lib/variant-attributes";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
+ 
+ export class CartContractError extends Error {
+   constructor(path: string, expected: string) {
+@@ -286,6 +287,8 @@ function parseData(value: unknown, path: string): CartDataDto {
+   const gift = record(source.gift, `${path}.gift`);
+ 
+   return {
++    country_code: string(source.country_code, `${path}.country_code`),
++    currency: parseCurrencyDto(source.currency, `${path}.currency`),
+     token: optionalString(source.token, `${path}.token`),
+     city: city
+       ? { id: positiveInteger(city.id, `${path}.city.id`), name: string(city.name, `${path}.city.name`) }
+@@ -339,9 +342,13 @@ function parseData(value: unknown, path: string): CartDataDto {
+ 
+ export function parseCartResponse(value: unknown): CartResponseDto {
+   const source = record(value, "response");
++  const meta = source.meta === undefined || source.meta === null ? null : record(source.meta, "response.meta");
+   return {
+     success: boolean(source.success, "response.success"),
+     message: string(source.message, "response.message"),
+     data: parseData(source.data, "response.data"),
++    ...(meta && Object.hasOwn(meta, "guest_cart_discarded")
++      ? { meta: { guest_cart_discarded: boolean(meta.guest_cart_discarded, "response.meta.guest_cart_discarded") } }
++      : {}),
+   };
+ }
+diff --git a/src/features/cart/components/cart-coupon.tsx b/src/features/cart/components/cart-coupon.tsx
+index 18c58ad..ebc9c64 100644
+--- a/src/features/cart/components/cart-coupon.tsx
++++ b/src/features/cart/components/cart-coupon.tsx
+@@ -83,10 +83,10 @@ function couponBadge(
+   if (coupon.type === "percent") {
+     return {
+       kind: "percent",
+-      value: percentFormatter.format(coupon.value / 100),
++      value: percentFormatter.format(Number(coupon.value) / 100),
+     };
+   }
+-  const parts = moneyFormatter.formatToParts(coupon.value);
++  const parts = moneyFormatter.formatToParts(coupon.value as `${number}`);
+   return {
+     kind: "fixed",
+     amount: parts
+@@ -106,14 +106,11 @@ function couponFormatters(locale: Locale, currency: string) {
+       style: "currency",
+       currency,
+       currencyDisplay: "narrowSymbol",
+-      maximumFractionDigits: 2,
+     }),
+     badgeMoney: new Intl.NumberFormat(locale, {
+       style: "currency",
+       currency,
+       currencyDisplay: "narrowSymbol",
+-      minimumFractionDigits: 0,
+-      maximumFractionDigits: 2,
+     }),
+     percent: new Intl.NumberFormat(locale, {
+       style: "percent",
+@@ -228,6 +225,7 @@ export function CartCoupon({
+   const countFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+   const availableCouponOptions = availableCoupons.filter(
+     (availableCoupon) =>
++      availableCoupon.currency.code === currency &&
+       (availableCoupon.type === "fixed" || availableCoupon.type === "percent") &&
+       !(coupon?.applied && coupon.code.toLowerCase() === availableCoupon.code.toLowerCase()),
+   );
+@@ -394,7 +392,7 @@ export function CartCoupon({
+                             <dd>
+                               <bdi>
+                                 {formatters.money.format(
+-                                  availableCoupon.minOrderAmount,
++                                  availableCoupon.minOrderAmount as `${number}`,
+                                 )}
+                               </bdi>
+                             </dd>
+@@ -407,7 +405,7 @@ export function CartCoupon({
+                             <dd>
+                               <bdi>
+                                 {formatters.money.format(
+-                                  availableCoupon.maxDiscountAmount,
++                                  availableCoupon.maxDiscountAmount as `${number}`,
+                                 )}
+                               </bdi>
+                             </dd>
+diff --git a/src/features/cart/server/cart-merge-boundary.ts b/src/features/cart/server/cart-merge-boundary.ts
+index 0edbe34..22e98ac 100644
+--- a/src/features/cart/server/cart-merge-boundary.ts
++++ b/src/features/cart/server/cart-merge-boundary.ts
+@@ -37,7 +37,7 @@ export async function mergeGuestCartIntoAuthenticatedCart(
+ 
+     const cart = mapCartData(response.data);
+     await deleteGuestCartToken(country);
+-    return { ok: true, merged: true, cart };
++    return { ok: true, merged: true, cart, guestCartDiscarded: response.meta?.guest_cart_discarded === true };
+   } catch (error) {
+     if (error instanceof ApiError && error.status === 401) {
+       return { ok: false, error: { code: "unauthorized" } };
+diff --git a/src/features/cart/server/guest-cart-session.ts b/src/features/cart/server/guest-cart-session.ts
+index 771c98c..c28954d 100644
+--- a/src/features/cart/server/guest-cart-session.ts
++++ b/src/features/cart/server/guest-cart-session.ts
+@@ -23,8 +23,8 @@ function cartCookie(country: CountryCode) {
+ 
+ export async function getGuestCartToken(country: CountryCode = mainStoreCode): Promise<string | null> {
+   const jar = await cookies();
+-  const value = jar.get(cartCookie(country))?.value ??
+-    (country === mainStoreCode ? jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value : undefined);
++  const value = jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value ??
++    jar.get(cartCookie(mainStoreCode))?.value ?? jar.get(cartCookie(country))?.value;
+   return value && isValidCartToken(value) ? value : null;
+ }
+ 
+@@ -32,13 +32,14 @@ export async function persistGuestCartToken(token: string, country: CountryCode
+   if (!isValidCartToken(token)) throw new GuestCartSessionError();
+   try {
+     const jar = await cookies();
+-    jar.set(cartCookie(country), token, {
++    jar.set(GUEST_CART_TOKEN_COOKIE_NAME, token, {
+       httpOnly: true,
+       path: "/",
+       sameSite: "lax",
+       secure: process.env.NODE_ENV === "production",
+     });
+-    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
++    jar.delete(cartCookie(country));
++    jar.delete(cartCookie(mainStoreCode));
+   } catch {
+     throw new GuestCartSessionError();
+   }
+@@ -46,8 +47,8 @@ export async function persistGuestCartToken(token: string, country: CountryCode
+ 
+ export async function migrateLegacyGuestCart() {
+   const jar = await cookies();
+-  const legacy = jar.get(GUEST_CART_TOKEN_COOKIE_NAME)?.value;
+-  if (legacy && isValidCartToken(legacy) && !jar.get(cartCookie(mainStoreCode))) {
++  const legacy = jar.get(cartCookie(mainStoreCode))?.value;
++  if (legacy && isValidCartToken(legacy) && !jar.get(GUEST_CART_TOKEN_COOKIE_NAME)) {
+     await persistGuestCartToken(legacy, mainStoreCode);
+   }
+ }
+@@ -55,8 +56,9 @@ export async function migrateLegacyGuestCart() {
+ export async function deleteGuestCartToken(country: CountryCode = mainStoreCode): Promise<void> {
+   try {
+     const jar = await cookies();
++    jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
+     jar.delete(cartCookie(country));
+-    if (country === mainStoreCode) jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
++    jar.delete(cartCookie(mainStoreCode));
+   } catch {
+     throw new GuestCartSessionError();
+   }
+diff --git a/src/features/cart/types/cart.types.ts b/src/features/cart/types/cart.types.ts
+index 0efabf7..52dadcf 100644
+--- a/src/features/cart/types/cart.types.ts
++++ b/src/features/cart/types/cart.types.ts
+@@ -164,7 +164,7 @@ export type AddCartLineResult = CartMutationResult;
+ 
+ export type CartMergeResult =
+   | { ok: true; merged: false }
+-  | { ok: true; merged: true; cart: CartSnapshot }
++  | { ok: true; merged: true; cart: CartSnapshot; guestCartDiscarded?: boolean }
+   | {
+       ok: false;
+       error: { code: "unauthorized" | "service-unavailable" };
+diff --git a/src/features/categories/api/category-fixture.ts b/src/features/categories/api/category-fixture.ts
+index f5b2247..9cb5585 100644
+--- a/src/features/categories/api/category-fixture.ts
++++ b/src/features/categories/api/category-fixture.ts
+@@ -5,10 +5,6 @@ import type { CategoriesResponseDto } from "@/features/categories/types";
+ export const categoriesFixture = {
+   success: true,
+   message: "Categories retrieved successfully",
+-  current_page: 1,
+-  last_page: 1,
+-  per_page: 12,
+-  total: 5,
+   data: [
+     {
+       id: 1,
+diff --git a/src/features/categories/api/category-mapper.ts b/src/features/categories/api/category-mapper.ts
+index b5b6323..6145c43 100644
+--- a/src/features/categories/api/category-mapper.ts
++++ b/src/features/categories/api/category-mapper.ts
+@@ -31,10 +31,10 @@ export function mapCategoriesResponseDto(
+   return {
+     items: response.data.map(mapCategoryDto),
+     pagination: {
+-      current_page: response.current_page,
+-      last_page: response.last_page,
+-      per_page: response.per_page,
+-      total: response.total,
++      current_page: 1,
++      last_page: 1,
++      per_page: Math.max(1, response.data.length),
++      total: response.data.length,
+     },
+   };
+ }
+diff --git a/src/features/categories/api/get-categories.client.ts b/src/features/categories/api/get-categories.client.ts
+index 0ae9444..b301c2e 100644
+--- a/src/features/categories/api/get-categories.client.ts
++++ b/src/features/categories/api/get-categories.client.ts
+@@ -24,10 +24,11 @@ export async function getCategoriesPageClient({
+   const response = await createClientApi(locale, scoped ? getStoreRoute(locale).country : undefined).request<CategoriesResponseDto>(
+     {
+       path: "/categories",
+-      query: { page },
++      query: undefined,
+       signal,
+     },
+   );
++  void page;
+ 
+   return mapCategoriesResponseDto(response);
+ }
+diff --git a/src/features/categories/api/get-categories.ts b/src/features/categories/api/get-categories.ts
+index 82a1a0f..41c42bd 100644
+--- a/src/features/categories/api/get-categories.ts
++++ b/src/features/categories/api/get-categories.ts
+@@ -31,9 +31,9 @@ const readCategoriesPage = cache(
+     const response = await serverApi.request<CategoriesResponseDto>({ locale,
+       path: "/categories",
+       headers: { "Accept-Language": locale },
+-      query: { page },
++      query: undefined,
+     });
+-    console.log("categories response", response);
++    void page;
+     return mapCategoriesResponseDto(response);
+   },
+ );
+diff --git a/src/features/categories/types/category.types.ts b/src/features/categories/types/category.types.ts
+index de2195f..1c51a91 100644
+--- a/src/features/categories/types/category.types.ts
++++ b/src/features/categories/types/category.types.ts
+@@ -13,7 +13,7 @@ export type CategoryDto = CategoryChildDto & {
+   children: CategoryChildDto[];
+ };
+ 
+-export type CategoriesResponseDto = PaginationMeta & {
++export type CategoriesResponseDto = {
+   success: boolean;
+   message: string;
+   data: CategoryDto[];
+diff --git a/src/features/checkout/api/checkout-api.server.ts b/src/features/checkout/api/checkout-api.server.ts
+index a937e04..83af8eb 100644
+--- a/src/features/checkout/api/checkout-api.server.ts
++++ b/src/features/checkout/api/checkout-api.server.ts
+@@ -1,7 +1,6 @@
+ import "server-only";
+ 
+ import type { Locale } from "next-intl";
+-import { getStoreRoute } from "@/i18n/routing";
+ 
+ import { checkoutContractEndpoints } from "@/features/checkout/api/checkout-dto";
+ import { mapCheckoutPlaceResult } from "@/features/checkout/api/checkout-place-mapper";
+@@ -66,7 +65,7 @@ export async function quoteCheckout(
+   input: CheckoutQuoteRequest,
+   signal?: AbortSignal,
+ ): Promise<CheckoutQuote> {
+-  if ((identity.kind === "guest" || getStoreRoute(locale).country !== "SA") && input.usePoints === 1) {
++  if (identity.kind === "guest" && input.usePoints === 1) {
+     throw new CheckoutContractError("request.usePoints", "an authenticated customer");
+   }
+   const serialized = serializeCheckoutQuoteRequest({ ...input, usePoints: input.usePoints ?? 0 });
+@@ -87,7 +86,7 @@ export async function quoteCheckout(
+     signal,
+   });
+   const response = parseCheckoutQuoteResponse(payload);
+-  if (identity.kind === "authenticated" && getStoreRoute(locale).country === "SA" && !response.data.totals.loyalty) {
++  if (identity.kind === "authenticated" && input.usePoints === 1 && !response.data.totals.loyalty) {
+     throw new CheckoutContractError("response.data.totals.loyalty", "a Loyalty quote");
+   }
+ 
+@@ -105,7 +104,6 @@ export async function placeCheckout(
+   signal?: AbortSignal,
+   diagnostics?: CheckoutPlaceDiagnostics,
+ ): Promise<CheckoutPlaceResult> {
+-  if (getStoreRoute(locale).country !== "SA" && input.usePoints === 1) throw new CheckoutContractError("request.usePoints", "a Saudi checkout");
+   diagnostics?.stage("upstream-request");
+   const serialized = serializeCheckoutPlaceRequest(input);
+   const body = new FormData();
+diff --git a/src/features/checkout/api/checkout-place-dto.ts b/src/features/checkout/api/checkout-place-dto.ts
+index 6f5a9ca..58fbf46 100644
+--- a/src/features/checkout/api/checkout-place-dto.ts
++++ b/src/features/checkout/api/checkout-place-dto.ts
+@@ -2,6 +2,7 @@ import type { CheckoutQuoteRequestDto } from "@/features/checkout/api/checkout-d
+ import type { CheckoutOrderLoyalty } from "@/features/checkout/types/checkout.types";
+ 
+ type CheckoutPlaceFieldsDto = {
++  expected_total: string;
+   shipping_method_id: string;
+   payment_method: string;
+   "guest[name]"?: string;
+diff --git a/src/features/checkout/api/checkout-place-mutation.ts b/src/features/checkout/api/checkout-place-mutation.ts
+index 288b019..b68c830 100644
+--- a/src/features/checkout/api/checkout-place-mutation.ts
++++ b/src/features/checkout/api/checkout-place-mutation.ts
+@@ -65,7 +65,7 @@ export async function placeCheckoutFromBrowser(
+     throw new ApiError({
+       status: response.status,
+       code: typeof body.code === "string" ? body.code : undefined,
+-      details: body.code === "checkout-changed" ? parseCheckoutConflictTotals(body.totals) : unavailableLines,
++      details: parseCheckoutConflictTotals(body.totals) ?? unavailableLines,
+       message: "Checkout Place request failed.",
+     });
+   }
+diff --git a/src/features/checkout/api/checkout-place-serializer.ts b/src/features/checkout/api/checkout-place-serializer.ts
+index 6b17b2e..9c79c46 100644
+--- a/src/features/checkout/api/checkout-place-serializer.ts
++++ b/src/features/checkout/api/checkout-place-serializer.ts
+@@ -20,6 +20,7 @@ export function serializeCheckoutPlaceRequest(
+ 
+   return {
+     ...destination,
++    expected_total: input.expectedTotal,
+     shipping_method_id: String(input.shippingMethodId),
+     payment_method: input.paymentMethod ?? "card",
+     ...(input.buyer.kind === "guest"
+diff --git a/src/features/checkout/components/checkout-page.tsx b/src/features/checkout/components/checkout-page.tsx
+index d73152f..b3b3085 100644
+--- a/src/features/checkout/components/checkout-page.tsx
++++ b/src/features/checkout/components/checkout-page.tsx
+@@ -290,8 +290,8 @@ export function CheckoutPage({
+     ? { kind: "authenticated" }
+     : guestBuyer;
+   const placeRequest: CheckoutPlaceRequest | null =
+-    destination && shippingMethodId !== null && buyer
+-      ? { destination, shippingMethodId, buyer, usePoints: isAuthenticated ? usePoints : 0, ...(selectedPaymentCode !== "bank_transfer" ? { paymentMethod: selectedPaymentCode } : {}) }
++    destination && shippingMethodId !== null && buyer && quote
++      ? { destination, shippingMethodId, buyer, expectedTotal: quote.totals.total, usePoints: isAuthenticated ? usePoints : 0, ...(selectedPaymentCode !== "bank_transfer" ? { paymentMethod: selectedPaymentCode } : {}) }
+       : null;
+   const paymentReady = (getStoreRoute(locale).country === "SA" || selectedPaymentDiscovery?.discovery === paymentDiscovery) && canSubmitCheckoutPayment(selectedPaymentCode, selectedPaymentDiscovery?.discovery === paymentDiscovery, selectedPaymentDiscovery?.bnplAvailable === true);
+   // Mutation error state can arrive before placeOrder records the outcome.
+@@ -300,10 +300,9 @@ export function CheckoutPage({
+     !isDefinitivePrePlaceRejection(placeMutation.error);
+   const placeReady = Boolean(
+     !preparingPlace &&
+-    (!isAuthenticated || getStoreRoute(locale).country !== "SA" || (quote?.totals.loyalty && Number(quote.totals.amountDue) > 0 &&
+-      (usePoints === 1
+-        ? quote.totals.loyalty.disabledReason === null && quote.totals.loyalty.usable > 0 && quote.totals.loyalty.pointsUsed > 0
+-        : quote.totals.loyalty.pointsUsed === 0 && Number(quote.totals.loyalty.amountApplied) === 0))) &&
++    (!isAuthenticated || (usePoints === 0
++      ? !quote?.totals.loyalty || (quote.totals.loyalty.pointsUsed === 0 && Number(quote.totals.loyalty.amountApplied) === 0)
++      : !!quote?.totals.loyalty && Number(quote.totals.amountDue) > 0 && quote.totals.loyalty.disabledReason === null && quote.totals.loyalty.usable > 0 && quote.totals.loyalty.pointsUsed > 0)) &&
+     !cityTransitionLocked &&
+       paymentReady &&
+       placeRequest &&
+@@ -398,7 +397,7 @@ export function CheckoutPage({
+           setPlaceOutcome({ kind: "unknown" });
+         }
+       }
+-      if (error instanceof ApiError && error.code === "unavailable-lines") {
++      if (error instanceof ApiError && (error.code === "unavailable-lines" || (error.status === 409 && Array.isArray(error.details)))) {
+         const lines = Array.isArray(error.details)
+           ? error.details.filter(
+               (line): line is CheckoutUnavailableLine =>
+@@ -408,19 +407,19 @@ export function CheckoutPage({
+         setPlaceUnavailableLines(lines);
+       } else if (
+         error instanceof ApiError &&
+-        error.status === 409 && error.code === "checkout-changed"
++        error.status === 409
+       ) {
+         const totals = parseCheckoutConflictTotals(error.details);
+         if (totals && request) {
+           queryClient.setQueryData<CheckoutQuote>(checkoutQuoteQueryKey(locale, request), previous => {
+-            if (!previous?.totals.loyalty) return previous;
++            if (!previous) return previous;
+             return { ...previous, totals: {
+               ...previous.totals,
+               total: totals.total,
+               vat: { ...previous.totals.vat, amount: totals.vat.amount },
+               amountDue: totals.amount_due,
+-              loyalty: { ...previous.totals.loyalty, pointsUsed: totals.loyalty.points_used,
+-                amountApplied: totals.loyalty.amount_applied, amountDue: totals.amount_due },
++              ...(previous.totals.loyalty ? { loyalty: { ...previous.totals.loyalty, pointsUsed: totals.loyalty.points_used,
++                amountApplied: totals.loyalty.amount_applied, amountDue: totals.amount_due } } : {}),
+             } };
+           });
+         }
+@@ -507,10 +506,10 @@ export function CheckoutPage({
+         </div>
+         <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
+           <CheckoutSummary
+-            quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && quoteQuery.error.code === "checkout-changed"}
++            quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409}
+             onRetry={() => void quoteQuery.refetch()}
+-            loyaltyLabels={isAuthenticated && getStoreRoute(locale).country === "SA" ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
+-            loyaltyCard={isAuthenticated && getStoreRoute(locale).country === "SA" ? <CheckoutLoyalty
++            loyaltyLabels={isAuthenticated ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
++            loyaltyCard={isAuthenticated ? <CheckoutLoyalty
+               locale={locale}
+               loyalty={quote?.totals.loyalty}
+               checked={usePoints === 1}
+@@ -528,7 +527,7 @@ export function CheckoutPage({
+                 setUsePoints(next);
+                 placeMutation.reset();
+               }}
+-            /> : isAuthenticated ? <p role="status" className="rounded-lg bg-gray-50 p-3 type-body-sm text-gray-700">{loyaltyT("saudiOnly")}</p> : null}
++            /> : null}
+             copy={copy.summary}
+             hasDestination={hasDestination}
+             isLoading={quoteLoading}
+diff --git a/src/features/checkout/server/parse-checkout-place-request.ts b/src/features/checkout/server/parse-checkout-place-request.ts
+index 8898801..a8525aa 100644
+--- a/src/features/checkout/server/parse-checkout-place-request.ts
++++ b/src/features/checkout/server/parse-checkout-place-request.ts
+@@ -23,14 +23,16 @@ export function parseCheckoutPlaceRequest(
+ ): CheckoutPlaceRequest | null {
+   if (
+     !isRecord(value) ||
+-    !hasOnlyKeys(value, ["destination", "shippingMethodId", "buyer", "paymentMethod", "usePoints"])
++    !hasOnlyKeys(value, ["destination", "shippingMethodId", "buyer", "paymentMethod", "usePoints", "expectedTotal"])
+   ) {
+     return null;
+   }
+ 
+   const destination = parseCheckoutDestination(value.destination);
+   const shippingMethodId = positiveInteger(value.shippingMethodId);
+-  if (!destination || !shippingMethodId || !isRecord(value.buyer)) return null;
++  if (!destination || !shippingMethodId || !isRecord(value.buyer) ||
++      typeof value.expectedTotal !== "string" || !/^\d+\.\d{2,3}$/.test(value.expectedTotal)) return null;
++  const expectedTotal = value.expectedTotal;
+   const method = value.paymentMethod;
+   if (value.usePoints !== undefined && value.usePoints !== 0 && value.usePoints !== 1) return null;
+   const points: Pick<CheckoutPlaceRequest, "usePoints"> = value.usePoints === undefined ? {} : { usePoints: value.usePoints };
+@@ -42,6 +44,7 @@ export function parseCheckoutPlaceRequest(
+   ) {
+     return {
+       destination,
++      expectedTotal,
+       ...points,
+       shippingMethodId,
+       buyer: { kind: "authenticated" },
+@@ -64,5 +67,5 @@ export function parseCheckoutPlaceRequest(
+     email: value.buyer.email,
+     phone: value.buyer.phone,
+   });
+-  return buyer ? { destination, shippingMethodId, buyer, ...points, ...(method === undefined ? {} : { paymentMethod: method }) } : null;
++  return buyer ? { destination, expectedTotal, shippingMethodId, buyer, ...points, ...(method === undefined ? {} : { paymentMethod: method }) } : null;
+ }
+diff --git a/src/features/checkout/types/checkout.types.ts b/src/features/checkout/types/checkout.types.ts
+index 1adeec1..5298848 100644
+--- a/src/features/checkout/types/checkout.types.ts
++++ b/src/features/checkout/types/checkout.types.ts
+@@ -45,6 +45,7 @@ export type CheckoutBuyer =
+     }>;
+ 
+ export type CheckoutPlaceRequest = Readonly<{
++  expectedTotal: string;
+   usePoints?: 0 | 1;
+   destination: CheckoutDestination;
+   shippingMethodId: number;
+diff --git a/src/features/checkout/utils/checkout-place-attempt.ts b/src/features/checkout/utils/checkout-place-attempt.ts
+index 7b0f34f..687d972 100644
+--- a/src/features/checkout/utils/checkout-place-attempt.ts
++++ b/src/features/checkout/utils/checkout-place-attempt.ts
+@@ -4,7 +4,6 @@ import { ApiError } from "@/lib/api/api-error";
+ // that no order was created. 422/5xx, transport and malformed success do not.
+ export function isDefinitivePrePlaceRejection(error: unknown): boolean {
+   if (!(error instanceof ApiError)) return false;
+-  return (error.status === 400 && (error.code === "invalid-input" || error.code === "invalid-locale")) ||
+-    (error.status === 409 && (error.code === "cart-session-unavailable" || error.code === "identity-mismatch" ||
+-      error.code === "checkout-changed" || error.code === "unavailable-lines"));
++  return error.status === 409 ||
++    (error.status === 400 && (error.code === "invalid-input" || error.code === "invalid-locale"));
+ }
+diff --git a/src/features/home/api/get-home-data.ts b/src/features/home/api/get-home-data.ts
+index 512af7a..a6a487f 100644
+--- a/src/features/home/api/get-home-data.ts
++++ b/src/features/home/api/get-home-data.ts
+@@ -404,7 +404,7 @@ function mapProducts(
+   currency?: string,
+ ): readonly ListingProduct[] {
+   return products.flatMap((product) => {
+-    const mapped = !country || (product.country_code === country && product.currency === currency)
++    const mapped = !country || product.currency === currency
+       ? mapProductDtoToListingProduct(product) : null;
+     return mapped ? [mapped] : [];
+   });
+@@ -440,9 +440,7 @@ export async function getHomeData(
+       warehouseId: response.data.location.warehouse_id,
+       message: response.data.location.message,
+     },
+-    banners: resolveBannerSlots(country && getStoreRoute(locale).language === "en"
+-      ? response.data.banners.flatMap((banner) => banner.image_url_en ? [{ ...banner, image_url: banner.image_url_en }] : [])
+-      : response.data.banners),
++    banners: resolveBannerSlots(response.data.banners),
+     categories: response.data.categories.map(mapCategoryDto),
+     newArrivals: mapProducts(response.data.new_arrivals, country, currency),
+     onDiscount: mapProducts(response.data.on_discount, country, currency),
+diff --git a/src/features/location/actions/store-preference.ts b/src/features/location/actions/store-preference.ts
+index dcda25e..3d67b05 100644
+--- a/src/features/location/actions/store-preference.ts
++++ b/src/features/location/actions/store-preference.ts
+@@ -5,6 +5,9 @@ import { getStoreLocale, mainStoreCode, type Language } from "@/i18n/routing";
+ import { getStoreCities, getStoreDirectory, storeDirectoryEnabled } from "../api/store-directory";
+ import { GUEST_CITY_COOKIE_NAME } from "../constants";
+ import { migrateLegacyGuestCart } from "@/features/cart/server/guest-cart-session";
++import { getCurrentCart, clearCurrentCart } from "@/features/cart/server/cart-boundary";
++import { hasLocale } from "next-intl";
++import { getStoreRoute, routing } from "@/i18n/routing";
+ 
+ export async function getPickerCities(country: string, language: Language) {
+   const locale = getStoreLocale(country, language);
+@@ -14,11 +17,19 @@ export async function getPickerCities(country: string, language: Language) {
+   return store ? getStoreCities(locale, store.code) : [];
+ }
+ 
+-export async function saveStorePreference(country: string, language: Language, cityId: number) {
++export async function saveStorePreference(country: string, language: Language, cityId: number, originLocale: string, confirmedCartClear: boolean) {
+   const locale = getStoreLocale(country, language);
+-  if (!locale || !Number.isSafeInteger(cityId)) return false;
++  if (!locale || !hasLocale(routing.locales, originLocale) || !Number.isSafeInteger(cityId)) return false;
+   const city = (await getPickerCities(country, language)).find((item) => item.id === cityId);
+   if (!city) return false;
++  if (getStoreRoute(originLocale).country !== country) {
++    const currentCart = await getCurrentCart(originLocale);
++    if (currentCart.lines.length > 0) {
++      if (!confirmedCartClear) return false;
++      const cleared = await clearCurrentCart(originLocale);
++      if (!cleared.ok) return false;
++    }
++  }
+   const jar = await cookies();
+   const options = { path: "/", sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 31_536_000 };
+   jar.set(`${GUEST_CITY_COOKIE_NAME}_${country}`, String(city.id), options);
+diff --git a/src/features/location/api/store-directory.ts b/src/features/location/api/store-directory.ts
+index b83f604..5f9c914 100644
+--- a/src/features/location/api/store-directory.ts
++++ b/src/features/location/api/store-directory.ts
+@@ -4,8 +4,9 @@ import { cache } from "react";
+ import type { Locale } from "next-intl";
+ import { getStoreLocale, getStoreRoute, type CountryCode, type Language } from "@/i18n/routing";
+ import { serverApi } from "@/lib/api/server-api";
+-import { ApiError } from "@/lib/api/api-error";
+ import type { City } from "../types";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
++import { parseRegionsResponse, mapCityDto } from "./regions";
+ 
+ export type LiveStore = {
+   code: CountryCode;
+@@ -26,34 +27,24 @@ export const getStoreDirectory = cache(async (locale: Locale) => {
+   for (const value of response.data) {
+     if (!value || typeof value !== "object") continue;
+     const row = value as Record<string, unknown>;
+-    const names = row.name as Partial<Record<Language, unknown>> | undefined;
+-    if (row.status !== "live" || typeof row.code !== "string" ||
+-      typeof row.currency !== "string" || !/^[A-Z]{3}$/.test(row.currency) ||
+-      typeof names?.ar !== "string" || !names.ar.trim() || !Array.isArray(row.languages)) continue;
++    if (typeof row.code !== "string" || typeof row.name !== "string" || !row.name.trim() || !Array.isArray(row.locales)) continue;
++    const currency = parseCurrencyDto(row.currency, `countries.${row.code}.currency`);
+     const code = row.code;
+     const languages = (["ar", "en"] as const).filter((language) =>
+-      row.languages instanceof Array && row.languages.includes(language) && getStoreLocale(code, language));
++      row.locales instanceof Array && row.locales.includes(language) && getStoreLocale(code, language));
+     if (!languages.length || stores.some((store) => store.code === code)) continue;
+-    stores.push({ code: code as CountryCode, name: { ar: names.ar, en: typeof names.en === "string" && names.en.trim() ? names.en : names.ar },
+-      currency: row.currency, isMain: row.is_main === true, languages });
++    stores.push({ code: code as CountryCode, name: { ar: row.name, en: row.name },
++      currency: currency.code, isMain: row.is_default === true, languages });
+   }
+   return stores;
+ });
+ 
+ export const getStoreCities = cache(async (locale: Locale, country: CountryCode): Promise<City[]> => {
+-  const response = await serverApi.request<{ success: boolean; data: unknown[] }>({
+-    locale, country, path: `/countries/${country}/cities`, cache: "no-store", retry: false,
+-  });
+-  if (response.success !== true || !Array.isArray(response.data)) throw new Error("Invalid store cities.");
+-  return response.data.flatMap((value) => {
+-    if (!value || typeof value !== "object") return [];
+-    const row = value as Record<string, unknown>;
+-    return row.country_code === country && row.is_active === true && row.is_covered === true &&
+-      typeof row.id === "number" && Number.isSafeInteger(row.id) && row.id > 0 &&
+-      typeof row.region_id === "number" && Number.isSafeInteger(row.region_id) && row.region_id > 0 &&
+-      typeof row.name === "string" && row.name.trim()
+-      ? [{ id: row.id, regionId: row.region_id, name: row.name, ...(typeof row.region_name === "string" && row.region_name.trim() ? { regionName: row.region_name } : {}) }] : [];
++  const response = await serverApi.request<unknown>({
++    locale, country, path: "/regions", cache: "no-store", retry: false,
+   });
++  return parseRegionsResponse(response).data.flatMap(region =>
++    region.cities.filter(city => city.is_active).map(city => mapCityDto(city, region.name)));
+ });
+ 
+ export const resolveStoreContext = cache(async (locale: Locale) => {
+@@ -64,15 +55,9 @@ export const resolveStoreContext = cache(async (locale: Locale) => {
+ });
+ 
+ export async function unavailableStoreDestination(locale: Locale, stores: LiveStore[]) {
+-  const { country, language } = getStoreRoute(locale);
++  const { language } = getStoreRoute(locale);
+   const main = stores.find((item) => item.isMain && item.languages.includes(language));
+   const destination = main && getStoreLocale(main.code, language);
+   if (!destination || destination === locale) return null;
+-  let notice = "unavailable";
+-  try {
+-    await getStoreCities(locale, country);
+-  } catch (error) {
+-    if (error instanceof ApiError && error.status === 404 && error.code === "store-paused") notice = "paused";
+-  }
+-  return `${getStoreRoute(destination).prefix}?store-notice=${notice}`;
++  return `${getStoreRoute(destination).prefix}?store-notice=unavailable`;
+ }
+diff --git a/src/features/location/components/store-location-picker.tsx b/src/features/location/components/store-location-picker.tsx
+index f0fc388..464c71a 100644
+--- a/src/features/location/components/store-location-picker.tsx
++++ b/src/features/location/components/store-location-picker.tsx
+@@ -65,7 +65,7 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
+     setSaving(true);
+     setFailed(false);
+     try {
+-      if (!await saveStorePreference(country, route.language, cityId)) throw new Error("Store selection expired");
++      if (!await saveStorePreference(country, route.language, cityId, locale, confirming)) throw new Error("Store selection expired");
+       setOpen(false);
+       setConfirming(false);
+       if (country !== route.country || new URLSearchParams(window.location.search).has("choose-store")) {
+@@ -119,7 +119,7 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
+         {failed && <p role="alert" className="text-destructive">{t("error")}</p>}
+         {cities.isError && <Button variant="outline" onClick={() => void cities.refetch()}>{t("retry")}</Button>}
+         <Button disabled={!valid || saving} onClick={() => {
+-          if (city && country !== route.country) setConfirming(true);
++          if (country !== route.country) setConfirming(true);
+           else void save();
+         }}>{t("confirm")}</Button>
+         <button type="button" disabled={saving} className="justify-self-start type-caption text-gold-700" onClick={() => {
+diff --git a/src/features/loyalty/api/loyalty-api.server.ts b/src/features/loyalty/api/loyalty-api.server.ts
+index 988cfa7..21ac403 100644
+--- a/src/features/loyalty/api/loyalty-api.server.ts
++++ b/src/features/loyalty/api/loyalty-api.server.ts
+@@ -6,6 +6,7 @@ import { requireUser } from "@/features/auth/server/auth-boundary";
+ import { getAccessToken } from "@/features/auth/server/auth-session";
+ import { parseLoyaltySummary } from "@/features/loyalty/api/parse-loyalty-summary";
+ import { serverApi } from "@/lib/api/server-api";
++import { getStoreRoute } from "@/i18n/routing";
+ 
+ export async function getLoyaltySummary(locale: Locale) {
+   await requireUser("/account/loyalty", locale);
+@@ -18,5 +19,7 @@ export async function getLoyaltySummary(locale: Locale) {
+     method: "GET",
+     headers: { Authorization: `Bearer ${accessToken}` },
+   });
+-  return parseLoyaltySummary(payload);
++  const summary = parseLoyaltySummary(payload);
++  if (summary.countryCode !== getStoreRoute(locale).country) throw new Error("Loyalty wallet country mismatch.");
++  return summary;
+ }
+diff --git a/src/features/loyalty/api/parse-loyalty-summary.ts b/src/features/loyalty/api/parse-loyalty-summary.ts
+index 41eb260..f561616 100644
+--- a/src/features/loyalty/api/parse-loyalty-summary.ts
++++ b/src/features/loyalty/api/parse-loyalty-summary.ts
+@@ -1,4 +1,5 @@
+ import type { LoyaltySummary } from "@/features/loyalty/types/loyalty.types";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
+ 
+ // Only the fields consumed by the account summary are validated here.
+ function invalid(): never {
+@@ -39,8 +40,10 @@ export function parseLoyaltySummary(payload: unknown): LoyaltySummary {
+   if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0 || percent > 100) return invalid();
+ 
+   return {
++    currency: parseCurrencyDto(data.currency, "loyalty.currency"),
++    countryCode: typeof data.country_code === "string" ? data.country_code : invalid(),
+     available: integer(data.available, true),
+-    valueSar: decimal(data.value_sar),
++    value: decimal(data.value),
+     pending: integer(data.pending),
+     pendingAvailableOn: data.pending_available_on === null ? null : date(data.pending_available_on),
+     expiringSoon: expiring === null ? null : { points: integer(expiring.points), expiresAt: date(expiring.expires_at) },
+diff --git a/src/features/loyalty/components/loyalty-summary.tsx b/src/features/loyalty/components/loyalty-summary.tsx
+index d1aff8b..4e56e59 100644
+--- a/src/features/loyalty/components/loyalty-summary.tsx
++++ b/src/features/loyalty/components/loyalty-summary.tsx
+@@ -7,7 +7,7 @@ import type { LoyaltySummary as Summary } from "@/features/loyalty/types/loyalty
+ export async function LoyaltySummary({ summary, locale }: { summary: Summary; locale: Locale }) {
+   const t = await getTranslations({ locale, namespace: "Account.loyalty" });
+   const number = new Intl.NumberFormat(locale);
+-  const money = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
++  const money = new Intl.NumberFormat(locale, { style: "currency", currency: summary.currency.code, minimumFractionDigits: summary.currency.decimals, maximumFractionDigits: summary.currency.decimals });
+   const dates = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" });
+   const settings = summary.howItWorks;
+   const rules = [
+@@ -30,7 +30,7 @@ export async function LoyaltySummary({ summary, locale }: { summary: Summary; lo
+           {t.rich("balance.points", { points: number.format(summary.available), value: (chunks) => <bdi>{chunks}</bdi> })}
+         </h2>
+         <p className="mt-2 max-w-full break-words type-body-sm text-gray-300">
+-          {t.rich("balance.value", { amount: money.format(Number(summary.valueSar)), value: (chunks) => <bdi>{chunks}</bdi> })}
++          {t.rich("balance.value", { amount: money.format(Number(summary.value)), value: (chunks) => <bdi>{chunks}</bdi> })}
+         </p>
+         {summary.pending > 0 || summary.expiringSoon ? (
+           <div className="mt-4 max-w-full space-y-2 border-t border-gray-700 pt-3 type-body-sm text-gold-200">
+diff --git a/src/features/loyalty/types/loyalty.types.ts b/src/features/loyalty/types/loyalty.types.ts
+index a70884a..4b97be2 100644
+--- a/src/features/loyalty/types/loyalty.types.ts
++++ b/src/features/loyalty/types/loyalty.types.ts
+@@ -18,8 +18,10 @@ export type LoyaltyOverview = {
+ };
+ 
+ export type LoyaltySummary = {
++  currency: { code: string; symbol: string; decimals: number };
++  countryCode: string;
+   available: number;
+-  valueSar: string;
++  value: string;
+   pending: number;
+   pendingAvailableOn: string | null;
+   expiringSoon: { points: number; expiresAt: string } | null;
+diff --git a/src/features/offers/api/offers-dto.ts b/src/features/offers/api/offers-dto.ts
+index ad1b4c4..fd7a604 100644
+--- a/src/features/offers/api/offers-dto.ts
++++ b/src/features/offers/api/offers-dto.ts
+@@ -1,13 +1,15 @@
+ import type { ProductDto, ProductListMetaDto } from "@/features/products/api/product-dto";
++import type { CurrencyDto } from "@/lib/api/currency-dto";
+ 
+ export type CouponDto = {
++  currency: CurrencyDto;
+   code: string;
+   name: string;
+   description: string;
+   type: "percent" | "fixed";
+-  value: number;
+-  max_discount_amount: number | null;
+-  min_order_amount: number | null;
++  value: string;
++  max_discount_amount: string | null;
++  min_order_amount: string | null;
+   ends_at: string | null;
+   estimated_discount: string;
+ };
+diff --git a/src/features/offers/api/offers-mappers.ts b/src/features/offers/api/offers-mappers.ts
+index fd951bf..9f047bf 100644
+--- a/src/features/offers/api/offers-mappers.ts
++++ b/src/features/offers/api/offers-mappers.ts
+@@ -5,6 +5,7 @@ import { mapProductDtoToListingProduct } from "@/features/products/api/product-m
+ export function mapOffersDto(dto: OffersDto): Offers {
+   return {
+     coupons: dto.data.coupons.map((coupon) => ({
++      currency: coupon.currency,
+       code: coupon.code,
+       name: coupon.name,
+       description: coupon.description,
+diff --git a/src/features/offers/api/parse-offers-dto.ts b/src/features/offers/api/parse-offers-dto.ts
+index 2c733fd..4982eee 100644
+--- a/src/features/offers/api/parse-offers-dto.ts
++++ b/src/features/offers/api/parse-offers-dto.ts
+@@ -2,6 +2,7 @@ import type { CouponDto, OffersDto } from "@/features/offers/api/offers-dto";
+ import { couponTimestampToDate } from "@/features/offers/utils/coupon-date";
+ import { parseProductListResponse } from "@/features/products/api/parse-product-dto";
+ import { createRuntimeValidators } from "@/lib/api/runtime-validation";
++import { parseCurrencyDto, type CurrencyDto } from "@/lib/api/currency-dto";
+ 
+ export class OffersContractError extends Error {
+   constructor(path: string, expected: string) {
+@@ -10,21 +11,22 @@ export class OffersContractError extends Error {
+   }
+ }
+ 
+-const { parseRecord, parseArray, parseString, parseNonEmptyString, parseFiniteNumber } =
++const { parseRecord, parseArray, parseString, parseNonEmptyString } =
+   createRuntimeValidators((path, expected) => new OffersContractError(path, expected));
+ 
+-function nonNegative(value: unknown, path: string): number {
+-  const number = parseFiniteNumber(value, path);
+-  if (number < 0) throw new OffersContractError(path, "a non-negative number");
+-  return number;
++function amount(value: unknown, path: string, currency: CurrencyDto): string {
++  if (typeof value !== "string" || !new RegExp(`^\\d+\\.\\d{${currency.decimals}}$`).test(value))
++    throw new OffersContractError(path, "a currency-precision decimal string");
++  return value;
+ }
+ 
+-function nullableAmount(value: unknown, path: string): number | null {
+-  return value === null ? null : nonNegative(value, path);
++function nullableAmount(value: unknown, path: string, currency: CurrencyDto): string | null {
++  return value === null ? null : amount(value, path, currency);
+ }
+ 
+ function parseCoupon(value: unknown, path: string): CouponDto {
+   const source = parseRecord(value, path);
++  const currency = parseCurrencyDto(source.currency, `${path}.currency`);
+   if (source.type !== "percent" && source.type !== "fixed") {
+     throw new OffersContractError(path + ".type", '"percent" or "fixed"');
+   }
+@@ -33,18 +35,20 @@ function parseCoupon(value: unknown, path: string): CouponDto {
+     throw new OffersContractError(path + ".ends_at", "a valid backend timestamp");
+   }
+   // Match the shared Product decimal-money validation convention.
+-  const estimated = parseNonEmptyString(source.estimated_discount, path + ".estimated_discount");
+-  if (!Number.isFinite(Number(estimated)) || Number(estimated) < 0) {
+-    throw new OffersContractError(path + ".estimated_discount", "a non-negative decimal string");
+-  }
++  const estimated = amount(source.estimated_discount, path + ".estimated_discount", currency);
++  const couponValue = source.type === "percent" && typeof source.value === "number"
++    ? String(source.value) : source.value;
++  if (source.type === "percent" && (typeof couponValue !== "string" || !/^\d+(?:\.\d+)?$/.test(couponValue)))
++    throw new OffersContractError(path + ".value", "a non-negative percentage");
+   return {
++    currency,
+     code: parseNonEmptyString(source.code, path + ".code"),
+     name: parseNonEmptyString(source.name, path + ".name"),
+     description: parseString(source.description, path + ".description"),
+     type: source.type,
+-    value: nonNegative(source.value, path + ".value"),
+-    max_discount_amount: nullableAmount(source.max_discount_amount, path + ".max_discount_amount"),
+-    min_order_amount: nullableAmount(source.min_order_amount, path + ".min_order_amount"),
++    value: source.type === "fixed" ? amount(couponValue, path + ".value", currency) : couponValue as string,
++    max_discount_amount: nullableAmount(source.max_discount_amount, path + ".max_discount_amount", currency),
++    min_order_amount: nullableAmount(source.min_order_amount, path + ".min_order_amount", currency),
+     ends_at: endsAt,
+     estimated_discount: estimated,
+   };
+diff --git a/src/features/offers/components/coupon-card.tsx b/src/features/offers/components/coupon-card.tsx
+index 2b7a800..ef3d9b2 100644
+--- a/src/features/offers/components/coupon-card.tsx
++++ b/src/features/offers/components/coupon-card.tsx
+@@ -1,4 +1,3 @@
+-import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
+ import type { ReactNode } from "react";
+ import type { Locale } from "next-intl";
+ import { getTranslations } from "next-intl/server";
+@@ -18,14 +17,12 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
+     namespace: "Common.offersPage",
+   });
+ 
+-  const currency = storeDirectoryEnabled ? (await resolveStoreContext(locale)).store?.currency : "SAR";
+-  if (!currency) throw new Error("Store currency is unavailable.");
+   const moneyFormatter = new Intl.NumberFormat(locale, {
+     style: "currency",
+-    currency,
++    currency: coupon.currency.code,
+     currencyDisplay: "narrowSymbol",
+-    minimumFractionDigits: 0,
+-    maximumFractionDigits: 2,
++    minimumFractionDigits: coupon.currency.decimals,
++    maximumFractionDigits: coupon.currency.decimals,
+   });
+ 
+   const percentFormatter = new Intl.NumberFormat(locale, {
+@@ -43,8 +40,8 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
+ 
+   const discountValue =
+     coupon.type === "percent"
+-      ? percentFormatter.format(coupon.value / 100)
+-      : moneyFormatter.format(coupon.value);
++      ? percentFormatter.format(Number(coupon.value) / 100)
++      : moneyFormatter.format(coupon.value as `${number}`);
+ 
+   const hasConditions = coupon.minOrderAmount !== null || expiry !== null;
+ 
+@@ -108,7 +105,7 @@ export async function CouponCard({ coupon, locale, action }: CouponCardProps) {
+                 <dt className="text-gray-600">{t("minimumOrder")}</dt>
+ 
+                 <dd className="font-medium text-foreground">
+-                  {moneyFormatter.format(coupon.minOrderAmount)}
++                  {moneyFormatter.format(coupon.minOrderAmount as `${number}`)}
+                 </dd>
+               </div>
+             ) : null}
+diff --git a/src/features/offers/types/offers.types.ts b/src/features/offers/types/offers.types.ts
+index fc9b3ac..e13c33c 100644
+--- a/src/features/offers/types/offers.types.ts
++++ b/src/features/offers/types/offers.types.ts
+@@ -1,13 +1,15 @@
+ import type { PaginatedListingProducts } from "@/features/products/types/product-listing.types";
++import type { CurrencyDto } from "@/lib/api/currency-dto";
+ 
+ export type Coupon = {
++  currency: CurrencyDto;
+   code: string;
+   name: string;
+   description: string;
+   type: "percent" | "fixed";
+-  value: number;
+-  maxDiscountAmount: number | null;
+-  minOrderAmount: number | null;
++  value: string;
++  maxDiscountAmount: string | null;
++  minOrderAmount: string | null;
+   endsAt: string | null;
+ };
+ 
+diff --git a/src/features/orders/api/orders-api.server.ts b/src/features/orders/api/orders-api.server.ts
+index aed27d3..f00aed6 100644
+--- a/src/features/orders/api/orders-api.server.ts
++++ b/src/features/orders/api/orders-api.server.ts
+@@ -17,27 +17,23 @@ export async function getOrdersPageDto(
+   customerStatuses?: readonly OrderCustomerStatus[],
+   country?: string,
+ ) {
++  void country;
+   const payload = await serverApi.request<unknown>({ locale,
+     path: "/orders",
+     headers: {
+       Authorization: `Bearer ${accessToken}`,
+       "Accept-Language": locale,
+     },
+-    query: { ...buildOrdersListQuery(page, customerStatuses), ...(country ? { country_code: country } : {}) },
++    query: buildOrdersListQuery(page, customerStatuses),
+   });
+ 
+   return parseOrdersPageResponse(payload);
+ }
+ 
+-export async function getOrderCountriesDto(locale: Locale, accessToken: string) {
+-  const response = await serverApi.request<{ success: boolean; data: unknown[] }>({ locale, path: "/orders/countries", headers: { Authorization: `Bearer ${accessToken}` } });
+-  if (response.success !== true || !Array.isArray(response.data)) throw new Error("Invalid order countries.");
+-  return response.data.map(value => {
+-    if (!value || typeof value !== "object") throw new Error("Invalid order country.");
+-    const row = value as Record<string, unknown>;
+-    if (typeof row.code !== "string" || !/^[A-Z]{2}$/.test(row.code) || typeof row.name !== "string" || typeof row.count !== "number" || !Number.isSafeInteger(row.count) || row.count < 1) throw new Error("Invalid order country.");
+-    return { code: row.code, name: row.name, count: row.count };
+-  });
++export async function getOrderCountriesDto(locale: Locale, accessToken: string): Promise<{code: string; name: string; count: number}[]> {
++  void locale;
++  void accessToken;
++  return [];
+ }
+ 
+ export async function getOrderDetailsDto(
+diff --git a/src/features/orders/api/parse-orders-dto.ts b/src/features/orders/api/parse-orders-dto.ts
+index 6515c7b..e315a7a 100644
+--- a/src/features/orders/api/parse-orders-dto.ts
++++ b/src/features/orders/api/parse-orders-dto.ts
+@@ -1,4 +1,5 @@
+ import { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
+ import type {
+   OrderDetailsDto,
+   OrderLoyaltyDto,
+@@ -344,10 +345,9 @@ function parseDetails(
+               ),
+             },
+       total: moneyString(money.total, `${path}.money.total`),
+-      currency: parseNonEmptyString(
+-        money.currency,
+-        `${path}.money.currency`,
+-      ).trim(),
++      currency: source.currency === undefined
++        ? parseNonEmptyString(money.currency, `${path}.money.currency`).trim()
++        : parseCurrencyDto(source.currency, `${path}.currency`).code,
+     },
+     payment: {
+       method:
+@@ -422,7 +422,7 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
+       `${path}.status_label`,
+     ).trim(),
+     total: moneyString(source.total, `${path}.total`),
+-    currency: parseNonEmptyString(source.currency, `${path}.currency`).trim(),
++    currency: parseCurrencyDto(source.currency, `${path}.currency`).code,
+     items_count: nonNegativeInteger(source.items_count, `${path}.items_count`),
+     first_item: {
+       name: parseString(firstItem.name, `${path}.first_item.name`),
+diff --git a/src/features/orders/components/order-details-view.tsx b/src/features/orders/components/order-details-view.tsx
+index 2bf5a12..cd5b9c3 100644
+--- a/src/features/orders/components/order-details-view.tsx
++++ b/src/features/orders/components/order-details-view.tsx
+@@ -17,7 +17,6 @@ import {
+ import type { OrderDetails } from "@/features/orders/types/order.types";
+ import type { OrderProductReviewCopy } from "@/features/reviews/components/order-product-review-action";
+ import { Link } from "@/i18n/navigation";
+-import { getStoreRoute } from "@/i18n/routing";
+ 
+ export type OrderDetailsCopy = OrderDetailsContentCopy & Readonly<{
+   backToOrders: string;
+@@ -50,11 +49,10 @@ export function OrderDetailsView({
+   returnHistory,
+   returnEntry,
+ }: OrderDetailsViewProps) {
+-  const supportsOrderActions = (order.countryCode ?? "SA") === getStoreRoute(locale).country;
+-  const showReturnAction = returnEntry === undefined && supportsOrderActions && canCreateOrderReturn(order);
++  const showReturnAction = returnEntry === undefined && canCreateOrderReturn(order);
+   const showReturnHistory =
+-    supportsOrderActions && (returnEntry !== undefined || (isCompletedCustomerOrder(order) && !showReturnAction));
+-  const canCancel = supportsOrderActions && order.capabilities.canCancel;
++    returnEntry !== undefined || (isCompletedCustomerOrder(order) && !showReturnAction);
++  const canCancel = order.capabilities.canCancel;
+   const showActions = canCancel || showReturnAction || returnEntry !== undefined;
+ 
+   return (
+@@ -101,7 +99,7 @@ export function OrderDetailsView({
+         order={order}
+         returnHistory={showReturnHistory ? returnHistory : null}
+         productReviewCopy={
+-          supportsOrderActions && order.status.trim().toLowerCase() === "delivered"
++          order.status.trim().toLowerCase() === "delivered"
+             ? copy.productReview
+             : undefined
+         }
+diff --git a/src/features/products/api/parse-product-dto.ts b/src/features/products/api/parse-product-dto.ts
+index 83bcf9f..b190b0b 100644
+--- a/src/features/products/api/parse-product-dto.ts
++++ b/src/features/products/api/parse-product-dto.ts
+@@ -11,7 +11,7 @@ import type {
+ } from "@/features/products/api/product-dto";
+ import { createRuntimeValidators } from "@/lib/api/runtime-validation";
+ import { parseVariantAttributes, VariantAttributesContractError } from "@/lib/variant-attributes";
+-import { isCatalogueCurrency } from "@/features/products/utils/catalogue-money";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
+ export class ProductContractError extends Error {
+   constructor(path: string, expected: string) {
+     super(`Invalid Product API payload at "${path}": expected ${expected}.`);
+@@ -97,7 +97,7 @@ function parseImages(value: unknown, path: string): readonly ProductImageDto[] {
+ 
+ function parseVariant(value: unknown, path: string, scoped: boolean): ProductVariantDto {
+   const source = parseRecord(value, path);
+-  if (scoped && (source.is_sellable !== true || source.effective_price_incl_vat == null)) {
++  if (scoped && (source.is_sellable === false || source.effective_price_incl_vat == null)) {
+     throw new ProductContractError(path, "a sellable country variant with authoritative pricing");
+   }
+   return {
+@@ -114,7 +114,7 @@ function parseVariant(value: unknown, path: string, scoped: boolean): ProductVar
+       `${path}.effective_price_incl_vat`,
+     ),
+     discounted_price: nullableDecimalString(
+-      scoped ? null : source.discounted_price,
++      source.discounted_price,
+       `${path}.discounted_price`,
+     ),
+     discounted_price_incl_vat: nullableDecimalString(
+@@ -216,17 +216,14 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
+   const source = parseRecord(value, path);
+   const id = positiveInteger(source.id, `${path}.id`);
+   const slug = parseString(source.slug, `${path}.slug`);
+-  const scoped = source.country_code !== undefined;
++  const scoped = source.currency !== undefined;
+   let countryFields = {};
+   if (scoped) {
+-    if (typeof source.country_code !== "string" || !/^[A-Z]{2}$/.test(source.country_code) || !isCatalogueCurrency(source.currency)) {
+-      throw new ProductContractError(path, "country code and supported currency");
+-    }
+-    const vatRate = parseNullableNumber(source.vat_rate, `${path}.vat_rate`);
++    const currency = parseCurrencyDto(source.currency, `${path}.currency`);
++    const vatRate = source.vat_rate === undefined ? null : parseNullableNumber(source.vat_rate, `${path}.vat_rate`);
+     if (vatRate !== null && vatRate < 0) throw new ProductContractError(path, "non-negative VAT rate");
+     countryFields = {
+-      country_code: source.country_code,
+-      currency: source.currency,
++      currency: currency.code,
+       vat_rate: vatRate,
+       available_countries: Array.isArray(source.available_countries)
+         ? source.available_countries.filter((code): code is string => typeof code === "string" && /^[A-Z]{2}$/.test(code))
+@@ -312,7 +309,7 @@ function parseCatalogueRows(value: unknown, scoped: boolean): ProductDto[] {
+   return parseArray(value, "response.data").flatMap((product, index) => {
+     try {
+       const parsed = parseProductDto(product, `response.data[${index}]`);
+-      return scoped && (!parsed.country_code || !parsed.variants.length) ? [] : [parsed];
++      return scoped && (!parsed.currency || !parsed.variants.length) ? [] : [parsed];
+     } catch (error) {
+       if (!scoped || !(error instanceof ProductContractError)) throw error;
+       console.error("[products:contract] omitted invalid catalogue row", { index });
+diff --git a/src/features/products/api/product-api.server.ts b/src/features/products/api/product-api.server.ts
+index ff17290..e01df45 100644
+--- a/src/features/products/api/product-api.server.ts
++++ b/src/features/products/api/product-api.server.ts
+@@ -18,7 +18,6 @@ import {
+   type ProductListQueryInput,
+ } from "@/features/products/api/product-api-query";
+ import { optionalAuthProductRead } from "@/features/products/api/optional-auth-product-read";
+-import { getStoreRoute } from "@/i18n/routing";
+ import type { ProductDto } from "./product-dto";
+ import { resolveStoreContext } from "@/features/location/api/store-directory";
+ 
+@@ -26,7 +25,7 @@ async function storeMatcher(locale: Locale) {
+   if (process.env.RAFAL_MULTI_COUNTRY !== "1") return () => true;
+   const { store } = await resolveStoreContext(locale);
+   return (product: ProductDto) => !!store &&
+-    product.country_code === getStoreRoute(locale).country && product.currency === store.currency;
++    product.currency === store.currency;
+ }
+ 
+ export type GetProductsRequest = ProductListQueryInput & {
+@@ -89,7 +88,7 @@ export async function getProductBySlugDto({
+   });
+ 
+   const response = parseProductDetailsResponse(payload);
+-  if (!(await storeMatcher(locale))(response.data) || (response.data.country_code && !response.data.variants.length)) {
++  if (!(await storeMatcher(locale))(response.data) || !response.data.variants.length) {
+     // Only an explicit backend unavailability response establishes country
+     // eligibility. A mismatched or malformed successful projection is a
+     // contract failure, not evidence that the product is disabled here.
+diff --git a/src/features/products/api/product-mappers.ts b/src/features/products/api/product-mappers.ts
+index f9d9aac..7aa6b15 100644
+--- a/src/features/products/api/product-mappers.ts
++++ b/src/features/products/api/product-mappers.ts
+@@ -204,8 +204,9 @@ export function mapProductDtoToProductDetails(
+     id: String(product.id),
+     slug: product.slug,
+     name: product.name,
+-    ...(product.country_code && { countryCode: product.country_code, currency: product.currency, vatRate: product.vat_rate,
+-      availableCountries: product.available_countries }),
++    ...(product.country_code && { countryCode: product.country_code }),
++    ...(product.currency && { currency: product.currency }),
++    ...(product.vat_rate !== undefined && { vatRate: product.vat_rate }),
+     description: { html: product.description ?? "" },
+     maxCartItemQuantity: product.max_cart_item_quantity ?? undefined,
+     isWishlisted: product.is_wishlist,
+diff --git a/src/features/products/server/product-boundary.ts b/src/features/products/server/product-boundary.ts
+index a251d42..70d7a59 100644
+--- a/src/features/products/server/product-boundary.ts
++++ b/src/features/products/server/product-boundary.ts
+@@ -10,7 +10,7 @@ import { mapProductDetailsResponse } from "@/features/products/api/product-mappe
+ import type { ProductDetails } from "@/features/products/types/product-details.types";
+ import { ApiError } from "@/lib/api/api-error";
+ 
+-export type UnavailableProduct = { unavailable: true; inCountry?: boolean };
++export type UnavailableProduct = { unavailable: true };
+ 
+ function unavailableProduct(slug: string, reason: string): UnavailableProduct {
+   console.error("[products:contract] product unavailable", { productSlug: slug, reason });
+@@ -68,7 +68,6 @@ export const getProductDetailsBySlug = cache(async function getProductDetailsByS
+       return unavailableProduct(slug, "invalid-product-contract");
+     }
+     if (error instanceof ApiError && error.status === 404) {
+-      if (error.code === "product-unavailable-in-country") return { unavailable: true, inCountry: true };
+       return null;
+     }
+ 
+diff --git a/src/features/settings/api/public-settings-api.server.ts b/src/features/settings/api/public-settings-api.server.ts
+index d1da6f3..4b73568 100644
+--- a/src/features/settings/api/public-settings-api.server.ts
++++ b/src/features/settings/api/public-settings-api.server.ts
+@@ -4,6 +4,7 @@ import type { Locale } from "next-intl";
+ import type { PublicSettings } from "@/features/settings/types/public-settings.types";
+ import { serverApi } from "@/lib/api/server-api";
+ import type { CountryCode } from "@/i18n/routing";
++import { parseCurrencyDto } from "@/lib/api/currency-dto";
+ 
+ function record(value: unknown, field: string): Record<string, unknown> {
+   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Invalid Public Settings API payload at "${field}".`);
+@@ -17,7 +18,7 @@ function nullableNonNegativeNumber(
+   value: unknown,
+   field: string,
+ ): number | null {
+-  return value === null ? null : nonNegativeNumber(value, field);
++  return value === null ? null : nonNegativeNumber(typeof value === "string" ? Number(value) : value, field);
+ }
+ function positiveInteger(value: unknown, field: string): number {
+   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) throw new Error(`Invalid Public Settings API payload at "${field}".`);
+@@ -39,6 +40,9 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
+   }
+   string(response.message, "response.message");
+   const data = record(response.data, "response.data");
++  if (data.country !== (country ?? (locale.endsWith("AE") ? "AE" : "SA"))) {
++    throw new Error("Public settings country does not match the selected store.");
++  }
+   return {
+     ...(typeof data.contact_email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact_email) ? { contactEmail: data.contact_email } : {}),
+     ...(typeof data.contact_phone === "string" && /^\+[1-9]\d{7,14}$/.test(data.contact_phone) ? { contactPhone: data.contact_phone } : {}),
+@@ -49,10 +53,10 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
+       "data.free_shipping_threshold",
+     ),
+     giftWrapEnabled: boolean(data.gift_wrap_enabled, "data.gift_wrap_enabled"),
+-    giftWrapFee: nonNegativeNumber(data.gift_wrap_fee, "data.gift_wrap_fee"),
++    giftWrapFee: nonNegativeNumber(typeof data.gift_wrap_fee === "string" ? Number(data.gift_wrap_fee) : data.gift_wrap_fee, "data.gift_wrap_fee"),
+     maxAddressesPerUser: positiveInteger(data.max_addresses_per_user, "data.max_addresses_per_user"),
+     maxCartItemQuantity: positiveInteger(data.max_cart_item_quantity, "data.max_cart_item_quantity"),
+     otpResendCooldownSeconds: nonNegativeNumber(data.otp_resend_cooldown_seconds, "data.otp_resend_cooldown_seconds"),
+-    currency: string(data.currency, "data.currency"),
++    currency: parseCurrencyDto(data.currency, "data.currency").code,
+   };
+ }
+diff --git a/src/features/wishlist/api/wishlist-api.server.ts b/src/features/wishlist/api/wishlist-api.server.ts
+index b3a0ce1..6a437b1 100644
+--- a/src/features/wishlist/api/wishlist-api.server.ts
++++ b/src/features/wishlist/api/wishlist-api.server.ts
+@@ -14,7 +14,6 @@ import type {
+ } from "@/features/wishlist/api/wishlist-dto";
+ import { WISHLIST_PAGE_SIZE } from "@/features/wishlist/types/wishlist.types";
+ import { serverApi } from "@/lib/api/server-api";
+-import { getStoreRoute } from "@/i18n/routing";
+ import { resolveStoreContext } from "@/features/location/api/store-directory";
+ 
+ const wishlistEndpoint = "/wishlist";
+@@ -42,7 +41,7 @@ export async function getWishlistPageDto(
+   const response = parseWishlistPageResponse(payload);
+   if (process.env.RAFAL_MULTI_COUNTRY === "1") {
+     const { store } = await resolveStoreContext(locale);
+-    if (!store || response.data.some(product => product.country_code !== getStoreRoute(locale).country || product.currency !== store.currency)) {
++    if (!store || response.data.some(product => product.currency !== store.currency)) {
+       throw new Error("Wishlist country projection is unavailable.");
+     }
+   }
+diff --git a/src/lib/api/backend-request.ts b/src/lib/api/backend-request.ts
+index 4dea206..85c5ec2 100644
+--- a/src/lib/api/backend-request.ts
++++ b/src/lib/api/backend-request.ts
+@@ -24,26 +24,16 @@ export function backendRequest<TBody>(
+   const headers = new Headers(request.headers);
+   const path = request.path.replace(/^\/+/, "");
+   const read = !request.method || request.method === "GET";
+-  const foundation = read && (/^(?:regions|countries(?:\/[A-Z]{2}\/cities)?)$/.test(path) || isCatalogueRead(path));
++  const foundation = read && (/^(?:regions(?:\/\d+\/cities)?|countries)$/.test(path) || isCatalogueRead(path));
+   const sharedIdentity = (read && path === "auth/me") || (request.method === "POST" &&
+     /^(?:auth\/phone\/otp\/(?:request|verify)|auth\/complete-profile)$/.test(path));
+-  // Blog and the authenticated inbox belong to the shared platform/account.
+-  const sharedRead = read && /^(?:blog(?:\/[^/]+)?|notifications)$/.test(path);
+-  const countryOperation = (request.method === "POST" && /^(?:contact-messages|products\/\d+\/reviews|orders\/RF-[A-Za-z0-9-]+\/(?:cancel|return-request))$/.test(path)) ||
+-    (read && /^orders\/RF-[A-Za-z0-9-]+\/return-request$/.test(path)) ||
+-    (request.method === "POST" && /^orders\/RF-[A-Za-z0-9-]+\/return-access-grants$/.test(path)) ||
+-    /^orders\/RF-[A-Za-z0-9-]+\/(?:return-context|returns(?:\/(?:quote|\d+(?:\/cancel)?))?|return-evidence(?:\/\d+(?:\/content)?)?)$/.test(path);
+-  const commerce = /^(?:cart(?:\/(?:items(?:\/\d+)?|gift|coupon|merge))?|addresses(?:\/\d+)?|wishlist(?:\/(?:\d+|count))?|locations\/resolve|checkout\/(?:quote|place|payment-methods|orders\/[^/]+\/verify)|orders(?:\/(?:countries|lookup|RF-[A-Za-z0-9-]+))?)$/.test(path);
+-  if (country && (country !== store.country || !foundation)) throw new Error("Invalid store request context.");
+-  if (store.country !== mainStoreCode &&
+-    ((!foundation && !sharedIdentity && !((commerce || sharedRead || countryOperation) && catalogueEnabled)) || (catalogueEnabled === false && isCatalogueRead(path)))) {
++  if (country && country !== store.country) throw new Error("Invalid store request context.");
++  if (store.country !== mainStoreCode && !catalogueEnabled && !foundation && !sharedIdentity) {
+     throw new ApiError({ status: 403, code: "store-feature-unavailable", message: "This feature is unavailable in the selected store." });
+   }
+   headers.set("Accept-Language", store.language);
+   headers.set("X-Locale", store.language);
+   headers.delete("X-Country-Code");
+-  if (country || (countryOperation && /\/(?:return-context|returns|return-evidence)/.test(path)) || ((commerce || countryOperation) && catalogueEnabled) || (read && (isCatalogueRead(path) || path === "regions") && (catalogueEnabled || store.country !== mainStoreCode))) {
+-    headers.set("X-Country-Code", country ?? store.country);
+-  }
+-  return { ...request, headers, ...(headers.has("X-Country-Code") && { cache: "no-store" }) };
++  headers.set("X-Country", store.country);
++  return { ...request, headers, cache: "no-store" };
+ }
+diff --git a/src/lib/api/client-api.ts b/src/lib/api/client-api.ts
+index a7b5e55..5c91e72 100644
+--- a/src/lib/api/client-api.ts
++++ b/src/lib/api/client-api.ts
+@@ -5,6 +5,7 @@ import { createHttpClient, type RequestConfig } from "./http-client";
+ import { backendRequest } from "./backend-request";
+ import type { Locale } from "next-intl";
+ import type { CountryCode } from "@/i18n/routing";
++import { assertActiveCountry } from "./active-country";
+ 
+ export function createClientApi(lang: Locale, country?: CountryCode) {
+   const transport = createHttpClient({
+@@ -12,7 +13,8 @@ export function createClientApi(lang: Locale, country?: CountryCode) {
+ 
+   });
+   return {
+-    request<TResponse, TBody = unknown>(request: RequestConfig<TBody>) {
++    async request<TResponse, TBody = unknown>(request: RequestConfig<TBody>) {
++      if (request.path.replace(/^\/+/, "") !== "countries") await assertActiveCountry(transport, lang);
+       return transport.request<TResponse, TBody>(backendRequest(lang, request, country));
+     },
+   };
+diff --git a/src/lib/api/server-api.ts b/src/lib/api/server-api.ts
+index 13fcedf..63167da 100644
+--- a/src/lib/api/server-api.ts
++++ b/src/lib/api/server-api.ts
+@@ -1,15 +1,35 @@
+ import { serverEnv } from "@/config/server-env";
+ import type { Locale } from "next-intl";
+-import type { CountryCode } from "@/i18n/routing";
++import { getStoreRoute, type CountryCode } from "@/i18n/routing";
+ import { backendRequest } from "./backend-request";
+ import { createHttpClient, type RequestConfig } from "./http-client";
++import { ApiError } from "./api-error";
++import { cache } from "react";
+ 
+ const transport = createHttpClient({
+   baseUrl: serverEnv.apiBaseUrl,
+ });
+ 
++const readCountries = cache((locale: Locale) => transport.request<{ success: boolean; data: unknown[] }>(
++  backendRequest(locale, { path: "/countries", cache: "no-store", retry: false }),
++));
++
++const activeCountryForRequest = cache(async (locale: Locale) => {
++  const country = getStoreRoute(locale).country;
++  if (country === "SA") return;
++  const response = await readCountries(locale);
++  if (!response.success || !Array.isArray(response.data) || !response.data.some(row =>
++    !!row && typeof row === "object" && (row as Record<string, unknown>).code === country)) {
++    throw new ApiError({ status: 403, code: "store-unavailable", message: "The selected store is unavailable." });
++  }
++});
++
+ export const serverApi = {
+-  request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
++  async request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
++    if (request.path.replace(/^\/+/, "") === "countries" && (!request.method || request.method === "GET")) {
++      return readCountries(locale) as Promise<TResponse>;
++    }
++    if (request.path.replace(/^\/+/, "") !== "countries") await activeCountryForRequest(locale);
+     const config = backendRequest(locale, request, country, process.env.RAFAL_MULTI_COUNTRY === "1");
+     const safeHeaders = new Headers(config.headers);
+     if (process.env.NODE_ENV !== "development" || process.env.RAFAL_RETURN_GUEST_FIXTURE !== "1" ||
+diff --git a/src/lib/catalogue-scope.ts b/src/lib/catalogue-scope.ts
+index fa9d191..0601f63 100644
+--- a/src/lib/catalogue-scope.ts
++++ b/src/lib/catalogue-scope.ts
+@@ -1,6 +1,6 @@
+ export function isCatalogueRoute(path: string) {
+   if (/^\/(?:account\/)?orders\/RF-[A-Za-z0-9-]+\/returns\/(?:new|[1-9]\d*\/submitted)\/?$/.test(path)) return true;
+-  if (/^\/(?:blog(?:\/[^/]+)?|about(?:-us)?|contact|offers|notifications|account\/settings)\/?$/.test(path)) return true;
++  if (/^\/(?:blog(?:\/[^/]+)?|about(?:-us)?|contact|offers|notifications|account\/(?:settings|loyalty)|affiliate(?:\/(?:login|dashboard|orders|code|payouts|terms|change-password))?|affiliate-program)\/?$/.test(path)) return true;
+   if (/^\/(?:cart|checkout(?:\/payment-result)?|account\/(?:profile|addresses|wishlist|orders(?:\/RF-[A-Za-z0-9-]+)?)|orders\/RF-[A-Za-z0-9-]+\/(?:confirmation|verify))\/?$/.test(path)) return true;
+   return path === "" || /^\/(?:login(?:\/verify)?|register|auth\/cart-recovery)\/?$/.test(path) || /^\/(?:search\/?|(?:privacy|terms|returns|shipping)\/?|(?:products|categories)(?:\/[^/]+)?\/?)$/.test(path);
+ }
+diff --git a/src/messages/ar/common.json b/src/messages/ar/common.json
+index 25a2bca..ead6dda 100644
+--- a/src/messages/ar/common.json
++++ b/src/messages/ar/common.json
+@@ -7,7 +7,8 @@
+     "suggested": "اقترحنا {country} حسب موقع اتصالك بالإنترنت، ويمكنك تغييرها.",
+     "confirm": "تأكيد",
+     "switchTitle": "الانتقال إلى متجر {country}",
+-    "switchDescription": "سيتم الانتقال إلى متجر {country}. سلتك في متجر {currentCountry} ستبقى محفوظة.",
++    "switchDescription": "سيتم الانتقال إلى متجر {country}. إذا كانت سلتك في متجر {currentCountry} تحتوي على منتجات، فسيتم إفراغها.",
++    "guestCartDiscarded": "كانت سلة الضيف في بلد آخر، لذا لم تُدمج مع سلتك.",
+     "switch": "انتقال",
+     "cancel": "إلغاء",
+     "error": "تعذر تحميل خيارات التوصيل أو حفظها. أعد المحاولة.",
+diff --git a/src/messages/en/common.json b/src/messages/en/common.json
+index 913a918..7e2d672 100644
+--- a/src/messages/en/common.json
++++ b/src/messages/en/common.json
+@@ -7,7 +7,8 @@
+     "suggested": "We suggested {country} based on your internet connection. You can change it.",
+     "confirm": "Confirm",
+     "switchTitle": "Switch to the {country} store",
+-    "switchDescription": "You’ll switch to the {country} store. Your cart in the {currentCountry} store will stay saved.",
++    "switchDescription": "You’ll switch to the {country} store. If your cart in the {currentCountry} store contains items, they will be cleared.",
++    "guestCartDiscarded": "Your guest cart belonged to another country and could not be merged.",
+     "switch": "Switch",
+     "cancel": "Cancel",
+     "error": "We couldn’t load or save your delivery options. Try again.",
+diff --git a/tests/affiliate-application.test.mjs b/tests/affiliate-application.test.mjs
+index 5c86231..add339f 100644
+--- a/tests/affiliate-application.test.mjs
++++ b/tests/affiliate-application.test.mjs
+@@ -67,13 +67,13 @@ function actionHarness() {
+   });
+   const { ApiError } = load("src/lib/api/api-error");
+   const action = load("src/features/affiliate-program/actions/apply-to-programme").applyToProgramme;
+-  return { state, ApiError, apply: (value, locale, terms = programme.termsPage) => action(value, locale, terms) };
++  return { state, ApiError, apply: (value, locale, terms = programme.termsPage) => action(value, `${locale}-SA`, terms) };
+ }
+ test("success submits once with server identity and invalidates the Join route", async () => {
+   const { state, apply } = actionHarness();
+   const result = await apply({ ...valid, name: "forged" }, "ar");
+   assert.equal(result.kind, "success"); assert.equal(result.message, "Application received"); assert.equal(result.programme.myApplication.status, "pending");
+-  assert.deepEqual(plain(state.posts), [["ar", "synthetic", valid]]); assert.deepEqual(state.invalidations, ["/ar/affiliate-program"]);
++  assert.deepEqual(plain(state.posts), [["ar-SA", "synthetic", valid]]); assert.deepEqual(state.invalidations, ["/ar-SA/affiliate-program"]);
+ });
+ test("guest, expired session, closed, existing application and missing terms never POST", async () => {
+   for (const [patch, kind] of [[{ token: null }, "unauthorized"], [{ user: null }, "unauthorized"], [{ programme: { ...programme, accepting: false } }, "closed"], [{ programme: { ...programme, myApplication: application("pending") } }, "conflict"], [{ terms: null }, "termsUnavailable"]]) {
+diff --git a/tests/checkout-payment-contract.test.mjs b/tests/checkout-payment-contract.test.mjs
+index 67138b9..ccef936 100644
+--- a/tests/checkout-payment-contract.test.mjs
++++ b/tests/checkout-payment-contract.test.mjs
+@@ -1,4 +1,4 @@
+-import assert from "node:assert/strict";
++﻿import assert from "node:assert/strict";
+ import { readFileSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import path from "node:path";
+@@ -114,11 +114,11 @@ for (const method of ["apple_pay", "tap", "tabby"]) {
+ }
+ const hostedRequest = (method = "card") => new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
+   method: "POST", headers: { "Content-Type": "application/json" },
+-  body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" }, paymentMethod: method }),
++  body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" }, paymentMethod: method }),
+ });
+ 
+ test("Guest supported methods retain identity through private input and serializer boundaries", () => {
+-  const input = { destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } }, shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "+966501234567" } };
++  const input = { destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "+966501234567" } };
+   const parseInput = h.load("src/features/checkout/server/parse-checkout-place-request").parseCheckoutPlaceRequest;
+   const serialize = h.load("src/features/checkout/api/checkout-place-serializer").serializeCheckoutPlaceRequest;
+   assert.equal(serialize(parseInput(input)).payment_method, "card");
+@@ -142,7 +142,7 @@ for (const method of ["card", "apple_pay", "tap", "tabby"]) {
+     const response = await server.load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
+       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+         destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "+966501234567", cityId: 1, district: "Test", streetDetails: "Test" } },
+-        shippingMethodId: 1, buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" }, paymentMethod: method,
++        shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" }, paymentMethod: method,
+       }),
+     }));
+     assert.equal(response.status, 200);
+@@ -382,7 +382,7 @@ test("paid requires matching confirmed order and populated paid timestamp; OTP f
+ test("actual server Place compatibility boundary rejects pending and returns established OTP", async () => {
+   const server = harness();
+   const { placeCheckout } = server.load("src/features/checkout/api/checkout-api.server");
+-  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" } };
++  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" } };
+   const identity = { kind: "authenticated", bearerToken: "synthetic" };
+   server.state.payload = fixture("pending");
+   await assert.rejects(placeCheckout(identity, "en-SA", request), /submitted payment method/);
+@@ -398,7 +398,7 @@ test("private route does not expose a new pending branch or delete the Guest coo
+     method: "POST", headers: { "Content-Type": "application/json" },
+     body: JSON.stringify({
+       destination: { kind: "one-time-address", address: { recipientName: "Test", recipientPhone: "0501234567", cityId: 1, district: "Test", streetDetails: "Test" } },
+-      shippingMethodId: 1,
++      shippingMethodId: 1, expectedTotal: "100.00",
+       buyer: { kind: "guest", name: "Test", email: "qa@example.invalid", phone: "0501234567" },
+     }),
+   });
+diff --git a/tests/country-feature-completion.test.mjs b/tests/country-feature-completion.test.mjs
+index f56ec67..9a26868 100644
+--- a/tests/country-feature-completion.test.mjs
++++ b/tests/country-feature-completion.test.mjs
+@@ -20,25 +20,26 @@ function load(name) {
+ }
+ const { backendRequest } = load("src/lib/api/backend-request");
+ const { isCatalogueRoute } = load("src/lib/catalogue-scope");
+-test("completed country routes open while loyalty, affiliate and deletion remain closed", () => {
+-  for (const route of ["/blog", "/blog/gifts", "/about-us", "/about", "/contact", "/offers", "/notifications", "/account/settings"]) assert.equal(isCatalogueRoute(route), true, route);
+-  for (const route of ["/account/loyalty", "/affiliate", "/account/delete"]) assert.equal(isCatalogueRoute(route), false, route);
++test("approved country routes open while deletion remains closed", () => {
++  for (const route of ["/blog", "/blog/gifts", "/about-us", "/about", "/contact", "/offers", "/notifications", "/account/settings", "/account/loyalty", "/affiliate"]) assert.equal(isCatalogueRoute(route), true, route);
++  for (const route of ["/account/delete"]) assert.equal(isCatalogueRoute(route), false, route);
+ });
+-test("shared Blog and inbox are language-aware without a country identity", () => {
++test("Blog and inbox requests retain the selected country", () => {
+   for (const locale of ["ar-SA", "en-SA", "ar-AE", "en-AE"]) for (const path of ["/blog", "/blog/gifts", "/notifications"]) {
+     const request = backendRequest(locale, { path, headers: { "X-Country-Code": "ZZ" } }, undefined, true);
+     assert.equal(request.headers.get("Accept-Language"), locale.slice(0, 2));
+     assert.equal(request.headers.has("X-Country-Code"), false);
++    assert.equal(request.headers.get("X-Country"), locale.slice(-2));
+   }
+ });
+ test("country content and order operations preserve the active country and no-store", () => {
+   for (const country of ["SA", "AE"]) for (const [path, method] of [["/offers", "GET"], ["/about-us", "GET"], ["/contact-messages", "POST"], ["/orders/RF-100/cancel", "POST"], ["/orders/RF-100/return-request", "GET"], ["/orders/RF-100/return-request", "POST"], ["/products/1/reviews", "POST"]]) {
+     const request = backendRequest(`en-${country}`, { path, method }, undefined, true);
+-    assert.equal(request.headers.get("X-Country-Code"), country);
++    assert.equal(request.headers.get("X-Country"), country);
+     assert.equal(request.cache, "no-store");
+   }
+-  for (const path of ["/account/delete", "/orders/RF-100/reorder", "/loyalty", "/affiliate", "/notifications/read"]) assert.throws(() => backendRequest("en-AE", { path, method: "POST" }, undefined, true));
+-  assert.throws(() => backendRequest("en-AE", { path: "/offers" }, undefined, false));
++  for (const path of ["/loyalty", "/affiliate/dashboard"]) assert.equal(backendRequest("en-AE", { path }, undefined, true).headers.get("X-Country"), "AE");
++  assert.throws(() => backendRequest("en-AE", { path: "/cart" }, undefined, false));
+ });
+ const { parseAddressSuggestion, parseCityViewport } = load("src/features/addresses/api/address-geocoding.client");
+ test("UAE map suggestions and viewports require UAE administrative evidence", () => {
+diff --git a/tests/loyalty-summary.test.mjs b/tests/loyalty-summary.test.mjs
+index 4fbcf42..4cdc412 100644
+--- a/tests/loyalty-summary.test.mjs
++++ b/tests/loyalty-summary.test.mjs
+@@ -1,4 +1,4 @@
+-import assert from "node:assert/strict";
++﻿import assert from "node:assert/strict";
+ import { readFileSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import test from "node:test";
+@@ -19,8 +19,8 @@ function load(path, stubs = {}) {
+   );
+   return loaded.exports;
+ }
+-const fixture = name => JSON.parse(readFileSync(new URL(`../src/docs/reference/loyalty/fixtures/loyalty-${name}.json`, import.meta.url), "utf8"));
+-const parser = load("src/features/loyalty/api/parse-loyalty-summary.ts");
++const fixture = name => { const payload = JSON.parse(readFileSync(new URL(`../src/docs/reference/loyalty/fixtures/loyalty-${name}.json`, import.meta.url), "utf8")); payload.data.value = payload.data.value_sar; delete payload.data.value_sar; payload.data.currency = { code: "SAR", symbol: "SAR", decimals: 2 }; payload.data.country_code = "SA"; return payload; };
++const parser = load("src/features/loyalty/api/parse-loyalty-summary.ts", { "@/lib/api/currency-dto": { parseCurrencyDto: value => value } });
+ const parse = parser.parseLoyaltySummary;
+ const translator = locale => createTranslator({ locale, namespace: "loyalty", messages: JSON.parse(readFileSync(new URL(`../src/messages/${locale}/account.json`, import.meta.url), "utf8")) });
+ const summaryModule = load("src/features/loyalty/components/loyalty-summary.tsx", {
+@@ -35,7 +35,7 @@ test("all supplied summary lifecycle fixtures retain backend money, points and n
+   for (const name of ["before_order", "confirmed", "processing", "shipped", "delivered", "returned"]) {
+     const payload = fixture(name), summary = parse(payload);
+     assert.equal(summary.available, payload.data.available);
+-    assert.equal(summary.valueSar, payload.data.value_sar);
++    assert.equal(summary.value, payload.data.value);
+     assert.equal(summary.pending, payload.data.pending);
+     assert.equal(summary.pendingAvailableOn, payload.data.pending_available_on);
+     assert.equal(summary.isPaused, payload.data.is_paused);
+@@ -43,8 +43,8 @@ test("all supplied summary lifecycle fixtures retain backend money, points and n
+ });
+ 
+ test("failed envelopes and missing/malformed consumed fields never become zero", () => {
+-  for (const mutate of [p => { p.success = false; }, p => { delete p.data.value_sar; },
+-    p => { p.data.value_sar = null; }, p => { p.data.value_sar = ""; }, p => { p.data.value_sar = "NaN"; },
++  for (const mutate of [p => { p.success = false; }, p => { delete p.data.value; },
++    p => { p.data.value = null; }, p => { p.data.value = ""; }, p => { p.data.value = "NaN"; },
+     p => { p.data.available = "100"; }, p => { delete p.data.pending; }, p => { p.data.is_paused = "false"; },
+     p => { p.data.pending_available_on = "invalid"; }, p => { delete p.data.how_it_works.redeem_amount; },
+     p => { p.data.expiring_soon = { points: 1 }; }]) {
+@@ -56,7 +56,7 @@ test("failed envelopes and missing/malformed consumed fields never become zero",
+ test("real zero balance, pending date, expiry and SAR value render in AR/EN", async () => {
+   for (const locale of ["ar", "en"]) {
+     const t = translator(locale), number = new Intl.NumberFormat(locale);
+-    const empty = fixture("before_order"); empty.data.available = 0; empty.data.value_sar = "0.00";
++    const empty = fixture("before_order"); empty.data.available = 0; empty.data.value = "0.00";
+     assert.ok((await render(empty, locale)).includes(`<bdi>${number.format(0)}</bdi>`));
+     const payload = fixture("delivered");
+     // Synthetic expiry edge case using the supplied timestamp shape.
+@@ -66,7 +66,7 @@ test("real zero balance, pending date, expiry and SAR value render in AR/EN", as
+     assert.ok(html.includes('dateTime="2026-11-29T14:12:51+03:00"'));
+     assert.ok(html.includes('dateTime="2026-11-21T21:29:08+03:00"'));
+     assert.ok(html.includes(t("balance.description")));
+-    const funded = fixture("before_order"); funded.data.value_sar = "17.25";
++    const funded = fixture("before_order"); funded.data.value = "17.25";
+     const formatted = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(17.25);
+     assert.ok((await render(funded, locale)).includes(formatted));
+     assert.ok(!(await render(fixture("confirmed"), locale)).includes("<time"));
+@@ -76,7 +76,7 @@ test("real zero balance, pending date, expiry and SAR value render in AR/EN", as
+ test("negative and paused flags retain actual balance; paused hides rules; both notices coexist", async () => {
+   for (const locale of ["ar", "en"]) {
+     const payload = fixture("before_order");
+-    payload.data.available = -20; payload.data.value_sar = "-1.00"; payload.data.is_negative = true;
++    payload.data.available = -20; payload.data.value = "-1.00"; payload.data.is_negative = true;
+     const t = translator(locale);
+     let html = await render(payload, locale);
+     assert.ok(html.includes(`<bdi>${new Intl.NumberFormat(locale).format(-20)}</bdi>`));
+@@ -109,9 +109,10 @@ test("server read keeps credentials server-side, uses one shared API request, an
+     "@/features/auth/server/auth-boundary": { requireUser: async (...args) => { calls.push(["auth", ...args]); if (failAuth) throw new Error("sign-in redirect"); } },
+     "@/features/auth/server/auth-session": { getAccessToken: async () => token },
+     "@/features/loyalty/api/parse-loyalty-summary": parser,
++    "@/i18n/routing": { getStoreRoute: () => ({ country: "SA" }) },
+     "@/lib/api/server-api": { serverApi: { request: async input => { calls.push(["request", input]); if (failRequest) throw new Error("upstream unavailable"); return fixture("before_order"); } } },
+   });
+-  assert.equal((await api.getLoyaltySummary("ar")).valueSar, "5.00");
++  assert.equal((await api.getLoyaltySummary("ar")).value, "5.00");
+   assert.deepEqual(calls, [["auth", "/account/loyalty", "ar"], ["request", { locale: "ar", path: "/loyalty", method: "GET", headers: { Authorization: "Bearer synthetic-token" } }]]);
+   calls.length = 0; token = null;
+   await assert.rejects(api.getLoyaltySummary("en"), /authenticated session/);

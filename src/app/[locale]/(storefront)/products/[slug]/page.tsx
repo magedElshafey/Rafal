@@ -35,9 +35,6 @@ import { RecommendationRowSkeleton } from "@/features/products/components/recomm
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
 import { getStoreLocale, getStoreRoute, mainStoreCode } from "@/i18n/routing";
 import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
-import { Link } from "@/i18n/navigation";
-import { buttonVariants } from "@/components/ui/button";
-import { InfoIcon } from "@/components/ui/icons";
 import type { VariantAvailabilityById } from "@/features/products/types/product-availability.types";
 import { sanitizeHtmlToText } from "@/lib/security/sanitize-html";
 
@@ -151,23 +148,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     ]);
   if (!product) notFound();
   if ("unavailable" in product) {
-    if (product.inCountry) {
-      const context = await resolveStoreContext(locale);
-      const country = context.store?.name[context.language] ?? context.country;
-      return <Container className="main-content-spacing space-y-12">
-        <Breadcrumbs label={t("breadcrumbs.label")} items={[
-          { label: t("breadcrumbs.home"), href: "/" }, { label: t("countryCatalogue.product") },
-        ]} />
-        <section className="flex flex-col items-center gap-4 py-12 text-center">
-          <span className="flex size-16 items-center justify-center rounded-full bg-gold-50"><InfoIcon size={24} /></span>
-          <h1 className="text-h3">{t("countryCatalogue.unavailable", { country })}</h1>
-          <p className="type-body text-gray-600">{t("countryCatalogue.browseDescription", { country })}</p>
-          <Link href="/products" className={buttonVariants()}>{t("countryCatalogue.browse", { country })}</Link>
-        </section>
-        <ProductRecommendationsSection slug={slug} productId="" locale={locale} cityId={cityId}
-          accountId={null} title={t("countryCatalogue.similar", { country })} />
-      </Container>;
-    }
     return (
       <Container className="main-content-spacing">
         <div role="alert" className="flex flex-col items-center rounded-lg border border-gray-200 bg-gray-50 p-6 text-center sm:p-8">

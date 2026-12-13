@@ -83,6 +83,7 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
     const response = await load("src/app/api/checkout/place/route").POST(new Request("https://store.example.invalid/api/checkout/place?locale=ar-SA", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 2,
+        expectedTotal: "2093.00",
         buyer: { kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" },
       }),
     }));
@@ -98,11 +99,11 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
   return { load, logs, state, run, runVerify };
 }
 
-test("real HTTP 409 preserves safe totals; 422 never receives the no-order recovery code", async () => {
+test("real HTTP 409 preserves safe totals without promising no order; 422 remains distinct", async () => {
   const conflict = harness("test", "conflict");
   const result = await conflict.run();
   assert.equal(result.status, 409);
-  assert.equal(result.body.code, "checkout-changed");
+  assert.equal(result.body.code, "checkout-conflict-uncertain");
   assert.equal(result.body.totals.amount_due, "2088.00");
   assert.ok(!JSON.stringify(result.body).includes(secret));
   assert.equal(conflict.state.calls, 1);
@@ -231,7 +232,7 @@ for (const [scenario, stage, status, parsed, upstream] of [
     assert.deepEqual(result, await prod.run());
     assert.equal(result.status, status);
     if (status === 503) assert.deepEqual(result.body, { code: "service-unavailable" });
-    if (status === 409) assert.deepEqual(result.body, { code: "checkout-changed" });
+    if (status === 409) assert.deepEqual(result.body, { code: "checkout-conflict-uncertain" });
     if (status === 422) assert.deepEqual(result.body, { code: "checkout-rejected" });
     assert.equal(result.cache, "private, no-store");
     assert.equal(prod.logs.length, 0);

@@ -518,4 +518,23 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
+## Engineering and Context Efficiency
+
+- Prioritize fast, correct delivery over architectural exploration.
+- Read only files relevant to the assigned task.
+- Do not repeatedly audit the repository or reread historical documentation.
+- Continue from the current implementation.
+- Prefer existing components, utilities and architectural patterns.
+- Avoid unnecessary abstractions, defensive parsing and runtime validation.
+- Handle nullable and optional presentation fields gracefully.
+- Preserve critical commerce, financial and security invariants.
+- Implement directly without producing lengthy plans.
+- Run focused tests and TypeScript only unless broader validation is requested.
+- Avoid repeated production builds.
+- Do not perform browser automation unless explicitly requested.
+- Manual smoke testing is owned by the developer.
+- Keep final reports concise, maximum 15 lines.
+- Do not reproduce large diffs in the final report.
+- Do not commit, push, merge or deploy without approval.
+
 <!-- END:nextjs-agent-rules -->

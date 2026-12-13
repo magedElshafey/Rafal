@@ -1,6 +1,7 @@
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
 import { AffiliatePanelContractError } from "./parse-affiliate-panel-dto";
 import { isAffiliateDate } from "../utils/affiliate-panel-filters";
+import { parseCurrencyDto, type CurrencyDto } from "@/lib/api/currency-dto";
 
 const v = createRuntimeValidators((path, expected) => new AffiliatePanelContractError(path, expected));
 
@@ -10,9 +11,9 @@ function successfulData(payload: unknown) {
   return v.parseRecord(envelope.data, "response.data");
 }
 
-function money(value: unknown, path: string) {
-  if (typeof value !== "string" || !/^-?\d+\.\d{2}$/.test(value)) {
-    throw new AffiliatePanelContractError(path, "a monetary string with two decimal places");
+function money(value: unknown, path: string, currency: CurrencyDto) {
+  if (typeof value !== "string" || !new RegExp(`^-?\\d+\\.\\d{${currency.decimals}}$`).test(value)) {
+    throw new AffiliatePanelContractError(path, `a monetary string with ${currency.decimals} decimal places`);
   }
   return value;
 }
@@ -52,10 +53,13 @@ function payoutId(value: unknown, path: string) {
 
 export function parseAffiliatePayouts(payload: unknown) {
   const data = successfulData(payload);
+  const currency = parseCurrencyDto(data.currency, "currency");
   const bank = data.bank_details === null ? null : v.parseRecord(data.bank_details, "bank_details");
   return {
-    availableBalance: money(data.available_balance, "available_balance"),
-    minPayout: money(data.min_payout, "min_payout"),
+    currency,
+    countryCode: v.parseNonEmptyString(data.country_code, "country_code"),
+    availableBalance: money(data.available_balance, "available_balance", currency),
+    minPayout: money(data.min_payout, "min_payout", currency),
     canRequestPayout: v.parseBoolean(data.can_request_payout, "can_request_payout"),
     bankDetails: bank ? {
       beneficiaryName: redactIban(v.parseNonEmptyString(bank.beneficiary_name, "bank_details.beneficiary_name")),
@@ -64,13 +68,15 @@ export function parseAffiliatePayouts(payload: unknown) {
     payouts: v.parseArray(data.payouts, "payouts").map((value, index) => {
       const path = `payouts[${index}]`;
       const row = v.parseRecord(value, path);
+      const payoutCurrency = parseCurrencyDto(row.currency, `${path}.currency`);
       const status = row.status;
       if (status !== "pending" && status !== "paid" && status !== "rejected") {
         throw new AffiliatePanelContractError(`${path}.status`, "a payout status");
       }
       return {
         id: payoutId(row.id, `${path}.id`),
-        amount: money(row.amount, `${path}.amount`),
+        currency: payoutCurrency,
+        amount: money(row.amount, `${path}.amount`, payoutCurrency),
         status,
         statusLabel: redactIban(v.parseNonEmptyString(row.status_label, `${path}.status_label`)),
         beneficiaryName: redactIban(v.parseNonEmptyString(row.beneficiary_name, `${path}.beneficiary_name`)),

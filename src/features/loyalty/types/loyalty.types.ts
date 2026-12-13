@@ -18,8 +18,10 @@ export type LoyaltyOverview = {
 };
 
 export type LoyaltySummary = {
+  currency: { code: string; symbol: string; decimals: number };
+  countryCode: string;
   available: number;
-  valueSar: string;
+  value: string;
   pending: number;
   pendingAvailableOn: string | null;
   expiringSoon: { points: number; expiresAt: string } | null;
