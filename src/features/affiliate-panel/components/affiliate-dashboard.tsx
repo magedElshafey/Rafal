@@ -1,3 +1,4 @@
+import { formatCurrencyAmount } from "@/lib/api/currency-dto";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,11 +17,8 @@ export async function AffiliateDashboard({
   error?: "restricted" | "unavailable";
 }) {
   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
-  const currency = new Intl.NumberFormat(locale, { style: "currency", currency: data?.currency.code ?? "SAR",
-    minimumFractionDigits: data?.currency.decimals ?? 2, maximumFractionDigits: data?.currency.decimals ?? 2 });
   const count = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
-  const money = (value: string) => currency.format(value as `${number}`);
   return (
     <div className="space-y-6">
       <h1 className="text-h2 font-bold">{t("dashboard.title")}</h1>
@@ -52,17 +50,17 @@ export async function AffiliateDashboard({
             <p className="type-body text-gray-700">{date.formatRange(new Date(data.period.from), new Date(data.period.to))}</p>
             <Metrics entries={[
               [t("dashboard.ordersCount"), count.format(data.tiles.ordersCount)],
-              [t("dashboard.sales"), money(data.tiles.sales)],
-              [t("dashboard.commission"), money(data.tiles.commission)],
+              [t("dashboard.sales"), formatCurrencyAmount(locale, data.tiles.sales, data.currency)],
+              [t("dashboard.commission"), formatCurrencyAmount(locale, data.tiles.commission, data.currency)],
             ]} />
           </section>
           <section className="space-y-3" aria-labelledby="affiliate-balances">
             <h2 id="affiliate-balances" className="text-h3">{t("dashboard.balances")}</h2>
             <Metrics entries={[
-              [t("dashboard.pending"), money(data.balances.pending)],
-              [t("dashboard.available"), money(data.balances.available)],
-              [t("dashboard.totalPaid"), money(data.balances.totalPaid)],
-              [t("dashboard.minPayout"), money(data.minPayout)],
+              [t("dashboard.pending"), formatCurrencyAmount(locale, data.balances.pending, data.currency)],
+              [t("dashboard.available"), formatCurrencyAmount(locale, data.balances.available, data.currency)],
+              [t("dashboard.totalPaid"), formatCurrencyAmount(locale, data.balances.totalPaid, data.currency)],
+              [t("dashboard.minPayout"), formatCurrencyAmount(locale, data.minPayout, data.currency)],
               [t("dashboard.payoutEligibility"), t(data.canRequestPayout ? "dashboard.eligible" : "dashboard.ineligible")],
             ]} />
           </section>

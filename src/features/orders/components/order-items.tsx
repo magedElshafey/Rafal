@@ -15,7 +15,7 @@ import {
 
 type OrderItemsProps = {
   attributeLabels: Readonly<Record<string, string>>;
-  currency: string;
+  currency: string | NonNullable<OrderDetails["money"]["currencyDetails"]>;
   items: OrderDetails["items"];
   returnLines?: OrderDetails["returnLines"];
   locale: Locale;

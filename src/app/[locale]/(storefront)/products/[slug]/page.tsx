@@ -69,8 +69,7 @@ async function getProductPageData(slug: string, locale: Locale) {
   const cityId = getCanonicalBackendCityId(city) ?? undefined;
   const [product, resolvedLocation] = await Promise.all([
     getProductDetailsBySlug(slug, locale, cityId),
-    cityId === undefined
-      || storeDirectoryEnabled ? Promise.resolve(null) : resolveLocationByCityId(cityId, locale),
+    cityId === undefined ? Promise.resolve(null) : resolveLocationByCityId(cityId, locale),
   ]);
 
   return { city, cityId, product, resolvedLocation };
@@ -87,10 +86,8 @@ export async function generateMetadata({
 
   const pathname = `/products/${product.slug}`;
   const liveStores = storeDirectoryEnabled ? (await resolveStoreContext(locale)).stores : null;
-  const available = liveStores && product.availableCountries
-    ? liveStores.filter(({ code }) => product.availableCountries?.includes(code)).flatMap(({ code, languages }) =>
-      languages.flatMap((language) => getStoreLocale(code, language) ?? []))
-    : undefined;
+  const available = liveStores?.find(store => store.code === getStoreRoute(locale).country)?.languages
+    .flatMap(language => getStoreLocale(getStoreRoute(locale).country, language) ?? []);
   const canonicalUrl = new URL(`${getStoreRoute(locale).prefix}${pathname}`, serverEnv.siteUrl);
   const description = sanitizeHtmlToText(
     product.description.html,
@@ -107,7 +104,7 @@ export async function generateMetadata({
   return {
     title: product.name,
     ...(description ? { description } : {}),
-    alternates: getLocalizedAlternates(locale, pathname, available),
+    alternates: await getLocalizedAlternates(locale, pathname, available),
     openGraph: {
       title: product.name,
       ...(description ? { description } : {}),

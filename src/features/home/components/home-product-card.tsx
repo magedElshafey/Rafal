@@ -28,7 +28,7 @@ export function HomeProductCard({
   locale,
   product,
 }: HomeProductCardProps) {
-  const currency = catalogueMoneyFormatter(locale, product.currency);
+  const currency = catalogueMoneyFormatter(locale, product.currency, product.currencyDetails);
   const commerce = true;
   const badge = product.badges?.[0]
     ? {
@@ -54,10 +54,10 @@ export function HomeProductCard({
       imageSizes="(max-width: 639px) 58vw, (max-width: 767px) 34vw, (max-width: 1023px) 25vw, 16vw"
       originalPrice={
         product.originalPrice
-          ? currency.format(product.originalPrice)
+          ? currency.format(product.originalPriceText ?? product.originalPrice)
           : undefined
       }
-      price={currency.format(product.price)}
+      price={currency.format(product.priceText ?? product.price)}
       rating={{
         value: product.ratingAverage,
         label: labels.rating(product.ratingAverage.toFixed(1)),

@@ -38,9 +38,9 @@ export const AddressMapCanvas = memo(function AddressMapCanvas(props: Props) {
     let failureTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       instance = L.map(container.current, {
-        // Neutral Saudi overview until a catalog city resolves, never a guessed city.
-        center: props.country === "AE" ? [24.5, 54] : [24, 45], zoom: 6, zoomControl: false, minZoom: 6, maxZoom: 18,
-        maxBounds: props.country === "AE" ? [[22, 51], [27, 57]] : [[16, 34], [33, 56]], maxBoundsViscosity: 1,
+        // Prefer the resolved city viewport when available.
+        center: props.country === "AE" ? [24.5, 54] : props.country === "SA" ? [24, 45] : [0, 0], zoom: ["SA", "AE"].includes(props.country) ? 6 : 2, zoomControl: false, minZoom: ["SA", "AE"].includes(props.country) ? 6 : 2, maxZoom: 18,
+        maxBounds: props.country === "AE" ? [[22, 51], [27, 57]] : props.country === "SA" ? [[16, 34], [33, 56]] : undefined, maxBoundsViscosity: 1,
         dragging: true, touchZoom: true, doubleClickZoom: true, keyboard: true,
         scrollWheelZoom: true, zoomAnimation: false, fadeAnimation: false,
         markerZoomAnimation: false, inertia: false,

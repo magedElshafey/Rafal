@@ -1,3 +1,4 @@
+import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { PaginationMeta } from "@/lib/api/pagination";
 
 export const listingSortValues = [
@@ -46,6 +47,7 @@ export type ListingQuickAdd =
 export type ListingProduct = {
   countryUnavailable?: boolean;
   currency?: string;
+  currencyDetails?: CurrencyDto;
   isWishlisted: boolean;
   badge?: "discount" | "new" | "personalization";
   /** Request-localized display labels from Laravel. Never inspect for logic. */
@@ -60,6 +62,8 @@ export type ListingProduct = {
   originalPrice?: number;
   personalizable: boolean;
   price: number;
+  priceText?: string;
+  originalPriceText?: string;
   quickAdd: ListingQuickAdd;
   ratingAverage: number;
   reviewsCount: number;

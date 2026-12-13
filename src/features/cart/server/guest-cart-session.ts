@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { mainStoreCode, storeRoutes, type CountryCode } from "@/i18n/routing";
+import { mainStoreCode, type CountryCode } from "@/i18n/routing";
 
 const GUEST_CART_TOKEN_COOKIE_NAME = "rafal_cart_token";
 const MAX_CART_TOKEN_LENGTH = 4_096;
@@ -21,7 +21,7 @@ function cartCookie(country: CountryCode) {
   return `${GUEST_CART_TOKEN_COOKIE_NAME}_${country}`;
 }
 
-const legacyCartCookies = [...new Set(Object.values(storeRoutes).map(route => cartCookie(route.country)))];
+const legacyCartCookies = [cartCookie("SA"), cartCookie("AE")];
 
 export async function getGuestCartToken(country: CountryCode = mainStoreCode): Promise<string | null> {
   const jar = await cookies();
@@ -34,6 +34,7 @@ export async function getGuestCartToken(country: CountryCode = mainStoreCode): P
 }
 
 export async function persistGuestCartToken(token: string, _country: CountryCode = mainStoreCode): Promise<void> {
+  void _country; // Existing callers pass the route country. The token is shared.
   if (!isValidCartToken(token)) throw new GuestCartSessionError();
   try {
     const jar = await cookies();
@@ -50,6 +51,7 @@ export async function persistGuestCartToken(token: string, _country: CountryCode
 }
 
 export async function deleteGuestCartToken(_country: CountryCode = mainStoreCode): Promise<void> {
+  void _country; // Existing callers pass the route country. The token is shared.
   try {
     const jar = await cookies();
     jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);

@@ -1,23 +1,17 @@
 import type { Locale } from "next-intl";
 
+import { formatCurrencyAmount, type CurrencyDto } from "@/lib/api/currency-dto";
+
 const STORE_TIME_ZONE = "Asia/Riyadh";
 
 export function formatOrderMoney(
   locale: Locale,
   amount: number | string,
-  currency: string,
+  currency: string | CurrencyDto,
 ): string {
-  const numericAmount = typeof amount === "string" ? Number(amount) : amount;
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits,
-    }).format(numericAmount);
-  } catch {
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(numericAmount)} ${currency}`;
-  }
+  if (typeof currency !== "string") return formatCurrencyAmount(locale, amount, currency);
+  return new Intl.NumberFormat(locale, { style: "currency", currency, useGrouping: false })
+    .format(amount as number | `${number}`);
 }
 
 export function formatOrderDate(locale: Locale, value: string): string {

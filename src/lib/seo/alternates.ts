@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import type { Locale } from "next-intl";
 
-import { getStoreRoute, mainStoreCode, routing, type StoreLocale } from "@/i18n/routing";
-import { isCatalogueRoute } from "@/lib/catalogue-scope";
+import { baseLanguages, getStoreLocale, getStoreRoute, type StoreLocale } from "@/i18n/routing";
+import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
 
-export function getLocalizedAlternates(
+export async function getLocalizedAlternates(
   locale: Locale,
   pathname: string,
   availableLocales?: readonly StoreLocale[],
-): Metadata["alternates"] {
+): Promise<Metadata["alternates"]> {
   const current = getStoreRoute(locale);
-  const variants = availableLocales ?? routing.locales.filter((candidate) =>
-    getStoreRoute(candidate).country === current.country &&
-    (current.country === mainStoreCode || isCatalogueRoute(pathname)));
+  const variants = availableLocales ?? (storeDirectoryEnabled
+    ? (await resolveStoreContext(locale)).store?.languages ?? []
+    : baseLanguages).flatMap(language => getStoreLocale(current.country, language) ?? []);
   return {
     canonical: `${current.prefix}${pathname === "/" ? "" : pathname}`,
 

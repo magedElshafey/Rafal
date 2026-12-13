@@ -1,5 +1,7 @@
 "use client";
 
+import { useDeliveryDialCode } from "@/components/providers/store-directory-provider";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Locale } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
@@ -79,6 +81,7 @@ export function CheckoutGiftRecipientEditor({
   onPendingChange: (pending: boolean) => void;
   onPersisted: (gift: CartSnapshot["gift"]) => void;
 }) {
+  const dialCode = useDeliveryDialCode(locale);
   const queryClient = useQueryClient();
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -125,9 +128,10 @@ export function CheckoutGiftRecipientEditor({
       draft,
       "required",
       "invalidPhone",
+      dialCode,
     );
     setFieldErrors(nextErrors);
-    const canonicalDraft = canonicalGiftRecipientDraft(draft);
+    const canonicalDraft = canonicalGiftRecipientDraft(draft, dialCode);
     if (Object.keys(nextErrors).length > 0 || !canonicalDraft) return;
 
     setError(null);

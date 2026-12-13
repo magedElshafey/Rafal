@@ -78,6 +78,7 @@ function loadSource(relativePath) {
       optionalAuthProductRead: async () => { if (sourceError) throw sourceError; return response; },
     };
     if (specifier === "@/features/products/api/get-catalogue-products.client") return {};
+    if (specifier === "@/features/cart/hooks/use-cart-hydrated") return { useCartHydrated: () => true };
     if (specifier === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => ({ data: { lines: [] } }) };
     if (specifier === "@/features/cart/api/cart-query") return { currentCartQueryOptions: () => ({}), currentCartQueryKey: () => ["cart"] };
     if (specifier.startsWith("@/features/cart/")) return {};
@@ -137,12 +138,14 @@ test("scoped PDP distinguishes broken projections from explicit country unavaila
   process.env.RAFAL_MULTI_COUNTRY = "1";
   const ae = { code: "AE", status: "live", currency: "AED", vat_rate: 5 };
   const product = createMockCatalogue([ae], ae, "en", 101).find("silver-name-necklace");
+  product.currency = { code: "AED", symbol: "AED", decimals: 2 };
+  delete product.country_code;
   try {
-    for (const data of [{ ...product, country_code: "SA" }, { ...product, currency: "SAR" }, { ...product, variants: [{}] }]) {
+    for (const data of [{ ...product, currency: { code: "SAR", symbol: "SAR", decimals: 2 } }, { ...product, variants: [{}] }]) {
       response = { success: true, message: "Fixture", data };
       await assert.rejects(getProductBySlugDto({ slug: product.slug, locale: "en-AE" }), ProductContractError);
     }
-    sourceError = new ApiError({ status: 404, code: "product-unavailable-in-country", message: "Unavailable" });
+    sourceError = new ApiError({ status: 404, message: "Unavailable" });
     await assert.rejects(getProductBySlugDto({ slug: product.slug, locale: "en-AE" }), (error) => error === sourceError);
   } finally {
     response = previousResponse;
@@ -183,6 +186,7 @@ test("scoped catalogue fixtures project sellability and VAT-inclusive prices bef
   }
   const { rows, meta } = listMockProducts(dubai.products, new URLSearchParams({ per_page: "1", sort: "price_asc" }));
   assert.equal(rows[0].slug, "heart-necklace");
+  rows[0].currency = { code: "AED", symbol: "AED", decimals: 2 };
   const malformed = { ...rows[0], currency: "invalid" };
   const unsellable = { ...rows[0], variants: rows[0].variants.map((item) => ({ ...item, is_sellable: false })) };
   assert.equal(parseProductListResponse({ success: true, message: "OK", data: [...rows, malformed, unsellable], meta }, true).data.length, 1);
@@ -427,5 +431,23 @@ test("optional countdown dates and nullable discount metadata never crash render
     const panel = purchaseRenderer(purchase)();
     assert.equal(panel.variant.pricing.current.amount, 92);
     assert.doesNotThrow(() => renderToStaticMarkup(React.createElement(ProductPurchasePanel, panel)));
+  }
+});
+
+test("variant sellability and country price never supply warehouse stock", () => {
+  const { parseProductDto } = loadSource("src/features/products/api/parse-product-dto");
+  const { isVariantInStock } = loadSource("src/features/products/api/product-mappers");
+  for (const scoped of [false, true]) {
+    for (const sellable of [false, true, undefined]) {
+      for (const quantity of [0, 2]) {
+        const product = structuredClone(fixture.data);
+        if (scoped) product.currency = { code: "KWD", symbol: "KD", decimals: 3 };
+        product.variants = [{ ...product.variants[0], is_sellable: sellable, effective_price_incl_vat: "12.000",
+          warehouse_stocks: [{ warehouse_id: 1, quantity }] }];
+        const variants = parseProductDto(product).variants;
+        assert.equal(variants.length, sellable === false ? 0 : 1);
+        assert.equal(variants.some(isVariantInStock), sellable !== false && quantity > 0);
+      }
+    }
   }
 });

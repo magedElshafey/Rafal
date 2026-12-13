@@ -1,10 +1,11 @@
 "use client";
 
-import { ChangeEvent, useTransition } from "react";
+import { ChangeEvent, useContext, useTransition } from "react";
 import { hasLocale, useLocale, useTranslations } from "next-intl";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { baseLanguages, getStoreLocale, getStoreRoute, routing } from "@/i18n/routing";
+import { StoreDirectoryContext } from "@/components/providers/store-directory-provider";
 import { cn } from "@/lib/utils";
 
 const localeLabels = {
@@ -18,6 +19,7 @@ type LocaleSwitcherProps = {
 
 export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
   const locale = useLocale();
+  const store = useContext(StoreDirectoryContext).find(item => item.code === getStoreRoute(locale).country);
   const t = useTranslations("Common.LocaleSwitcher");
 
   const pathname = usePathname();
@@ -57,7 +59,7 @@ export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
         className,
       )}
     >
-      {baseLanguages.map((language) => (
+      {(store?.languages ?? baseLanguages).map((language) => (
         <option key={language} value={getStoreLocale(getStoreRoute(locale).country, language)}>
           {localeLabels[language]}
         </option>

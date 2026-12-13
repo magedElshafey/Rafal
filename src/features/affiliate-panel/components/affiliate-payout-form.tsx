@@ -15,7 +15,7 @@ type Feedback = Exclude<
   "onboarding" | "signIn"
 >;
 
-export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible, decimals }: {
+export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficiary, knownIds, eligible, decimals, currency }: {
   affiliateId: number;
   available?: string;
   minimum: string;
@@ -23,6 +23,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
   knownIds: number[];
   eligible: boolean;
   decimals: number;
+  currency: string;
 }) {
   const t = useTranslations("AffiliatePanel.payouts");
   const locale = useLocale();
@@ -114,7 +115,7 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
 
   function fieldError(field: PayoutField) {
     const error = fields[field];
-    return error ? t(`fields.${error === "invalid" ? field : error}`) : undefined;
+    return error ? t(`fields.${error === "invalid" ? field : error}`, { decimals }) : undefined;
   }
 
   if (available === undefined && !feedback && !unresolved) return null;
@@ -135,12 +136,12 @@ export function AffiliatePayoutForm({ affiliateId, available, minimum, beneficia
       ) : null}
       <form method="post" noValidate onSubmit={submit}>
         <fieldset disabled={blocked} className="grid gap-4 sm:grid-cols-2">
-          <InputField id="payout-amount" name="amount" label={t("amount")} defaultValue={eligible ? available : ""} dir="ltr"
+          <InputField id="payout-amount" name="amount" label={t("amount", { currency })} defaultValue={eligible ? available : ""} dir="ltr"
             inputMode="decimal" autoComplete="off" maxLength={67} required error={fieldError("amount")} />
           <InputField id="payout-beneficiary" name="beneficiary_name" label={t("beneficiary")} defaultValue={beneficiary}
             autoComplete="off" required error={fieldError("beneficiary_name")} />
           <InputField id="payout-iban" ref={ibanRef} label={t("iban")} autoComplete="off" autoCapitalize="characters"
-            spellCheck={false} dir="ltr" maxLength={34} required error={fieldError("iban")} />
+            spellCheck={false} dir="ltr" maxLength={42} required error={fieldError("iban")} />
           <div className="flex items-center gap-3 sm:col-span-2">
             <Checkbox id="payout-save-details" name="save_bank_details" value="on" disabled={blocked} />
             <label htmlFor="payout-save-details" className="type-body">{t("saveDetails")}</label>

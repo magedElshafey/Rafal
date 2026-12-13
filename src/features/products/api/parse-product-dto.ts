@@ -97,11 +97,11 @@ function parseImages(value: unknown, path: string): readonly ProductImageDto[] {
 
 function parseVariant(value: unknown, path: string, scoped: boolean): ProductVariantDto {
   const source = parseRecord(value, path);
-  if (scoped && (source.is_sellable === false || source.effective_price_incl_vat == null)) {
+  if (source.is_sellable === false || (scoped && source.effective_price_incl_vat == null)) {
     throw new ProductContractError(path, "a sellable country variant with authoritative pricing");
   }
   return {
-    ...(scoped && { is_sellable: true }),
+    ...(scoped && source.is_sellable === true && { is_sellable: true }),
     id: positiveInteger(source.id, `${path}.id`),
     sku: parseNonEmptyString(source.sku, `${path}.sku`),
     attributes: parseVariantAttributes(source.attributes, `${path}.attributes`),
@@ -219,11 +219,17 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
   const scoped = source.currency !== undefined;
   let countryFields = {};
   if (scoped) {
-    const currency = parseCurrencyDto(source.currency, `${path}.currency`);
+    let currency;
+    try {
+      currency = parseCurrencyDto(source.currency, `${path}.currency`);
+    } catch {
+      throw new ProductContractError(`${path}.currency`, "documented currency metadata");
+    }
     const vatRate = source.vat_rate === undefined ? null : parseNullableNumber(source.vat_rate, `${path}.vat_rate`);
     if (vatRate !== null && vatRate < 0) throw new ProductContractError(path, "non-negative VAT rate");
     countryFields = {
       currency: currency.code,
+      currencyDetails: currency,
       vat_rate: vatRate,
       available_countries: Array.isArray(source.available_countries)
         ? source.available_countries.filter((code): code is string => typeof code === "string" && /^[A-Z]{2}$/.test(code))

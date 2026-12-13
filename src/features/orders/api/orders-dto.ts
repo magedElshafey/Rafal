@@ -1,3 +1,4 @@
+import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { VariantAttributes } from "@/lib/variant-attributes";
 
@@ -22,6 +23,7 @@ export type OrderListItemDto = {
   status_label: string;
   total: string;
   currency: string;
+  currencyDetails?: CurrencyDto;
   items_count: number;
   first_item: {
     name: string;
@@ -99,6 +101,7 @@ export type OrderDetailsDto<
     vat: { rate: string | null; amount: string | null } | null;
     total: string;
     currency: string;
+    currencyDetails?: CurrencyDto;
   };
   payment: {
     method: string | null;

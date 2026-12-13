@@ -91,6 +91,7 @@ export function ListingFilters({
             inputMode="decimal"
             placeholder={copy.minPrice}
             type="number"
+            step="any"
             min="0"
             defaultValue={filters.minPrice ?? ""}
             onBlur={(event) =>
@@ -116,6 +117,7 @@ export function ListingFilters({
             inputMode="decimal"
             placeholder={copy.maxPrice}
             type="number"
+            step="any"
             min="0"
             defaultValue={filters.maxPrice ?? ""}
             onBlur={(event) =>

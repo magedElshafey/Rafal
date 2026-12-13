@@ -1,8 +1,11 @@
 import { PhoneInputField, type PhoneInputFieldProps } from "./input";
 import { NativeSelect } from "./native-select";
-import { SaudiFlagIcon } from "./icons";
-import { mobileCallingCodes, mobileCountry, normalizeStoreMobile } from "@/lib/phone/store-mobile";
-import type { CountryCode } from "@/i18n/routing";
+import { useContext } from "react";
+import { useLocale } from "next-intl";
+import { CountryFlag } from "./country-flag";
+import { StoreDirectoryContext } from "@/components/providers/store-directory-provider";
+import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 
 type Props = Omit<PhoneInputFieldProps, "countryCode" | "countryFlag"> & {
   country?: CountryCode;
@@ -13,19 +16,27 @@ type Props = Omit<PhoneInputFieldProps, "countryCode" | "countryFlag"> & {
 
 export function StoreMobileField({ country, countries, onCountryChange, countryLabel, ...props }: Props) {
   const phone = String(props.value ?? "");
-  const code = mobileCountry(phone, country ?? "SA");
+  const stores = useContext(StoreDirectoryContext);
+  const route = getStoreRoute(useLocale());
+  const explicit = phone.replace(/^00/, "+");
+  const selected = stores.find(store => store.code === (country ?? route.country));
+  const matched = props.readOnly || countries ? stores.find(store => explicit.startsWith(store.dialCode)) : undefined;
+  const code = matched?.code ?? selected?.code ?? route.country;
+  const dialCode = matched?.dialCode ?? selected?.dialCode ?? (code === "SA" ? "+966" : "");
+  const unknownIdentity = props.readOnly && explicit.startsWith("+") && (!dialCode || !explicit.startsWith(dialCode));
+  const knownPrefix = explicit.startsWith(dialCode) && dialCode !== "";
   const value = props.readOnly ? normalizeStoreMobile(String(props.value ?? "")) : null;
   const displayed = value ?? String(props.value ?? "");
   return <PhoneInputField {...props}
-    value={displayed.replace(/^(?:\+|00)(?:966|971)/, "")}
+    value={knownPrefix ? displayed.replace(/^00/, "+").slice(dialCode.length) : displayed}
     onChange={props.onChange ? event => {
       const raw = event.target.value;
-      const phone = normalizeStoreMobile(raw, code) ?? (!raw || /^(?:\+|00)/.test(raw) ? raw : `${mobileCallingCodes[code]}${raw.replace(/^0/, "")}`);
+      const phone = !raw || /^(?:\+|00)/.test(raw) ? raw : dialCode + (code === "SA" || code === "AE" ? raw.replace(/^0/, "") : raw);
       props.onChange?.({ ...event, target: { ...event.target, value: phone } });
     } : undefined}
     autoComplete={props.readOnly ? "tel" : "tel-national"}
-    countryCode={mobileCallingCodes[code]}
-    countryFlag={code === "SA" ? <SaudiFlagIcon className="size-full" /> : <svg aria-hidden="true" viewBox="0 0 24 16" className="size-full"><path fill="#00732f" d="M0 0h24v16H0z" /><path fill="#fff" d="M0 5h24v6H0z" /><path fill="#000" d="M0 11h24v5H0z" /><path fill="#f00" d="M0 0h6v16H0z" /></svg>}
+    countryCode={unknownIdentity ? "" : dialCode}
+    countryFlag={unknownIdentity ? null : <CountryFlag country={code} />}
     countryControl={!props.readOnly && countries && countries.length > 1 && onCountryChange ? <NativeSelect
       aria-label={countryLabel} value={code} disabled={props.disabled}
       className="w-28 border-0 ps-2 pe-6 shadow-none"
@@ -33,7 +44,7 @@ export function StoreMobileField({ country, countries, onCountryChange, countryL
         const next = countries.find(({ code }) => code === event.target.value);
         if (next) onCountryChange(next.code);
       }}>
-      {countries.map(({ code, label }) => <option key={code} value={code}>{label} {mobileCallingCodes[code]}</option>)}
+      {countries.map(({ code, label }) => <option key={code} value={code}>{label} {stores.find(store => store.code === code)?.dialCode}</option>)}
     </NativeSelect> : undefined}
   />;
 }

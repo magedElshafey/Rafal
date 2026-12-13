@@ -16,21 +16,22 @@ const readCountries = cache((locale: Locale) => transport.request<{ success: boo
 
 const activeCountryForRequest = cache(async (locale: Locale) => {
   const country = getStoreRoute(locale).country;
-  if (country === "SA") return;
+  if (country === "SA" && process.env.RAFAL_MULTI_COUNTRY !== "1") return;
   const response = await readCountries(locale);
   if (!response.success || !Array.isArray(response.data) || !response.data.some(row =>
-    !!row && typeof row === "object" && (row as Record<string, unknown>).code === country)) {
+    !!row && typeof row === "object" && (row as Record<string, unknown>).code === country && Array.isArray((row as Record<string, unknown>).locales) &&
+    ((row as Record<string, unknown>).locales as unknown[]).includes(getStoreRoute(locale).language))) {
     throw new ApiError({ status: 403, code: "store-unavailable", message: "The selected store is unavailable." });
   }
 });
 
 export const serverApi = {
   async request<TResponse, TBody = unknown>({ locale, country, ...request }: RequestConfig<TBody> & { locale: Locale; country?: CountryCode }) {
+    const config = backendRequest(locale, request, country, process.env.RAFAL_MULTI_COUNTRY === "1");
     if (request.path.replace(/^\/+/, "") === "countries" && (!request.method || request.method === "GET")) {
       return readCountries(locale) as Promise<TResponse>;
     }
-    if (request.path.replace(/^\/+/, "") !== "countries") await activeCountryForRequest(locale);
-    const config = backendRequest(locale, request, country, process.env.RAFAL_MULTI_COUNTRY === "1");
+    await activeCountryForRequest(locale);
     const safeHeaders = new Headers(config.headers);
     if (process.env.NODE_ENV !== "development" || process.env.RAFAL_RETURN_GUEST_FIXTURE !== "1" ||
       serverEnv.apiBaseUrl.protocol !== "http:" || serverEnv.apiBaseUrl.hostname !== "127.0.0.1") {

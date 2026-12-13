@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations, type Locale } from "next-intl";
 import { TrashIcon } from "@phosphor-icons/react";
@@ -526,11 +527,10 @@ export function ProductPurchaseExperience({
     router.push("/checkout");
   };
 
-  const formattedSelectedPrice = presentationVariant
-    ? new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: presentationVariant.pricing.current.currency,
-      }).format(presentationVariant.pricing.current.amount)
+  const selectedPrice = presentationVariant?.pricing.current;
+  const formattedSelectedPrice = selectedPrice
+    ? catalogueMoneyFormatter(locale, selectedPrice.currency, selectedPrice.currencyDetails)
+        .format(selectedPrice.amountText ?? selectedPrice.amount)
     : null;
 
   const editLine = (delta: -1 | 1 | null, target: HTMLButtonElement) => {

@@ -1,3 +1,41 @@
+# EPIC-12 storefront review checkpoint
+
+Updated 2026-12-13. Branch `dev` started clean at `287f2a5e1da983df9d3b5b14d6aadae57cfc3638`. All changes since that commit belong to this implementation. The Laravel integration guide v1.0 remains authoritative.
+
+## Final senior review, 2026-12-13
+
+- The ISO registry supplies URL spellings. The layout resolves the active Laravel country and language before rendering. SA, AE and KW retain their prefixes. Static params enumerate the two Saudi locales. The repository has no sitemap generator. Shared metadata now emits hreflang links for directory-supported languages and retains the route canonical.
+- Both transport adapters validate explicit country overrides before the directory shortcut or preflight. The outgoing headers use the validated route country and language. React request caching shares server directory reads within a render. Concurrent browser preflights share a promise, and subsequent requests check availability again.
+- Authentication preserves verified international identities across switches. New delivery, guest checkout and gift numbers require the destination dial code supplied by the directory, with the existing Saudi default for legacy routes. Laravel remains authoritative for national validity and city eligibility.
+- The product parser excludes explicit false sellability in both legacy and country-priced responses. Explicit true and omitted flags still require positive warehouse stock. Country price alone cannot enable purchase. PDP and Quick Add use existing warehouse availability checks.
+- Production startup has no fixture-server dependency. Regression tests still consume the isolated fixture server. The existing cleanup manifest identifies historical documentation and fixture archive candidates for owner review.
+- Final verification covered 120 distinct tests across seven affected suites. Four address harness cases passed on targeted rerun after supplying the new dial-code dependency. TypeScript passed once, changed-file ESLint and whitespace checks passed. The earlier webpack build generated 95 pages. This correction did not change routing registration, static params or build configuration.
+- Release evidence still needed includes AE/KW delivery regions, authenticated commerce smoke and device-level QA. No live mutations were performed.
+
+| Phase | Status | Evidence and remaining work |
+| --- | --- | --- |
+| 00 Repository | VERIFIED | Local HTTPS origin and dev HEAD matched. No staged or pre-existing work. |
+| 01 Cart and checkout | VERIFIED | Focused guest identity, country confirmation, quote, Place, payment and uncertainty regressions passed with mocked transport. Authenticated smoke is pending. |
+| 02 Country directory and routing | IMPLEMENTED | Active-country directory drives selection, language and phone metadata. Existing country-language URLs now cover Kuwait and other ISO regions. Unsupported country/language combinations fail the country guard. |
+| 03 Currency, catalogue, location, phone | IMPLEMENTED | Country-specific settings, selected-city quick add, PDP location resolution, international phone presentation and decimal filters updated. Catalogue cards, search, variant and personalization prices preserve original display strings and backend currency precision/symbol. Product currency alone no longer marks a variant in stock. Empty location results and failed requests remain distinct. |
+| 04 Account and orders | IMPLEMENTED | Historical list, line and summary formatting use order currency. Shared address ownership and checkout city validation preserved. Removed unsupported country-filter controls. |
+| 05 Loyalty | IMPLEMENTED | Account navigation and home banner support non-SA stores. Summary uses authoritative decimal strings and wallet metadata. |
+| 06 Affiliates | IMPLEMENTED | Per-wallet and commission currency formatting, international IBAN labels and validation, country-scoped threshold and exact payout amounts. Omit optional country_id for the current X-Country wallet. |
+| 07 Functional verification | VERIFIED | Public read evidence below. The initial 263 focused tests passed. Recovery found stale fixture contracts and cart hook stubs in catalogue tests; corrected fixtures exercise actual currency metadata and stocked variants. Authenticated and browser evidence outstanding. |
+| 08 Picker | IMPLEMENTED | Compact country rows, flags, currency codes, keyboard controls and explicit cart-clear confirmation. An active store with an empty city directory allows browsing with no city. |
+| 09 Cleanup | IMPLEMENTED | Removed the dead mock order reader/data, unsupported order-country reader and mock GeoIP suggestion. Fixture server remains referenced by return and E2E tests. Production rejects mock mode. The separate mock uses a historical contract and is unsuitable for multi-country release sign-off. |
+| 10 Consolidated verification | VERIFIED | TypeScript, changed-file ESLint, git diff --check and the final webpack production build passed (95 static pages). 263 original focused tests passed. Final affected checks passed 41/41, plus 4/4 directory tests. These counts overlap. |
+
+Public GETs on 2026-12-13 returned SA/SAR/2, AE/AED/2 and KW/KWD/3 from the active directory, with +966, +971 and +965 respectively. All three supported ar/en. Settings country and catalogue currency matched each requested country. Regions returned 14 Saudi regions and zero UAE/Kuwait regions. Delivery-city checkout for AE/KW is **BLOCKED** on location provisioning. No authenticated operations or commerce mutations were executed. KWD loyalty checkout, non-SA gateways and additional-country Odoo pricing remain externally unverified.
+
+### Recovery and verification
+
+Build recovery used Node v24.19.0 and the documented public SITE_URL and API URLs in the process environment. The initial build stopped on missing SITE_URL. The final build passed after correcting a catalogue formatter typing error. Browser interaction and authenticated end-to-end tests remain outstanding. See the external engineering report, command list, cleanup manifest and ten-group smoke checklist.
+
+## Historical checkpoint from December 12
+
+The following evidence predates the three-country directory observed above.
+
 # EPIC-12 real backend integration status
 
 Updated 2026-12-12. Approved authority: `references/MULTI_COUNTRY_INTEGRATION_GUIDE.pdf` v1.0 for wire contracts and business behavior. Historical handoff and User Stories differences are superseded.

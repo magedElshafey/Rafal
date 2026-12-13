@@ -8,7 +8,7 @@ export type CityViewport = Readonly<{
 
 // Suggestions are never an address payload or evidence of a canonical backend city.
 export type AddressMapSuggestion = Readonly<{
-  countryStatus: "saudi" | "emirati" | "outside" | "unknown";
+  countryStatus: "saudi" | "emirati" | "inside" | "outside" | "unknown";
   district?: string;
   streetDetails?: string;
   city?: string;

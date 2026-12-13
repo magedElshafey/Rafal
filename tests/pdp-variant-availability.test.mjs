@@ -35,6 +35,10 @@ function loadSource(relativePath) {
   vm.runInNewContext(outputText, {
     console, process, module: loaded, exports: loaded.exports,
     require: (specifier) => {
+      if (specifier.startsWith("@phosphor-icons/")) return visualStub;
+      if (specifier === "next-intl") return { useTranslations: () => key => key };
+      if (specifier === "@/features/cart/hooks/use-cart-hydrated") return { useCartHydrated: () => true };
+      if (specifier === "@/features/cart/api/cart-query") return { currentCartQueryOptions: () => ({}), currentCartQueryKey: () => ["cart"] };
       if (specifier === "server-only") return {};
       // Test-only hook dispatcher: panel markup uses React, experience callbacks
       // use a deterministic state harness without a browser or new dependency.
@@ -50,12 +54,17 @@ function loadSource(relativePath) {
             state[slot] = typeof value === "function" ? value(state[slot]) : value;
           }];
         },
-        useRef: (value) => hooks ? { current: value } : React.useRef(value),
-        useEffect: (...args) => hooks ? undefined : React.useEffect(...args),
+        useRef: (value) => {
+          if (!hooks) return React.useRef(value);
+          const slot = hooks.index++;
+          return hooks.state[slot] ??= { current: value };
+        },
+        useEffect: (...args) => hooks ? (args[1]?.length === 1 && typeof args[1][0] === "string" ? args[0]() : undefined) : React.useEffect(...args),
       };
       /* eslint-enable react-hooks/rules-of-hooks, react-hooks/exhaustive-deps */
       if (specifier === "@tanstack/react-query") return {
-        useQueryClient: () => ({}),
+        useQueryClient: () => ({ isMutating: () => 0, getQueryState: () => ({ data: { lines: cartLines } }) }),
+        useQuery: () => ({ data: 20, isSuccess: true }),
         useMutation: () => ({ mutate: (input) => { addedLine = input; }, reset: () => {} }),
       };
       if (specifier === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => ({ data: { lines: cartLines } }) };
@@ -215,13 +224,15 @@ test("PDP selection changes exact price, gallery, quantity cap and Add-to-Cart v
   const render = createExperienceRenderer(product, availabilityByVariantId);
   for (let count = 0; count < 5; count++) render().panel.onIncreaseQuantity();
   render().panel.onSelectOption("length", "40cm");
+  assert.equal(render().panel.quantity, 1);
+  for (let count = 0; count < 3; count++) render().panel.onIncreaseQuantity();
   const { panel, gallery } = render();
   assert.equal(panel.variant.id, "50");
   assert.equal(panel.variant.pricing.current.amount, 104.65);
   assert.equal(gallery.selectedImageId, "url:https://example.com/50.jpg");
   assert.equal(panel.quantity, 3);
   assert.equal(panel.canAddToCart, true);
-  panel.onAddToCart({ currentTarget: {} });
+  panel.onAddToCart({ currentTarget: { closest: () => null } });
   assert.equal(addedLine.variantId, "50");
   assert.equal(addedLine.quantity, 3);
   availabilityByVariantId["49"] = { status: "out_of_stock" };
@@ -254,7 +265,7 @@ test("selection retains exact keys and never guesses an identity for a disjoint 
   assert.match(inputs[1], /aria-pressed="true"/);
   assert.equal(render().panel.canAddToCart, false);
   addedLine = null;
-  render().panel.onAddToCart({ currentTarget: {} });
+  render().panel.onAddToCart({ currentTarget: { closest: () => null } });
   assert.equal(addedLine, null);
 });
 
@@ -293,7 +304,7 @@ test("effective limits use product limits or warehouse stock, preserve zero and 
     const render = createExperienceRenderer(product, availabilityByVariantId);
     assert.equal(render().panel.canAddToCart, expected > 0);
     addedLine = null;
-    render().panel.onAddToCart({ currentTarget: {} });
+    render().panel.onAddToCart({ currentTarget: { closest: () => null } });
     assert.equal(addedLine !== null, expected > 0);
   }
 });
@@ -304,9 +315,9 @@ test("cart-held quantity across lines caps selector and Add; exhausted and zero 
       const product = productWithKeys();
       product.maxCartItemQuantity = limit;
       cartLines = [
-        { variant: { id: "49" }, quantity: Math.floor(held / 2) },
-        { variant: { id: "49" }, quantity: Math.ceil(held / 2) },
-        { variant: { id: "50" }, quantity: 100 },
+        { product: { id: "17" }, variant: { id: "49" }, quantity: Math.floor(held / 2) },
+        { product: { id: "17" }, variant: { id: "49" }, quantity: Math.ceil(held / 2) },
+        { product: { id: "17" }, variant: { id: "50" }, quantity: 100 },
       ];
       const { availabilityByVariantId } = await renderOptions(product);
       const render = createExperienceRenderer(product, availabilityByVariantId);
@@ -316,7 +327,7 @@ test("cart-held quantity across lines caps selector and Add; exhausted and zero 
       assert.equal(panel.remainingAddable, remaining);
       assert.equal(panel.canAddToCart, remaining > 0);
       addedLine = null;
-      panel.onAddToCart({ currentTarget: {} });
+      panel.onAddToCart({ currentTarget: { closest: () => null } });
       assert.equal(addedLine?.quantity ?? 0, remaining);
     }
   } finally { cartLines = []; }
@@ -386,19 +397,19 @@ test("full customer combinations resolve exact IDs, retain other choices and blo
   assert.deepEqual({ ...render().panel.selectedOptions }, { size: "L", color: "red" });
   assert.equal(render().panel.canAddToCart, false);
   addedLine = null;
-  render().panel.onAddToCart({ currentTarget: {} });
+  render().panel.onAddToCart({ currentTarget: { closest: () => null } });
   assert.equal(addedLine, null);
   render().panel.onSelectOption("color", "blue");
   assert.deepEqual({ ...render().panel.selectedOptions }, { size: "L", color: "blue" });
   assert.equal(render().panel.variant.id, "52");
   assert.equal(render().panel.canAddToCart, true);
-  render().panel.onAddToCart({ currentTarget: {} });
+  render().panel.onAddToCart({ currentTarget: { closest: () => null } });
   assert.equal(addedLine.variantId, "52");
   assert.equal("sku" in addedLine, false);
   // Both values exist independently, but this full combination does not.
   render().panel.onSelectOption("size", "S");
   assert.equal(render().panel.canAddToCart, false);
   addedLine = null;
-  render().panel.onAddToCart({ currentTarget: {} });
+  render().panel.onAddToCart({ currentTarget: { closest: () => null } });
   assert.equal(addedLine, null);
 });

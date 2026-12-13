@@ -18,23 +18,29 @@ export async function getPickerCities(country: string, language: Language) {
   return store ? getStoreCities(locale, store.code) : [];
 }
 
-export async function saveStorePreference(country: string, language: Language, cityId: number, originLocale: string, confirmedCartClear: boolean): Promise<{ kind: "saved" } | { kind: "confirmation-required"; cartCountry: string } | { kind: "failed" }> {
+export async function saveStorePreference(country: string, language: Language, cityId: number | null, originLocale: string, confirmedCartClear: boolean): Promise<{ kind: "saved" } | { kind: "confirmation-required"; cartCountry: string } | { kind: "failed" }> {
   const locale = getStoreLocale(country, language);
-  if (!locale || !hasLocale(routing.locales, originLocale) || !Number.isSafeInteger(cityId)) return { kind: "failed" };
-  const city = (await getPickerCities(country, language)).find((item) => item.id === cityId);
-  if (!city) return { kind: "failed" };
+  if (!locale || !hasLocale(routing.locales, originLocale) || (cityId !== null && !Number.isSafeInteger(cityId))) return { kind: "failed" };
+  if (!storeDirectoryEnabled) return { kind: "failed" };
+  const stores = await getStoreDirectory(locale);
+  if (!stores.some(store => store.code === country && store.languages.includes(language))) return { kind: "failed" };
+  const cities = await getStoreCities(locale, country);
+  if (cityId === null ? cities.length > 0 : !cities.some(city => city.id === cityId)) return { kind: "failed" };
   const identity = await resolveCartTransportIdentity(getStoreRoute(originLocale).country);
   const currentCart = await getCartDto(identity, originLocale, undefined, true);
   if (currentCart.data.country_code !== country && currentCart.data.items_count > 0) {
     if (!confirmedCartClear) return { kind: "confirmation-required", cartCountry: currentCart.data.country_code };
-    const cartLocale = getStoreLocale(currentCart.data.country_code, language);
+    const owner = stores.find(store => store.code === currentCart.data.country_code);
+    const cartLocale = getStoreLocale(currentCart.data.country_code, owner && !owner.languages.includes(language) ? owner.defaultLanguage : language);
     if (!cartLocale) return { kind: "failed" };
     const cleared = await clearCurrentCart(cartLocale);
     if (!cleared.ok) return { kind: "failed" };
   }
   const jar = await cookies();
   const options = { path: "/", sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 31_536_000 };
-  jar.set(`${GUEST_CITY_COOKIE_NAME}_${country}`, String(city.id), options);
+  const cityCookie = `${GUEST_CITY_COOKIE_NAME}_${country}`;
+  if (cityId === null) jar.delete(cityCookie);
+  else jar.set(cityCookie, String(cityId), options);
   if (country === mainStoreCode) jar.delete(GUEST_CITY_COOKIE_NAME);
   jar.set("rafal_store_preference", locale, options);
   return { kind: "saved" };

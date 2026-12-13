@@ -35,6 +35,7 @@ function harness() {
         if (name === "@tanstack/react-query") return { useQuery: () => ({ data: cities, isPending: false }), useQueryClient: () => ({}), queryOptions: value => value,
           useMutation: () => ({ mutate: input => mutations.push(input), isPending: false }) };
         if (name === "@/features/addresses/components/address-map-picker") return { AddressMapPicker: MapPicker };
+        if (name === "@/components/providers/store-directory-provider") return { useDeliveryDialCode: () => "+966" };
         if (name.startsWith("@/components/")) return new Proxy({}, { get: () => marker });
         if (name === "@/i18n/navigation") return { useRouter: () => ({ refresh() {} }) };
         if (name === "@/lib/rafal-toast") return { useRafalToast: () => ({ success() {} }) };

@@ -1,5 +1,7 @@
 "use client";
 
+import { useDeliveryDialCode } from "@/components/providers/store-directory-provider";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Locale, useTranslations } from "next-intl";
 import { type FormEvent, useId, useRef, useState } from "react";
@@ -148,6 +150,7 @@ function GiftEditor({
 }) {
   const t = useTranslations("Common.cartPage.gift");
   const id = useId();
+  const dialCode = useDeliveryDialCode(locale);
   const [draft, setDraft] = useState(initialDraft);
   const [errorKeys, setFieldErrors] = useState<GiftDraftErrors>({});
   const fieldErrors = {
@@ -184,10 +187,11 @@ function GiftEditor({
         draft,
         "required",
         "invalidField",
+        dialCode,
       ),
     };
     setFieldErrors(nextErrors);
-    const recipient = canonicalGiftRecipientDraft(draft);
+    const recipient = canonicalGiftRecipientDraft(draft, dialCode);
     if (Object.keys(nextErrors).length > 0 || !recipient) return;
 
     const failure = await onSave({

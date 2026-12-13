@@ -12,9 +12,10 @@ import { mapCategoryNavigation } from "@/features/categories/utils/category-navi
 import { getLocale, getTranslations } from "next-intl/server";
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
 import { Suspense, type ReactNode } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
 import { StoreLocationPicker } from "@/features/location/components/store-location-picker";
+import { formatCurrencyAmount } from "@/lib/api/currency-dto";
 import { getStoreRoute, mainStoreCode } from "@/i18n/routing";
 
 type StoreFontLayoutProps = {
@@ -29,7 +30,6 @@ export default async function StoreFontLayout({
     getLocale(),
   ]);
   const route = getStoreRoute(locale);
-  const foundationOnly = route.country !== mainStoreCode;
   await requireProfileCompletion(locale);
   const context = storeDirectoryEnabled ? await resolveStoreContext(locale) : null;
   const categoriesPagePromise = getCategoriesPage(locale);
@@ -52,7 +52,9 @@ export default async function StoreFontLayout({
   ]);
   const shippingThreshold = settings?.freeShippingEnabled &&
     settings.freeShippingThreshold !== null && settings.freeShippingThreshold > 0
-    ? new Intl.NumberFormat(locale, { style: "currency", currency: settings.currency }).format(settings.freeShippingThreshold)
+    ? context?.store ? formatCurrencyAmount(locale, settings.freeShippingThreshold, {
+      code: settings.currency, symbol: context.store.currencySymbol, decimals: context.store.decimals,
+    }) : new Intl.NumberFormat(locale, { style: "currency", currency: settings.currency }).format(settings.freeShippingThreshold)
     : null;
   const locationCopy = {
     deliveryLabel: t("deliveryLabel"), selectCity: t("selectCity"), changeLocation: t("changeLocation"),
@@ -63,10 +65,7 @@ export default async function StoreFontLayout({
   };
   const requestHeaders = await headers();
   const canSuggest = route.country === mainStoreCode && !initialCity && requestHeaders.get("x-rafal-store-entry") === "suggested";
-  const detected = canSuggest && process.env.NODE_ENV === "development" && process.env.RAFAL_MULTI_COUNTRY_MOCK === "1"
-    ? context?.stores.find((store) => store.code === process.env.RAFAL_MOCK_IP_COUNTRY && store.languages.includes(route.language))
-    : undefined;
-  const initialCountry = detected?.code ?? (canSuggest ? context?.stores.find((store) =>
+  const initialCountry = (canSuggest ? context?.stores.find((store) =>
     store.isMain && store.languages.includes(route.language))?.code : undefined) ?? route.country;
   const notice = requestHeaders.get("x-rafal-store-notice");
   const pickerCopy = await getTranslations("Common.storePicker");
@@ -84,13 +83,13 @@ export default async function StoreFontLayout({
       }}
     >
       <div className="flex min-h-screen flex-col">
-      <Header categories={categoriesPromise} catalogueOnly={foundationOnly} />
+      <Header categories={categoriesPromise} />
       <QuickAccessHeader
         initialCity={initialCity}
         locale={locale}
         locationCopy={locationCopy}
         locationControl={context?.store && <StoreLocationPicker key={locale} locale={locale}
-          city={initialCity} stores={context.stores} copy={locationCopy} initialCountry={initialCountry} suggested={!!detected} />}
+          city={initialCity} stores={context.stores} copy={locationCopy} initialCountry={initialCountry} initialOpen={!initialCity && (await cookies()).get("rafal_store_preference")?.value !== locale} />}
         searchCopy={{
           label: t("searchLabel"),
           placeholder: t("searchPlaceholder"),
@@ -114,7 +113,7 @@ export default async function StoreFontLayout({
         {children}
         <StorefrontSyncVeil />
       </main>
-      <Footer shoppingLinks={footerShoppingLinksPromise} catalogueOnly={foundationOnly} />
+      <Footer shoppingLinks={footerShoppingLinksPromise} />
       {<Suspense fallback={<MobileBottomNavigation categories={[]} />}>
         <MobileBottomNavigation categories={categoriesPromise} />
       </Suspense>}

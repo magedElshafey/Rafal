@@ -29,7 +29,7 @@ export function ProductPriceBlock({
   pricing,
   renderedAt,
 }: ProductPriceBlockProps) {
-  const currency = catalogueMoneyFormatter(locale, pricing.current.currency);
+  const currency = catalogueMoneyFormatter(locale, pricing.current.currency, pricing.current.currencyDetails);
   const hasDiscount = pricing.compareAt !== null;
   const discountPercentage = pricing.promotion?.percentage ?? null;
 
@@ -43,11 +43,11 @@ export function ProductPriceBlock({
     >
       <div className="flex flex-wrap items-baseline gap-3">
         <strong className="text-display font-bold text-gray-900">
-          <bdi>{currency.format(pricing.current.amount)}</bdi>
+          <bdi>{currency.format(pricing.current.amountText ?? pricing.current.amount)}</bdi>
         </strong>
         {hasDiscount && pricing.compareAt ? (
           <del className="type-body text-gray-500">
-            <bdi>{currency.format(pricing.compareAt.amount)}</bdi>
+            <bdi>{currency.format(pricing.compareAt.amountText ?? pricing.compareAt.amount)}</bdi>
           </del>
         ) : null}
         {discountPercentage !== null ? (

@@ -20,7 +20,7 @@ function money(value: unknown, path: string, currency: CurrencyDto) {
 
 function maskedIban(value: unknown, path: string) {
   const mask = v.parseNonEmptyString(value, path);
-  if (!/^(?:[A-Z]{2}\s*)?[*•●Xx\s-]+\d{4}$/.test(mask) || !/[*•●Xx]/.test(mask)) {
+  if (!/^(?:[A-Z]{2}\s*)?[*•●Xx\s-]+[A-Z0-9]{4}$/.test(mask) || !/[*•●Xx]/.test(mask)) {
     throw new AffiliatePanelContractError(path, "a masked IBAN ending in four digits");
   }
   return mask;
@@ -28,7 +28,7 @@ function maskedIban(value: unknown, path: string) {
 
 // Allowlisted display fields may contain backend free text. Strip any full IBAN before rendering.
 function redactIban(value: string) {
-  return value.replace(/SA(?:[\s-]*\d){22}/gi, "••••");
+  return value.replace(/\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}\b/gi, "••••");
 }
 
 function nullableText(value: unknown, path: string) {

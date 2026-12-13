@@ -15,7 +15,8 @@ import {
   isValidCheckoutEmail,
   type CheckoutGuestBuyerDraft,
 } from "@/features/checkout/utils/checkout-buyer";
-import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
+import { useDeliveryDialCode } from "@/components/providers/store-directory-provider";
+import { normalizeDeliveryMobile } from "@/lib/phone/store-mobile";
 
 export type CheckoutBuyerCopy = {
   title: string;
@@ -45,6 +46,7 @@ export function CheckoutBuyerSection({
     buyer: Extract<CheckoutBuyer, { kind: "guest" }> | null,
   ) => void;
 }) {
+  const dialCode = useDeliveryDialCode(useLocale());
   const [draft, setDraft] = useState(emptyDraft);
   const [errorKeys, setErrors] = useState<BuyerErrors>({});
   const errors = {
@@ -58,7 +60,7 @@ export function CheckoutBuyerSection({
     committedBuyer !== null &&
     draft.name.trim() === committedBuyer.name &&
     draft.email.trim() === committedBuyer.email &&
-    normalizeStoreMobile(draft.phone) === committedBuyer.phone;
+    normalizeDeliveryMobile(draft.phone, dialCode) === committedBuyer.phone;
 
   const update = (field: keyof CheckoutGuestBuyerDraft, value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -76,11 +78,11 @@ export function CheckoutBuyerSection({
       nextErrors.email = "invalidEmail";
     }
     if (!draft.phone.trim()) nextErrors.phone = "required";
-    else if (!normalizeStoreMobile(draft.phone)) {
+    else if (!normalizeDeliveryMobile(draft.phone, dialCode)) {
       nextErrors.phone = "invalidPhone";
     }
     setErrors(nextErrors);
-    const buyer = checkoutGuestBuyerFromDraft(draft);
+    const buyer = checkoutGuestBuyerFromDraft({ ...draft, phone: normalizeDeliveryMobile(draft.phone, dialCode) ?? "" });
     if (Object.keys(nextErrors).length > 0 || !buyer) {
       setFormError("validation");
       return;

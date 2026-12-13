@@ -1,3 +1,4 @@
+import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { VariantAttributes } from "@/lib/variant-attributes";
 
 export type ProductCategoryDto = {
@@ -30,6 +31,7 @@ export type ProductVariantDto = {
 export type ProductDto = {
   country_code?: string;
   currency?: string;
+  currencyDetails?: CurrencyDto;
   vat_rate?: number | null;
   available_countries?: readonly string[];
   id: number;

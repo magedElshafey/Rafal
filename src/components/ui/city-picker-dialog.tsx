@@ -188,7 +188,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
         className={cn("relative max-h-[85dvh] w-full overflow-y-auto rounded-t-lg bg-gray-0 p-6 text-gray-1000 sm:rounded-lg",
-          selectLabel ? "sm:max-w-lg sm:p-8" : "sm:max-w-md")}
+          selectLabel ? "sm:max-w-md" : "sm:max-w-md")}
       >
         <button
           type="button"
@@ -203,7 +203,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
           {!selectLabel && <span className="flex size-12 items-center justify-center rounded-full bg-gold-50 text-gold-700">
             <MapPinIcon size={24} />
           </span>}
-          <div className="space-y-2">
+          <div className="space-y-2 pe-6">
             <h2 id={titleId} className="text-h3 font-medium">
               {copy.title}
             </h2>

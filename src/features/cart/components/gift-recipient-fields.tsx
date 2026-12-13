@@ -18,7 +18,7 @@ import { createAddressSuggestionGuard } from "@/features/addresses/utils/merge-a
 import { cityOptionLabel } from "@/features/location/city-option-label";
 import {
   formatStoreMobileForInput,
-  normalizeStoreMobile,
+  normalizeDeliveryMobile,
 } from "@/lib/phone/store-mobile";
 
 export type GiftRecipientDraft = {
@@ -80,11 +80,12 @@ export function validateGiftRecipientDraft<ErrorKey extends string>(
   draft: GiftRecipientDraft,
   requiredMessage: ErrorKey,
   invalidPhoneMessage: ErrorKey,
+  dialCode: string,
 ): Partial<Record<GiftRecipientDraftField, ErrorKey>> {
   const errors: Partial<Record<GiftRecipientDraftField, ErrorKey>> = {};
   if (!draft.name.trim()) errors.name = requiredMessage;
   if (!draft.phone.trim()) errors.phone = requiredMessage;
-  else if (!normalizeStoreMobile(draft.phone)) {
+  else if (!normalizeDeliveryMobile(draft.phone, dialCode)) {
     errors.phone = invalidPhoneMessage;
   }
   if (!draft.city) errors.city = requiredMessage;
@@ -95,8 +96,9 @@ export function validateGiftRecipientDraft<ErrorKey extends string>(
 
 export function canonicalGiftRecipientDraft(
   draft: GiftRecipientDraft,
+  dialCode: string,
 ): GiftRecipientDraft | null {
-  const phone = normalizeStoreMobile(draft.phone);
+  const phone = normalizeDeliveryMobile(draft.phone, dialCode);
   if (!phone || !draft.city) return null;
 
   return {

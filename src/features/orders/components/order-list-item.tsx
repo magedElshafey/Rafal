@@ -58,7 +58,7 @@ export function OrderListItem({
         </div>
 
         <p className="type-body font-bold text-gray-1000 sm:col-start-3 sm:row-start-1 sm:text-center">
-          <bdi>{formatOrderMoney(locale, order.total, order.currency)}</bdi>
+          <bdi>{formatOrderMoney(locale, order.total, order.currencyDetails ?? order.currency)}</bdi>
         </p>
 
         <ChevronRightIcon

@@ -105,9 +105,9 @@
     "ineligible": "Currently ineligible",
     "savedDetails": "Saved bank details",
     "requestTitle": "Request a payout",
-    "amount": "Amount (SAR)",
+    "amount": "Amount ({currency})",
     "beneficiary": "Beneficiary name",
-    "iban": "Full Saudi IBAN",
+    "iban": "Full IBAN",
     "saveDetails": "Save bank details for future requests",
     "submit": "Submit payout request",
     "submitting": "Submitting payout request",
@@ -120,11 +120,11 @@
     "transferredAt": "Transfer date",
     "rejectionReason": "Rejection reason",
     "fields": {
-      "amount": "Enter a positive amount with up to two decimal places.",
+      "amount": "Enter a positive amount with up to {decimals} decimal places.",
       "minimum": "Enter at least the minimum withdrawal amount.",
       "available": "Enter an amount within your available balance.",
       "beneficiary_name": "Enter a beneficiary name with 3–100 characters.",
-      "iban": "Enter SA followed by exactly 22 digits."
+      "iban": "Enter a valid international IBAN."
     },
     "feedback": {
       "created": "Payout requested. It is pending review.",

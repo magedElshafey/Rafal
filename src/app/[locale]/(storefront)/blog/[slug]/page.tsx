@@ -26,7 +26,7 @@ export async function generateMetadata({
   return {
     title: article.title,
     description: article.excerpt,
-    alternates: getLocalizedAlternates(locale, pathname),
+    alternates: await getLocalizedAlternates(locale, pathname),
     openGraph: {
       title: article.title,
       description: article.excerpt,

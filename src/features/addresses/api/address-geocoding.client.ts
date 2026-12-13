@@ -28,7 +28,7 @@ export function parseAddressSuggestion(value: unknown, selectedCountry: CountryC
   const street = road && house && !road.split(/[\s,،]+/).includes(house)
     ? `${house} ${road}` : road;
   return {
-    countryStatus: selectedCountry === "SA" ? "saudi" : "emirati",
+    countryStatus: selectedCountry === "SA" ? "saudi" : selectedCountry === "AE" ? "emirati" : "inside",
     district: text(address.suburb) ?? text(address.neighbourhood) ?? text(address.quarter)
       ?? text(address.city_district) ?? text(address.residential),
     streetDetails: street && street.length <= 300 ? street : road,
@@ -57,7 +57,7 @@ export function geographicName(value: string): string {
 }
 
 export function addressCityConflict(city: AddressMapCity | null, suggestion: AddressMapSuggestion): boolean {
-  if (!city || !["saudi", "emirati"].includes(suggestion.countryStatus)) return false;
+  if (!city || !["saudi", "emirati", "inside"].includes(suggestion.countryStatus)) return false;
   return Boolean(
     (suggestion.city && geographicName(city.name) !== geographicName(suggestion.city)) ||
     (city.regionName && suggestion.region && geographicName(city.regionName) !== geographicName(suggestion.region)),
@@ -67,7 +67,7 @@ export function addressCityConflict(city: AddressMapCity | null, suggestion: Add
 export function parseCityViewport(value: unknown, city: AddressMapCity, selectedCountry: CountryCode = "SA"): CityViewport | null {
   if (!Array.isArray(value)) throw new Error("Invalid city response.");
   if (!city.regionName || !city.name.trim() || value.length >= 5) return null;
-  const [minLat, minLng, maxLat, maxLng] = selectedCountry === "AE" ? [22, 51, 27, 57] : [16, 34, 33, 56];
+  const [minLat, minLng, maxLat, maxLng] = selectedCountry === "AE" ? [22, 51, 27, 57] : selectedCountry === "SA" ? [16, 34, 33, 56] : [-90, -180, 90, 180];
   const matches: CityViewport[] = [];
   for (const item of value) {
     const candidate = record(item);

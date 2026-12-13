@@ -140,7 +140,7 @@ export function OrderDetailsContent({
         items={order.items}
         returnLines={order.returnLines}
         locale={locale}
-        currency={order.money.currency}
+        currency={order.money.currencyDetails ?? order.money.currency}
         attributeLabels={copy.products.attributeLabels}
         quantityLabel={copy.products.quantity}
         reviewCopy={productReviewCopy}

@@ -10,3 +10,12 @@ export function parseCurrencyDto(value: unknown, path: string): CurrencyDto {
   }
   return { code: row.code, symbol: row.symbol, decimals: row.decimals };
 }
+
+export function formatCurrencyAmount(locale: string, amount: string | number, currency: CurrencyDto) {
+  const formatter = new Intl.NumberFormat(locale, {
+    style: "currency", currency: currency.code, useGrouping: false,
+    minimumFractionDigits: currency.decimals, maximumFractionDigits: currency.decimals,
+  });
+  return formatter.formatToParts(amount as number | `${number}`)
+    .map(part => part.type === "currency" ? currency.symbol : part.value).join("");
+}

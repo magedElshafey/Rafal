@@ -325,7 +325,7 @@
     "reviews": "{count, plural, one {# review} other {# reviews}}",
     "unavailable": "Unavailable",
     "unavailableInSA": "Unavailable in Saudi Arabia",
-    "unavailableInAE": "Unavailable in the UAE",
+    "unavailableInStore": "Unavailable in this store",
     "badges": {
       "discount": "Sale",
       "new": "New",

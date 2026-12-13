@@ -15,7 +15,7 @@ import styles from "@/features/static-pages/components/static-page.module.css";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = await getTranslations({ locale, namespace: "AffiliateProgram" });
-  return { title: t("title"), description: t("description"), alternates: getLocalizedAlternates(locale, "/affiliate-program") };
+  return { title: t("title"), description: t("description"), alternates: await getLocalizedAlternates(locale, "/affiliate-program") };
 }
 
 export default async function AffiliateProgramPage() {

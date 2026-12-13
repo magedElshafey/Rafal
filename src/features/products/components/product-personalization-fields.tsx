@@ -33,7 +33,7 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
     : error?.code === "unsupported-language" ? t("errors.unsupportedLanguage")
     : error?.code === "too-long" ? t("errors.tooLong", { max: error.maxLength }) : null;
   const fee = config.additionalFee ? t("additionalFee", {
-    amount: catalogueMoneyFormatter(locale, config.additionalFee.currency).format(config.additionalFee.amount),
+    amount: catalogueMoneyFormatter(locale, config.additionalFee.currency, config.additionalFee.currencyDetails).format(config.additionalFee.amountText ?? config.additionalFee.amount),
   }) : null;
   return (
     <section aria-labelledby={`${id}-title`} className={compact ? "border-t border-gray-200 pt-4" : "rounded-lg border border-gray-200 bg-gray-50 p-4 sm:p-5"}>

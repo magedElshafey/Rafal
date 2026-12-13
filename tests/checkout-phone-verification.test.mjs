@@ -366,7 +366,7 @@ test("private Verify rejects absent/invalid phone, email fallback and invalid OT
   for (const body of [{ otp: "123456" }, { email: "test@example.invalid", otp: "123456" },
     ...[null, "bank_transfer", "unknown", 123].map(expectedPaymentMethod => ({ phone, otp: "123456", expectedPaymentMethod })),
     { phone, email: "test@example.invalid", otp: "123456" },
-    ...[null, 123, "", "invalid", "12345", "+12025550123"].map(phone => ({ phone, otp: "123456" })),
+    ...[null, 123, "", "invalid", "12345", "+1invalid"].map(phone => ({ phone, otp: "123456" })),
     { phone, otp: "123" }, { phone, otp: "abcdef" }]) {
     const response = await route.POST(new Request("https://store.example.invalid/api/checkout/orders/test/verify?locale=ar", {
       method: "POST", body: JSON.stringify(body),

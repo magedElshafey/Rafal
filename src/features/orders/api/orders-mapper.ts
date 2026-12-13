@@ -19,6 +19,7 @@ export function mapOrdersPage(response: OrdersPageResponseDto): OrdersPage {
       statusLabel: order.status_label,
       total: order.total,
       currency: order.currency,
+      currencyDetails: order.currencyDetails,
       itemsCount: order.items_count,
       firstItem: {
         name: order.first_item.name,
@@ -115,6 +116,7 @@ export function mapOrderDetails(
       vat: order.money.vat ? { ...order.money.vat } : null,
       total: order.money.total,
       currency: order.money.currency,
+      currencyDetails: order.money.currencyDetails,
     },
     payment: {
       method: order.payment.method,

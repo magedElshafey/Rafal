@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getStoreRoute } from "@/i18n/routing";
 import type { Locale } from "next-intl";
 
 import { resolveLocationByCityId } from "@/features/location/api/location-api.server";
@@ -37,7 +38,7 @@ export async function getQuickAddSelectionData({
   locale: Locale;
   slug: string;
 }): Promise<QuickAddSelectionResponse> {
-  const durableCityId = await readGuestCityId();
+  const durableCityId = await readGuestCityId(getStoreRoute(locale).country);
   const cityAssertion = assertExpectedQuickAddCity(
     expectedCityId,
     durableCityId,

@@ -42,7 +42,7 @@ export function ListingProductCard({
   product: ListingProduct;
   quickAddControl?: ReactNode;
 }) {
-  const currency = catalogueMoneyFormatter(locale, product.currency);
+  const currency = catalogueMoneyFormatter(locale, product.currency, product.currencyDetails);
   const commerce = true;
   const name = product.name;
   const cardProps = {
@@ -57,9 +57,9 @@ export function ListingProductCard({
     imageAlt: name,
     imageSizes: "(max-width: 639px) 45vw, (max-width: 1023px) 30vw, 18vw",
     originalPrice: product.originalPrice
-      ? currency.format(product.originalPrice)
+      ? currency.format(product.originalPriceText ?? product.originalPrice)
       : undefined,
-    price: product.countryUnavailable ? null : currency.format(product.price),
+    price: product.countryUnavailable ? null : currency.format(product.priceText ?? product.price),
     rating: {
       value: product.ratingAverage,
       label: ratingLabel(product.ratingAverage.toFixed(1)),

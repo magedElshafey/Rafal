@@ -17,7 +17,7 @@ export async function getStaticPageMetadata(pageKey: StaticPageKey): Promise<Met
   return {
     title: page.title,
     description: t(`metadata.${pageKey}`),
-    alternates: getLocalizedAlternates(locale, staticPageRegistry[pageKey].route),
+    alternates: await getLocalizedAlternates(locale, staticPageRegistry[pageKey].route),
   };
 }
 

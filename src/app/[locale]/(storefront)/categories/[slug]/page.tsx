@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Pick<CategoryPageProps, "para
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
   try {
     const category = await getCategoryBySlug(slug, locale);
-    return { title: category.name, alternates: getLocalizedAlternates(locale, `/categories/${category.slug}`) };
+    return { title: category.name, alternates: await getLocalizedAlternates(locale, `/categories/${category.slug}`) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return { robots: { index: false, follow: false } };
     throw error;

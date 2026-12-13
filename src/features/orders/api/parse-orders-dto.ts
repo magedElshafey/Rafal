@@ -168,6 +168,7 @@ function parseDetails(
     source.shipping_method === null || source.shipping_method === undefined
       ? null
       : parseRecord(source.shipping_method, `${path}.shipping_method`);
+  const currencyDetails = source.currency === undefined ? undefined : parseCurrencyDto(source.currency, `${path}.currency`);
   const money = parseRecord(source.money, `${path}.money`);
   const vat =
     money.vat === null || money.vat === undefined
@@ -345,9 +346,8 @@ function parseDetails(
               ),
             },
       total: moneyString(money.total, `${path}.money.total`),
-      currency: source.currency === undefined
-        ? parseNonEmptyString(money.currency, `${path}.money.currency`).trim()
-        : parseCurrencyDto(source.currency, `${path}.currency`).code,
+      currency: currencyDetails?.code ?? parseNonEmptyString(money.currency, `${path}.money.currency`).trim(),
+      ...(currencyDetails && { currencyDetails }),
     },
     payment: {
       method:
@@ -399,6 +399,7 @@ function parseDetails(
 
 function parseOrder(value: unknown, path: string): OrderListItemDto {
   const source = parseRecord(value, path);
+  const currencyDetails = parseCurrencyDto(source.currency, `${path}.currency`);
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {
@@ -422,7 +423,8 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
       `${path}.status_label`,
     ).trim(),
     total: moneyString(source.total, `${path}.total`),
-    currency: parseCurrencyDto(source.currency, `${path}.currency`).code,
+    currency: currencyDetails.code,
+    currencyDetails,
     items_count: nonNegativeInteger(source.items_count, `${path}.items_count`),
     first_item: {
       name: parseString(firstItem.name, `${path}.first_item.name`),

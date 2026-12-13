@@ -325,7 +325,7 @@
     "reviews": "{count} تقييم",
     "unavailable": "غير متوفر",
     "unavailableInSA": "غير متوفر في السعودية",
-    "unavailableInAE": "غير متوفر في الإمارات",
+    "unavailableInStore": "غير متوفر في هذا المتجر",
     "badges": {
       "discount": "خصم",
       "new": "جديد",

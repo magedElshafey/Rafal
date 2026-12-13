@@ -25,7 +25,7 @@ export function validateAffiliatePayout(value: AffiliatePayoutInput, minimum: st
   }
   const nameLength = Array.from(value.beneficiary_name.trim()).length;
   if (nameLength < 3 || nameLength > 100) errors.beneficiary_name = "invalid";
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value.iban.trim().replace(/\s+/g, ""))) errors.iban = "invalid";
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value.iban.trim().replace(/\s+/g, "").toUpperCase())) errors.iban = "invalid";
   return errors;
 }
 

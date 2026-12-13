@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useDeliveryDialCode } from "@/components/providers/store-directory-provider";
 import { useLocale, type Locale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
 import { type FormEvent, useState } from "react";
@@ -26,7 +27,7 @@ import type { City } from "@/features/location/types";
 import {
   formatStoreMobileForDisplay,
   formatStoreMobileForInput,
-  normalizeStoreMobile,
+  normalizeDeliveryMobile,
 } from "@/lib/phone/store-mobile";
 import { cn } from "@/lib/utils";
 import { AddressMapPicker } from "@/features/addresses/components/address-map-picker";
@@ -175,6 +176,7 @@ function OneTimeAddressForm({
   locale: Locale;
   onCommit: (destination: CheckoutDestination | null) => void;
 }) {
+  const dialCode = useDeliveryDialCode(locale);
   const [draft, setDraft] = useState<AddressDraft>(() =>
     draftFromCommittedAddress(committedAddress),
   );
@@ -194,7 +196,7 @@ function OneTimeAddressForm({
   const draftMatchesCommitted =
     committedAddress !== null &&
     draft.recipientName.trim() === committedAddress.recipientName &&
-    normalizeStoreMobile(draft.recipientPhone) ===
+    normalizeDeliveryMobile(draft.recipientPhone, dialCode) ===
       committedAddress.recipientPhone &&
     draft.city?.id === committedAddress.cityId &&
     draft.district.trim() === committedAddress.district &&
@@ -218,7 +220,7 @@ function OneTimeAddressForm({
       nextErrors.recipientName = "required";
     }
 
-    const normalizedPhone = normalizeStoreMobile(draft.recipientPhone);
+    const normalizedPhone = normalizeDeliveryMobile(draft.recipientPhone, dialCode);
     if (!draft.recipientPhone.trim()) {
       nextErrors.recipientPhone = "required";
     } else if (!normalizedPhone) {

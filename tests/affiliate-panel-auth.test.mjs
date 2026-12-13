@@ -135,7 +135,7 @@ function harness(overrides = {}) {
           return { serverEnv: { apiBaseUrl: new URL("https://synthetic.invalid/api/v1") } };
         }
         if (specifier === "@/i18n/routing") {
-          return { routing: { locales: ["ar", "en"], defaultLocale: "ar" } };
+          return { mainStoreCode: "SA", getStoreRoute: language => ({ country: "SA", language, prefix: "/sa-" + language }), routing: { locales: ["ar", "en"], defaultLocale: "ar" } };
         }
         if (specifier === "@/i18n/navigation") {
           return {
@@ -421,7 +421,7 @@ test("Arabic and English Affiliate namespaces are complete and protected routes 
 test("a delayed invalid-session login page leaves a newer Affiliate session intact", async () => {
   const effects = [];
   const { load, state } = harness({
-    react: { useEffect: (effect) => effects.push(effect) },
+    react: { cache: fn => fn, useEffect: (effect) => effects.push(effect) },
     "next-intl/server": { getTranslations: async () => (key) => key },
     "@/components/shared/AppLogo": { __esModule: true, default: "span" },
     "@/components/shell/auth/AuthCard": { AuthCard: "section" },
@@ -455,7 +455,9 @@ test("a delayed invalid-session login page leaves a newer Affiliate session inta
 });
 
 const panelRoute = "src/app/[locale]/(affiliate)/affiliate";
+const syntheticCurrency = { code: "SAR", symbol: "SAR", decimals: 2 };
 const syntheticDashboard = {
+  country_code: "SA", currency: syntheticCurrency,
   period: { key: "this_month", from: "2026-11-01", to: "2026-11-30" },
   tiles: { orders_count: 8, sales: "9007199254740993.01", commission: "320.00" },
   balances: { pending: "45.00", available: "-60.00", total_paid: "40.00" },
@@ -466,6 +468,7 @@ const syntheticCode = {
   active: true, inactive_reason: null,
 };
 const syntheticOrder = {
+  currency: syntheticCurrency,
   date: "2026-11-20T10:15:00+03:00", order_number: "SYNTH-82", base: "450.00",
   commission: "45.00", status: "approved", status_label: "Synthetic approved",
   adjustment: "-9.00", adjustment_label: "Synthetic refund", customer: "PRIVATE-CUSTOMER",
@@ -589,7 +592,7 @@ test("dashboard periods send exact GET queries and preserve authoritative financ
     assert.equal(state.calls.at(-1).cache, "no-store");
   }
   const html = await renderPanelPage(await page(pageProps(custom)));
-  assert.match(html, /9,007,199,254,740,993\.01/);
+  assert.match(html, /9007199254740993\.01/);
   assert.match(html, /Overall balances/);
   assert.match(html, /Currently ineligible/);
   const { parseAffiliateDashboard } = load("src/features/affiliate-panel/api/parse-affiliate-panel-data");
@@ -645,7 +648,7 @@ for (const locale of ["ar", "en"]) {
     assert.match(html, /md:grid-cols-2/);
     assert.match(html, /Synthetic approved/);
     assert.match(html, /Synthetic refund/);
-    assert.ok(html.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format("-9.00")));
+    assert.ok(html.includes(load("src/lib/api/currency-dto").formatCurrencyAmount(locale, "-9.00", syntheticCurrency)));
     assert.match(html, /status=approved&amp;page=3/);
     assert.match(html, /rel="prev"/);
     assert.doesNotMatch(html, /PRIVATE-CUSTOMER|synthetic-panel-token/);
@@ -734,7 +737,7 @@ const payoutInput = {
   amount: "100.5", beneficiary_name: "Synthetic Beneficiary", iban: syntheticIban, save_bank_details: true,
 };
 const payoutRow = (status, id = 8) => ({
-  id, amount: "100.50", status, status_label: `Synthetic ${status}`,
+  id, currency: syntheticCurrency, amount: "100.50", status, status_label: `Synthetic ${status}`,
   beneficiary_name: "Synthetic Beneficiary", iban_masked: "•••• 0000", iban: syntheticIban,
   transfer_reference: status === "paid" ? "SYNTH-REF" : null,
   transferred_at: status === "paid" ? "2026-11-22T12:00:00+03:00" : null,
@@ -742,7 +745,7 @@ const payoutRow = (status, id = 8) => ({
   created_at: "2026-11-21T12:00:00+03:00",
 });
 const payoutsFixture = (patch = {}) => envelope({
-  available_balance: "250.00", min_payout: "100.00", can_request_payout: true,
+  country_code: "SA", currency: syntheticCurrency, available_balance: "250.00", min_payout: "100.00", can_request_payout: true,
   bank_details: { beneficiary_name: "Synthetic Beneficiary", iban_masked: "•••• 0000", iban: syntheticIban },
   payouts: [], ...patch,
 });
@@ -783,7 +786,7 @@ test("payout validation compares exact minor units and checks beneficiary and Sa
   ]) {
     assert.equal(validateAffiliatePayout({ ...payoutInput, amount }, minimum, available).amount, reason);
   }
-  for (const iban of ["SA123", "AE" + "0".repeat(22), syntheticIban + "0"]) {
+  for (const iban of ["SA123", "XX-with-punctuation", "GB" + "0".repeat(33)]) {
     assert.equal(validateAffiliatePayout({ ...payoutInput, iban }, "100.00", "250.00").iban, "invalid");
   }
   for (const beneficiary_name of ["AB", "A".repeat(101)]) {

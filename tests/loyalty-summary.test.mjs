@@ -23,7 +23,9 @@ const fixture = name => { const payload = JSON.parse(readFileSync(new URL(`../sr
 const parser = load("src/features/loyalty/api/parse-loyalty-summary.ts", { "@/lib/api/currency-dto": { parseCurrencyDto: value => value } });
 const parse = parser.parseLoyaltySummary;
 const translator = locale => createTranslator({ locale, namespace: "loyalty", messages: JSON.parse(readFileSync(new URL(`../src/messages/${locale}/account.json`, import.meta.url), "utf8")) });
+const currencyModule = load("src/lib/api/currency-dto.ts");
 const summaryModule = load("src/features/loyalty/components/loyalty-summary.tsx", {
+  "@/lib/api/currency-dto": currencyModule,
   "next-intl/server": { getTranslations: async ({ locale }) => translator(locale) },
   "@/components/ui/icons/interface-icons": { CrownIcon: "svg", InfoIcon: "svg" },
 });
@@ -67,7 +69,7 @@ test("real zero balance, pending date, expiry and SAR value render in AR/EN", as
     assert.ok(html.includes('dateTime="2026-11-21T21:29:08+03:00"'));
     assert.ok(html.includes(t("balance.description")));
     const funded = fixture("before_order"); funded.data.value = "17.25";
-    const formatted = new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(17.25);
+    const formatted = currencyModule.formatCurrencyAmount(locale, "17.25", funded.data.currency);
     assert.ok((await render(funded, locale)).includes(formatted));
     assert.ok(!(await render(fixture("confirmed"), locale)).includes("<time"));
   }

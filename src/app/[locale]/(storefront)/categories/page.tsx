@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: t("title"),
-    alternates: getLocalizedAlternates(locale, "/categories"),
+    alternates: await getLocalizedAlternates(locale, "/categories"),
   };
 }
 

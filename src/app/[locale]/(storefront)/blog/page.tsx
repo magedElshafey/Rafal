@@ -14,7 +14,7 @@ import { getLocalizedAlternates } from "@/lib/seo/alternates";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = await getTranslations("ContentPages.blog");
-  return { title: t("title"), description: t("description"), alternates: getLocalizedAlternates(locale, "/blog") };
+  return { title: t("title"), description: t("description"), alternates: await getLocalizedAlternates(locale, "/blog") };
 }
 export default async function BlogPage() {
   const locale = await getLocale();

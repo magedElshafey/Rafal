@@ -177,13 +177,13 @@ test("private route rejects invalid locale, returns no-store data, and hides con
   const request = (locale) => new Request(`https://store.test/api/cart/recommendations?locale=${locale}`);
   assert.equal((await GET(request("fr"))).status, 400);
   assert.equal(state.calls.length, 0);
-  let response = await GET(request("ar"));
+  let response = await GET(request("ar-SA"));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
   assert.deepEqual(await response.json(), { frequentlyOrderedWith: [], related: [] });
   for (const respond of [async () => Response.json({ secret: "database details" }), async () => Response.json({ message: "database details" }, { status: 403 })]) {
     state.respond = respond;
-    response = await GET(request("en"));
+    response = await GET(request("en-SA"));
     assert.equal(response.status, 503);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     assert.deepEqual(await response.json(), { code: "recommendations-unavailable" });

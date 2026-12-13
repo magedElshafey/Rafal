@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
   return {
     title: t("title"),
-    alternates: getLocalizedAlternates(locale, "/products"),
+    alternates: await getLocalizedAlternates(locale, "/products"),
   };
 }
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {

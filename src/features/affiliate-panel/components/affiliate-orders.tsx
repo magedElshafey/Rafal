@@ -1,3 +1,4 @@
+import { formatCurrencyAmount } from "@/lib/api/currency-dto";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,10 +19,6 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
 }) {
   const t = await getTranslations({ locale, namespace: "AffiliatePanel" });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Riyadh" });
-  const money = (value: string, currency: {code: string; decimals: number}) => new Intl.NumberFormat(locale, {
-    style: "currency", currency: currency.code, minimumFractionDigits: currency.decimals,
-    maximumFractionDigits: currency.decimals,
-  }).format(value as `${number}`);
   const pagination = data?.pagination;
   const outOfRange = pagination && pagination.current_page > pagination.last_page;
   const nextPage = pagination ? getNextPageParam(pagination) : undefined;
@@ -59,11 +56,11 @@ export async function AffiliateOrders({ locale, filter, data, error }: {
                     </div>
                     <p className="break-words type-body font-bold text-gold-900">{order.statusLabel}</p>
                     <dl className="grid gap-3 sm:grid-cols-2">
-                      <div><dt>{t("orders.base")}</dt><dd><bdi>{money(order.base, order.currency)}</bdi></dd></div>
-                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{money(order.commission, order.currency)}</bdi></dd></div>
+                      <div><dt>{t("orders.base")}</dt><dd><bdi>{formatCurrencyAmount(locale, order.base, order.currency)}</bdi></dd></div>
+                      <div><dt>{t("orders.commission")}</dt><dd><bdi>{formatCurrencyAmount(locale, order.commission, order.currency)}</bdi></dd></div>
                       {showAdjustment ? <div className="min-w-0">
                         <dt className="break-words">{order.adjustmentLabel || t("orders.adjustment")}</dt>
-                        <dd><bdi>{money(order.adjustment, order.currency)}</bdi></dd>
+                        <dd><bdi>{formatCurrencyAmount(locale, order.adjustment, order.currency)}</bdi></dd>
                       </div> : null}
                     </dl>
                   </li>

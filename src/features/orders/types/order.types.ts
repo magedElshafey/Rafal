@@ -1,3 +1,4 @@
+import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { Language } from "@/i18n/routing";
 import type { VariantAttributes } from "@/lib/variant-attributes";
@@ -78,6 +79,7 @@ export type OrderListItem = Readonly<{
   statusLabel: string;
   total: string;
   currency: string;
+  currencyDetails?: CurrencyDto;
   itemsCount: number;
   firstItem: Readonly<{
     name: string;
@@ -161,6 +163,7 @@ export type OrderDetails = Readonly<{
     vat: Readonly<{ rate: string | null; amount: string | null }> | null;
     total: string;
     currency: string;
+    currencyDetails?: CurrencyDto;
   }>;
   payment: Readonly<{
     method: string | null;

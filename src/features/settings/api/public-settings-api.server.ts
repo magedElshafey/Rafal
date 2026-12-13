@@ -3,7 +3,7 @@ import type { Locale } from "next-intl";
 
 import type { PublicSettings } from "@/features/settings/types/public-settings.types";
 import { serverApi } from "@/lib/api/server-api";
-import type { CountryCode } from "@/i18n/routing";
+import { getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { parseCurrencyDto } from "@/lib/api/currency-dto";
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -40,7 +40,7 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
   }
   string(response.message, "response.message");
   const data = record(response.data, "response.data");
-  if (data.country !== (country ?? (locale.endsWith("AE") ? "AE" : "SA"))) {
+  if (data.country !== (country ?? getStoreRoute(locale).country)) {
     throw new Error("Public settings country does not match the selected store.");
   }
   return {

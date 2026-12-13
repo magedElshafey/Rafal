@@ -8,13 +8,13 @@ import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const modules = new Map();
-function load(name) {
+function load(name, stubs = {}) {
   const file = [name + ".ts", name + ".tsx"].find(existsSync);
   if (modules.has(file)) return modules.get(file).exports;
   const mod = { exports: {} }; modules.set(file, mod);
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, URL, Headers, AbortController, AbortSignal, setTimeout, clearTimeout,
-    require: id => id.startsWith("@/") ? load("src/" + id.slice(2)) : id.startsWith(".") ? load(path.resolve(path.dirname(file), id)) : require(id),
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, URL, Headers, process: { env: { RAFAL_MULTI_COUNTRY: "1" } }, AbortController, AbortSignal, setTimeout, clearTimeout,
+    require: id => id in stubs ? stubs[id] : id.startsWith("@/") ? load("src/" + id.slice(2)) : id.startsWith(".") ? load(path.resolve(path.dirname(file), id)) : require(id),
   });
   return mod.exports;
 }
@@ -25,7 +25,7 @@ test("approved country routes open while deletion remains closed", () => {
   for (const route of ["/account/delete"]) assert.equal(isCatalogueRoute(route), false, route);
 });
 test("Blog and inbox requests retain the selected country", () => {
-  for (const locale of ["ar-SA", "en-SA", "ar-AE", "en-AE"]) for (const path of ["/blog", "/blog/gifts", "/notifications"]) {
+  for (const locale of ["ar-SA", "en-SA", "ar-AE", "en-AE", "ar-KW", "en-KW", "en-JO"]) for (const path of ["/blog", "/blog/gifts", "/notifications"]) {
     const request = backendRequest(locale, { path, headers: { "X-Country-Code": "ZZ" } }, undefined, true);
     assert.equal(request.headers.get("Accept-Language"), locale.slice(0, 2));
     assert.equal(request.headers.has("X-Country-Code"), false);
@@ -56,6 +56,56 @@ test("UAE map suggestions and viewports require UAE administrative evidence", ()
 test("contact accepts international UAE and Saudi phones without changing identity", () => {
   const { validateContactMessage } = load("src/features/contact/utils/contact-message-contract");
   const input = { name: "Customer", email: "customer@example.test", subject: "Question", message: "Message" };
-  for (const phone of ["+971501234567", "+966501234567"]) assert.equal(validateContactMessage({ ...input, phone }).input.phone, phone);
+  for (const phone of ["+971501234567", "+966501234567", "+96551234567"]) assert.equal(validateContactMessage({ ...input, phone }).input.phone, phone);
   assert.equal(validateContactMessage({ ...input, phone: "+971401234567" }).ok, false);
+});
+
+test("historical KWD amounts keep all digits when browsing Saudi Arabia", () => {
+  const { formatOrderMoney } = load("src/features/orders/utils/order-formatters");
+  const formatted = formatOrderMoney("en-SA", "9007199254740993.010", "KWD");
+  assert.match(formatted, /9007199254740993\.010/);
+  assert.match(formatted, /KWD/);
+});
+
+test("catalogue display uses the backend symbol and exact KWD amount", () => {
+  const { catalogueMoneyFormatter } = load("src/features/products/utils/catalogue-money");
+  const formatter = catalogueMoneyFormatter("en-KW", "KWD", { code: "KWD", symbol: "KD", decimals: 3 });
+  const label = formatter.format("9007199254740993.250");
+  assert.match(label, /9007199254740993\.250/);
+  assert.match(label, /KD/);
+});
+
+test("delivery dial metadata constrains new numbers while verified identity stays international", () => {
+  const { normalizeDeliveryMobile, normalizeStoreMobile } = load("src/lib/phone/store-mobile");
+  assert.equal(normalizeStoreMobile("+96551234567", "SA"), "+96551234567");
+  assert.equal(normalizeDeliveryMobile("+96551234567", "+966"), null);
+  for (const phone of ["0096551234567", "51234567"]) assert.equal(normalizeDeliveryMobile(phone, "+965"), "+96551234567");
+  assert.equal(normalizeDeliveryMobile("0501234567", "+966"), "+966501234567");
+  assert.equal(normalizeDeliveryMobile("51234567", ""), null);
+});
+
+test("server directory shortcut and feature calls reject conflicting overrides before transport", async () => {
+  const requests = [];
+  const { serverApi } = load("src/lib/api/server-api", {
+    "@/config/server-env": { serverEnv: { apiBaseUrl: new URL("https://example.test") } },
+    "./http-client": { createHttpClient: () => ({ request: async config => {
+      requests.push(config);
+      return { success: true, data: [{ code: "KW", locales: ["ar"] }] };
+    } }) },
+  });
+  for (const path of ["/countries", "/regions"]) {
+    await assert.rejects(serverApi.request({ locale: "en-KW", country: "AE", path }), /Invalid store request context/);
+  }
+  assert.equal(requests.length, 0);
+  await assert.rejects(serverApi.request({ locale: "en-KW", country: "KW", path: "/regions" }), /unavailable/);
+  assert.deepEqual(requests.map(r => [r.path, r.headers.get("X-Country"), r.headers.get("Accept-Language")]), [["/countries", "KW", "en"]]);
+});
+
+test("alternates use directory languages while preserving the current canonical", async () => {
+  const { getLocalizedAlternates } = load("src/lib/seo/alternates", {
+    "@/features/location/api/store-directory": { storeDirectoryEnabled: true, resolveStoreContext: async () => ({ store: { languages: ["ar"] } }) },
+  });
+  const result = await getLocalizedAlternates("ar-KW", "/blog");
+  assert.equal(result.canonical, "/kw-ar/blog");
+  assert.deepEqual(Object.entries(result.languages), [["ar-KW", "/kw-ar/blog"]]);
 });

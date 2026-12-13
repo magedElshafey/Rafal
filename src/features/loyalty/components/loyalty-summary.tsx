@@ -1,3 +1,4 @@
+import { formatCurrencyAmount } from "@/lib/api/currency-dto";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
@@ -7,12 +8,12 @@ import type { LoyaltySummary as Summary } from "@/features/loyalty/types/loyalty
 export async function LoyaltySummary({ summary, locale }: { summary: Summary; locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "Account.loyalty" });
   const number = new Intl.NumberFormat(locale);
-  const money = new Intl.NumberFormat(locale, { style: "currency", currency: summary.currency.code, minimumFractionDigits: summary.currency.decimals, maximumFractionDigits: summary.currency.decimals });
+  const money = (amount: string) => formatCurrencyAmount(locale, amount, summary.currency);
   const dates = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" });
   const settings = summary.howItWorks;
   const rules = [
-    t("howItWorks.earning", { amount: money.format(Number(settings.amountPerPoint)) }),
-    t("howItWorks.redemption", { points: number.format(settings.redeemPoints), amount: money.format(Number(settings.redeemAmount)) }),
+    t("howItWorks.earning", { amount: money(settings.amountPerPoint) }),
+    t("howItWorks.redemption", { points: number.format(settings.redeemPoints), amount: money(settings.redeemAmount) }),
     t("howItWorks.maximum", { percent: number.format(settings.maxRedeemPercent) }),
     t("howItWorks.minimum", { points: number.format(settings.minRedeemPoints) }),
     t("howItWorks.availability", { days: number.format(settings.returnWindowDays) }),
@@ -30,7 +31,7 @@ export async function LoyaltySummary({ summary, locale }: { summary: Summary; lo
           {t.rich("balance.points", { points: number.format(summary.available), value: (chunks) => <bdi>{chunks}</bdi> })}
         </h2>
         <p className="mt-2 max-w-full break-words type-body-sm text-gray-300">
-          {t.rich("balance.value", { amount: money.format(Number(summary.value)), value: (chunks) => <bdi>{chunks}</bdi> })}
+          {t.rich("balance.value", { amount: money(summary.value), value: (chunks) => <bdi>{chunks}</bdi> })}
         </p>
         {summary.pending > 0 || summary.expiringSoon ? (
           <div className="mt-4 max-w-full space-y-2 border-t border-gray-700 pt-3 type-body-sm text-gold-200">

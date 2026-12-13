@@ -261,7 +261,7 @@ test("request normalizes, sends exactly phone once with retry disabled, and stor
 
 test("invalid phone never reaches transport; missing/false success never creates handoff", async () => {
   const h = harness();
-  assert.equal((await h.load("src/features/auth/actions/request-otp").requestOtp(input({ phone: "+201012345678" }), "en")).ok, false);
+  assert.equal((await h.load("src/features/auth/actions/request-otp").requestOtp(input({ phone: "+20invalid" }), "en")).ok, false);
   assert.equal(h.calls.length, 0);
   for (const payload of [{ message: "ok" }, { success: false, message: "ok" }]) {
     const failed = harness({ payload });
@@ -415,7 +415,7 @@ test("Session cookies retain HttpOnly policy and validate the phone handoff; log
     assert.equal(options.sameSite, "lax");
     assert.equal(options.path, "/");
   }
-  values.set("rafal_auth_pending_phone", "+201012345678");
+  values.set("rafal_auth_pending_phone", "+20invalid");
   assert.equal(await session.getPendingOtpPhone(), null);
   const form = new FormData(); form.set("locale", "en");
   const route = await load("src/features/auth/actions/logout-account").logoutAccount(form);
@@ -601,7 +601,7 @@ test("international phone normalization retains explicit verified identity acros
   for (const phone of ["+971", "+971501", "00971501"]) assert.equal(mobileCountry(phone, "SA"), "AE");
   assert.equal(mobileCountry("+96650", "AE"), "SA");
   assert.equal(mobileCountry("50", "AE"), "AE");
-  for (const phone of ["+971511234567", "+97150123456", "+9715012345678", "+12025550123", "abc", "+966+971501234567"]) {
+  for (const phone of ["+971511234567", "+97150123456", "+9715012345678", "+1", "abc", "+966+971501234567"]) {
     assert.equal(normalizeStoreMobile(phone, "AE"), null, phone);
   }
 });

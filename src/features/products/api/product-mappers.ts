@@ -69,6 +69,7 @@ function mapVariant(
       product.discount_percentage,
       product.discount_end_at,
       product.currency,
+      product.currencyDetails,
     ),
     imageIds,
     warehouseStocks: variant.warehouse_stocks.map((stock) => ({
@@ -98,12 +99,13 @@ function mapPersonalization(
     additionalFee:
       product.personalization_fee === null
         ? null
-        : { amount: Number(product.personalization_fee), currency: product.currency ?? legacyCatalogueCurrency },
+        : { amount: Number(product.personalization_fee), currency: product.currency ?? legacyCatalogueCurrency,
+          ...(product.currencyDetails && { currencyDetails: product.currencyDetails, amountText: product.personalization_fee }) },
   };
 }
 
 export function isVariantInStock(variant: ProductVariantDto): boolean {
-  return variant.is_sellable ?? variant.warehouse_stocks.some((stock) => stock.quantity > 0);
+  return variant.is_sellable !== false && variant.warehouse_stocks.some((stock) => stock.quantity > 0);
 }
 
 function getListingImageUrl(product: ProductDto): string | null {
@@ -170,6 +172,7 @@ export function mapProductDtoToListingProduct(
   if (!priceVariant) return null;
 
   const price = getVariantPricePresentation(priceVariant);
+  const original = priceVariant.effective_price_incl_vat ?? priceVariant.effective_price;
   return {
     badges: product.badges,
     isWishlisted: product.is_wishlist,
@@ -183,6 +186,11 @@ export function mapProductDtoToListingProduct(
     ...(product.currency && { currency: product.currency }),
     personalizable: product.is_personalizable,
     price: price.current,
+    ...(product.currencyDetails && {
+      currencyDetails: product.currencyDetails,
+      priceText: price.hasDiscount ? priceVariant.discounted_price_incl_vat ?? priceVariant.discounted_price ?? original : original,
+      originalPriceText: price.hasDiscount ? original : undefined,
+    }),
     quickAdd: deriveListingQuickAdd(product),
     ratingAverage: product.rating_average,
     reviewsCount: product.reviews_count,

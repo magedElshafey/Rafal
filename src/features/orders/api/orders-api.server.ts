@@ -15,9 +15,7 @@ export async function getOrdersPageDto(
   accessToken: string,
   page: number,
   customerStatuses?: readonly OrderCustomerStatus[],
-  country?: string,
 ) {
-  void country;
   const payload = await serverApi.request<unknown>({ locale,
     path: "/orders",
     headers: {
@@ -28,12 +26,6 @@ export async function getOrdersPageDto(
   });
 
   return parseOrdersPageResponse(payload);
-}
-
-export async function getOrderCountriesDto(locale: Locale, accessToken: string): Promise<{code: string; name: string; count: number}[]> {
-  void locale;
-  void accessToken;
-  return [];
 }
 
 export async function getOrderDetailsDto(

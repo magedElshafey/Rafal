@@ -89,10 +89,20 @@ export function parseCustomerHistory(v: unknown) {
   if (new Set(data.map(r => r.id)).size !== data.length) throw invalid();
   return { data, meta: { current_page: integer(m.current_page, 1), per_page: integer(m.per_page, 1), last_page: integer(m.last_page, 1), total: integer(m.total) } };
 }
-export function parseReturnAggregate(v: unknown) {
-  const r = obj(v); return { order_version: integer(r.order_version, 1), label: enumeration(r.label, ["none", "processing", "partial", "full"]), open_return_id: r.open_return_id === null ? null : integer(r.open_return_id, 1), refunded_total: money(r.refunded_total), currency: enumeration(r.currency, ["SAR", "AED"]), can_request_return: bool(r.can_request_return), window_closes_at: r.window_closes_at === null ? null : timestamp(r.window_closes_at) };
+function currencyCode(value: unknown) {
+  const code = str(value);
+  if (!/^[A-Z]{3}$/.test(code)) throw invalid();
+  return code;
 }
-export function parseReturnLineAggregates(v: unknown) { return unique(list(v, v => { const r = obj(v); return { order_line_id: integer(r.order_line_id, 1), delivered_quantity: integer(r.delivered_quantity), received_quantity: integer(r.received_quantity), refunded_quantity: integer(r.refunded_quantity), refunded_amount: money(r.refunded_amount) }; })); }
+function aggregateMoney(value: unknown) {
+  const amount = str(value);
+  if (!/^\d+\.\d{2,3}$/.test(amount)) throw invalid();
+  return amount;
+}
+export function parseReturnAggregate(v: unknown) {
+  const r = obj(v); return { order_version: integer(r.order_version, 1), label: enumeration(r.label, ["none", "processing", "partial", "full"]), open_return_id: r.open_return_id === null ? null : integer(r.open_return_id, 1), refunded_total: aggregateMoney(r.refunded_total), currency: currencyCode(r.currency), can_request_return: bool(r.can_request_return), window_closes_at: r.window_closes_at === null ? null : timestamp(r.window_closes_at) };
+}
+export function parseReturnLineAggregates(v: unknown) { return unique(list(v, v => { const r = obj(v); return { order_line_id: integer(r.order_line_id, 1), delivered_quantity: integer(r.delivered_quantity), received_quantity: integer(r.received_quantity), refunded_quantity: integer(r.refunded_quantity), refunded_amount: aggregateMoney(r.refunded_amount) }; })); }
 export function parseReturnCommand(v: unknown) { const r = obj(v); return { return_id: integer(r.return_id, 1), order_id: integer(r.order_id, 1), reference: str(r.reference), order_version: integer(r.order_version, 1) }; }
 export function parseReturnEvidence(v: unknown) {
   const r = obj(v); if (r.purpose !== "customer_request" || r.condition !== null) throw invalid();

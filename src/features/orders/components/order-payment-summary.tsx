@@ -92,20 +92,20 @@ export function OrderPaymentSummary({
           <div className="flex items-start justify-between gap-4">
             <dt className="text-gray-500">{financial("discountTotal")}</dt>
             <dd className="text-end font-medium text-gray-700">
-              <bdi>{formatOrderMoney(locale, money.discountTotal, money.currency)}</bdi>
+              <bdi>{formatOrderMoney(locale, money.discountTotal, money.currencyDetails ?? money.currency)}</bdi>
             </dd>
           </div>
         ) : null}
         <div className="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 text-h4 font-bold text-gray-1000">
           <dt>{totalLabel}</dt>
           <dd className="min-w-0 break-words text-end">
-            <bdi>{formatOrderMoney(locale, money.total, money.currency)}</bdi>
+            <bdi>{formatOrderMoney(locale, money.total, money.currencyDetails ?? money.currency)}</bdi>
           </dd>
         </div>
         {loyalty ? [
           { label: t("redeemed"), value: loyalty.pointsRedeemed === null ? null : number.format(loyalty.pointsRedeemed) },
-          { label: t("applied"), value: loyalty.amountApplied === null ? null : formatOrderMoney(locale, loyalty.amountApplied, money.currency) },
-          { label: t("due"), value: loyalty.amountDue === null ? null : formatOrderMoney(locale, loyalty.amountDue, money.currency) },
+          { label: t("applied"), value: loyalty.amountApplied === null ? null : formatOrderMoney(locale, loyalty.amountApplied, money.currencyDetails ?? money.currency) },
+          { label: t("due"), value: loyalty.amountDue === null ? null : formatOrderMoney(locale, loyalty.amountDue, money.currencyDetails ?? money.currency) },
         ].map(row => row.value === null ? null : (
           <div key={row.label} className="flex items-start justify-between gap-4">
             <dt className="min-w-0 text-gray-500">{row.label}</dt>

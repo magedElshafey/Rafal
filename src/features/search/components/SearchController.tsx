@@ -292,7 +292,7 @@ function SearchControllerState({
                     {product.name}
                   </span>
                   <bdi className="mt-1 block type-ui-sm text-gray-700">
-                    {catalogueMoneyFormatter(locale, product.currency).format(product.price)}
+                    {catalogueMoneyFormatter(locale, product.currency, product.currencyDetails).format(product.priceText ?? product.price)}
                   </bdi>
                 </span>
               </button>
