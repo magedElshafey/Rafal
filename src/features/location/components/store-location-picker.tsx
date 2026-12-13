@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { LocationSelector } from "@/components/shared/LocationSelector";
 import { Button } from "@/components/ui/button";
 import { CityPickerDialog } from "@/components/ui/city-picker-dialog";
+import { cityOptionLabel } from "@/features/location/city-option-label";
 import { ConfirmDialog } from "@/components/ui/rafal-modal";
 import { getStoreLocale, getStoreRoute, type CountryCode } from "@/i18n/routing";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -88,6 +89,7 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
         setOpen(true);
       }} />
     {open && confirmingCountry === null && <CityPickerDialog cities={cities.data ?? []}
+      getOptionLabel={option => cityOptionLabel(option, cities.data ?? [])}
       isOpen isLoading={cities.isPending} selectedCityId={cityId} onClose={close}
       selectionDisabled={saving}
       onSelect={(item) => setCityId(item.id)} selectLabel={t("city")}

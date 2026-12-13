@@ -1,5 +1,14 @@
 # EPIC-12 storefront review checkpoint
 
+## Round 02 deployed QA
+
+The test alias served `dev` at `1560172d3bb44b72d597262c90601f8d28680530` (Vercel deployment `dpl_7eZPM9MtqxfWYex8Lid5yGX1RYrv`). The local working tree was clean at the same revision.
+
+- **BUG-04.** With `X-Country: AE` or `KW`, `X-Locale: en`, `Accept-Language: en` and no city, Laravel returned banner 21 in the `men` slot of `GET /home`. Its title was “Luxury Handcrafted Rosary” and its `product_slug` was `boks-hdy-fakhr`. The deployed links preserved their respective country prefixes. `GET /products/boks-hdy-fakhr` returned 404 in both markets with only `success` and `message` (“Product not found”). Neither country's regions supplied an active city for a city-scoped comparison. Under SA, the same PDP returned 200 both without a city and with `city_id=1`, with product ID 3 and SAR variant prices of 575.00 and 860.20. The home catalogue also returned this slug in its Saudi product sections with city 1. AE/KW supplied no PDP price, stock or eligibility evidence.
+- **Frontend disposition.** The localized PDP 404 now explains that the product is unavailable in this store and links to that store's catalogue. The banner target and HTTP not-found handling follow Laravel. Backend/content owners must reconcile the published product destination with the market catalogue. No per-banner detail requests, foreign prices or inferred eligibility.
+- **BUG-08.** The storefront dialogs received localized region names but defaulted to the city name for each option. The store picker and legacy location picker now pass checkout's existing duplicate-name label formatter. Searchable labels and native option text include the region for ambiguous names. The selected value remains the canonical city ID.
+- **Verification.** Five focused tests passed. Changed-file ESLint and the production webpack build passed, including TypeScript and 95 prerenders. In Chromium against the local production build and public Laravel API, the banner opened the store-specific unavailable state in AE and KW, with a link back to the correct catalogue. The Saudi banner opened the product. In both Arabic and English the picker distinguished Riyadh IDs 1 and 14 by region, and selection of ID 14 survived a reload. AE/KW delivery validation still requires eligible products and test cities.
+
 Updated 2026-12-13. Branch `dev` started clean at `287f2a5e1da983df9d3b5b14d6aadae57cfc3638`. All changes since that commit belong to this implementation. The Laravel integration guide v1.0 remains authoritative.
 
 ## Final senior review, 2026-12-13

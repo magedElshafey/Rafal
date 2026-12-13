@@ -523,8 +523,8 @@
       "errorTitle": "تعذر تحميل المنتج",
       "errorDescription": "حدثت مشكلة مؤقتة أثناء تحميل هذا المنتج. حاول مرة أخرى.",
       "retry": "إعادة المحاولة",
-      "notFoundTitle": "المنتج غير موجود",
-      "notFoundDescription": "ربما تمت إزالة هذا المنتج أو أن الرابط غير صحيح.",
+      "notFoundTitle": "المنتج غير متاح في هذا المتجر",
+      "notFoundDescription": "تصفّح منتجات هذا المتجر للاطّلاع على خيارات أخرى.",
       "backToProducts": "تصفح المنتجات"
     },
     "availability": {

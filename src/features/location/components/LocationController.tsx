@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { LocationSelector } from "@/components/shared/LocationSelector";
 import { CityPickerDialog } from "@/components/ui/city-picker-dialog";
+import { cityOptionLabel } from "@/features/location/city-option-label";
 import { cityCatalogQueryOptions } from "@/features/location/api/city-query";
 import { useBrowsingCity } from "@/features/location/components/browsing-city-provider";
 import type { City } from "@/features/location/types";
@@ -65,6 +66,7 @@ export function LocationController({
       {isOpen ? (
         <CityPickerDialog
           cities={citiesQuery.data ?? []}
+          getOptionLabel={option => cityOptionLabel(option, citiesQuery.data ?? [])}
           copy={{
             title: copy.dialogTitle,
             description: copy.dialogDescription,
