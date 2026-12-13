@@ -1,16 +1,22 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
+import { requireUser } from "@/features/auth/server/auth-boundary";
 import { Container } from "@/components/ui/container";
-import { getNotifications } from "@/features/notifications/api/notifications-api.server";
+import { readPage } from "@/features/notifications/actions/notification-actions";
+import { NotificationList } from "@/features/notifications/components/notification-list";
+import { redirect } from "@/i18n/navigation";
 
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = {robots: {index: false, follow: false}};
 
-export default async function NotificationsPage() {
+export default async function NotificationsPage({searchParams}: {searchParams: Promise<{page?: string | string[]}>}) {
   const locale = await getLocale();
-  const [state, t] = await Promise.all([getNotifications(locale), getTranslations("Common.notificationInbox")]);
-  return <Container size="narrow" className="main-content-spacing pb-12">
-    <h1 className="text-h2 font-bold text-gray-1000">{t("title")}</h1>
-    <div role="status" className="mt-6 flex min-h-44 items-center justify-center rounded-lg border border-gray-200 bg-gray-0 p-5 text-center text-gray-700 sm:p-8">
-      <p>{t(state)}</p>
-    </div>
-  </Container>;
+  const raw = (await searchParams).page;
+  const parsed = typeof raw === "string" && /^[1-9]\d*$/.test(raw) ? Number(raw) : 1;
+  const page = Number.isSafeInteger(parsed) ? parsed : 1;
+  const returnTo = page === 1 ? "/notifications" : `/notifications?page=${page}`;
+  const user = await requireUser(returnTo, locale);
+  const scope = {locale, customer: user.id};
+  const initial = await readPage(scope, page);
+  if (!initial.ok && initial.reason === "expired") return redirect({href: {pathname: "/login", query: {returnTo, state: "session-expired"}}, locale});
+  return <Container size="narrow" className="main-content-spacing pb-12"><NotificationList key={`${user.id}:${locale}:${page}`}
+    scope={scope} page={page} initial={initial.ok ? initial.value : null} /></Container>;
 }

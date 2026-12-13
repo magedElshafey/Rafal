@@ -10,7 +10,7 @@ import { headers } from "next/headers";
 import { getStoreRoute, mainStoreCode, routing } from "@/i18n/routing";
 import { isCatalogueRoute } from "@/lib/catalogue-scope";
 import { resolveStoreContext, storeDirectoryEnabled, unavailableStoreDestination } from "@/features/location/api/store-directory";
-import { StoreDirectoryContext } from "@/components/providers/store-directory-provider";
+import { StoreDirectoryProvider } from "@/components/providers/store-directory-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 import { RafalToaster } from "@/components/ui/rafal-toaster";
@@ -101,9 +101,9 @@ export default async function LocaleLayout({
     <html className="overflow-x-hidden" lang={locale} dir={direction}>
       <body className={tajawal.variable}>
         <NextIntlClientProvider>
-          <StoreDirectoryContext.Provider value={context?.stores ?? []}>
+          <StoreDirectoryProvider value={context?.stores ?? []}>
             <QueryProvider key={`${route.country}:${user?.id ?? "guest"}`}>{children}</QueryProvider>
-          </StoreDirectoryContext.Provider>
+          </StoreDirectoryProvider>
         </NextIntlClientProvider>
         <RafalToaster direction={direction} label={feedback("notifications")} dismissLabel={feedback("dismiss")} />
       </body>

@@ -1,3 +1,4 @@
+import { notificationFixture } from "./notification-fixtures.mjs";
 // Local-only backend fixture. This process never contacts Laravel or a provider.
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
@@ -47,6 +48,8 @@ const backend = createServer(async (req, res) => {
     ? Object.fromEntries(await new Response(raw, { headers: { "Content-Type": req.headers["content-type"] } }).formData())
     : undefined;
   requests.push({ path: url.pathname, method: req.method, body: raw, fields, locale: req.headers["x-locale"], authenticated: Boolean(req.headers.authorization) });
+  const inbox = process.env.NOTIFICATIONS_E2E === "1" ? await notificationFixture(req, url, raw) : null;
+  if (inbox) return send({success: !inbox.status, message: "Fixture", data: inbox.data, meta: inbox.meta}, inbox.status ?? 200);
   if (process.env.PDP_PRESENTATION_E2E === "1") {
     const fixture = pdpFixtureResponse(req, url, cart);
     if (fixture) return send(fixture);
@@ -160,7 +163,7 @@ if (!storeFoundation) backend.listen(
 );
 const child = process.env.RAFAL_E2E_BACKEND_ONLY === "1" ? null : spawn(process.execPath, ["node_modules/next/dist/bin/next", process.env.MAP_E2E_PRODUCTION === "1" ? "start" : "dev", "--hostname", "localhost", "--port", "3100"], {
   stdio: "inherit",
-  env: { ...process.env, ...(storeFoundation && { RAFAL_MULTI_COUNTRY: "1", RAFAL_MULTI_COUNTRY_MOCK: "1" }), RAFAL_MAP_E2E: "1", API_BASE_URL: "http://127.0.0.1:3101", NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:3101", SITE_URL: "http://localhost:3100", NEXT_PUBLIC_LOCATIONIQ_TOKEN: process.env.MAP_E2E_NO_TOKEN ? "" : process.env.MAP_E2E_LIVE === "1" ? process.env.NEXT_PUBLIC_LOCATIONIQ_TOKEN ?? "" : "synthetic-mocked-token", USE_MOCK_AUTH: "false", USE_MOCK_API: "false", NEXT_TELEMETRY_DISABLED: "1" },
+  env: { ...process.env, ...(process.env.NOTIFICATIONS_E2E === "1" && {RAFAL_MULTI_COUNTRY:"1"}), ...(storeFoundation && { RAFAL_MULTI_COUNTRY: "1", RAFAL_MULTI_COUNTRY_MOCK: "1" }), RAFAL_MAP_E2E: "1", API_BASE_URL: "http://127.0.0.1:3101", NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:3101", SITE_URL: "http://localhost:3100", NEXT_PUBLIC_LOCATIONIQ_TOKEN: process.env.MAP_E2E_NO_TOKEN ? "" : process.env.MAP_E2E_LIVE === "1" ? process.env.NEXT_PUBLIC_LOCATIONIQ_TOKEN ?? "" : "synthetic-mocked-token", USE_MOCK_AUTH: "false", USE_MOCK_API: "false", NEXT_TELEMETRY_DISABLED: "1" },
 });
 function close() {
   storeMock?.kill();

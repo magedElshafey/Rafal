@@ -5,34 +5,32 @@ import { ChevronLeftIcon } from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
 import { appVersion } from "@/config/app-metadata";
 import { LogoutForm } from "@/features/auth/components/logout-form";
-import {
-  AccountPreferencesSection,
-  type AccountPreferencesSectionCopy,
-} from "@/features/account/settings/components/account-preferences-section";
+import { AccountPreferencesSection } from "@/features/account/settings/components/account-preferences-section";
+import { requireUser } from "@/features/auth/server/auth-boundary";
+import { readSettings } from "@/features/notifications/actions/notification-actions";
+import { Suspense } from "react";
+import { PreferencesSkeleton } from "@/features/account/settings/components/preferences-layout";
+import type { Locale } from "next-intl";
+
+async function SettingsSection({locale}: {locale: Locale}) {
+  const user = await requireUser("/account/settings", locale);
+  const scope = {locale, customer: user.id};
+  const result = await readSettings(scope);
+  return <AccountPreferencesSection key={locale + user.id} scope={scope} initial={result.ok ? result.value : null} />;
+}
 
 export default async function AccountSettingsPage() {
   const [locale, t] = await Promise.all([
     getLocale(),
     getTranslations("Account.settings"),
   ]);
-  const preferencesCopy: AccountPreferencesSectionCopy = {
-    title: t("notifications.title"),
-    orderUpdates: {
-      label: t("notifications.orderUpdates.label"),
-      description: t("notifications.orderUpdates.description"),
-    },
-    offers: {
-      label: t("notifications.offers.label"),
-      description: t("notifications.offers.description"),
-    },
-  };
 
   return (
     <div>
       <h1 className="text-h2 font-bold text-gray-1000">{t("title")}</h1>
 
       <div className="mt-6 space-y-5">
-        <AccountPreferencesSection copy={preferencesCopy} />
+        <Suspense fallback={<PreferencesSkeleton label={t("notifications.loading")} />}><SettingsSection locale={locale} /></Suspense>
 
         <section
           aria-labelledby="account-security-title"

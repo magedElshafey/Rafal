@@ -393,6 +393,30 @@
   "settings": {
     "title": "Settings",
     "notifications": {
+      "order_status": {
+        "label": "Order updates",
+        "description": "Push updates about orders and returns. In-app order and return notifications stay in your inbox."
+      },
+      "promotional_offer": {
+        "label": "Promotional offers",
+        "description": "Store offer notifications. Delivery is coming in a later release."
+      },
+      "account_security": {
+        "label": "Account messages",
+        "description": "Messages related to your account."
+      },
+      "wishlist_low_stock": {
+        "label": "Wishlist low stock",
+        "description": "In-app and push alerts when a wishlisted item is low in stock."
+      },
+      "save": "Save preferences",
+      "saving": "Saving preferences",
+      "saved": "Preferences saved.",
+      "conflict": "Your preferences changed on another device. Review your changes and save again if needed.",
+      "failed": "Changes could not be confirmed. Review your choices and try again.",
+      "loadFailed": "Notification preferences could not be loaded.",
+      "retry": "Retry",
+      "loading": "Loading preferences",
       "title": "Notifications",
       "orderUpdates": {
         "label": "Order notifications",
