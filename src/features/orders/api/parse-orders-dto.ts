@@ -1,5 +1,5 @@
 import { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
-import { parseCurrencyDto } from "@/lib/api/currency-dto";
+import { parseCurrencyDto, type CurrencyDto } from "@/lib/api/currency-dto";
 import type {
   OrderDetailsDto,
   OrderLoyaltyDto,
@@ -51,6 +51,25 @@ function moneyString(value: unknown, path: string): string {
     throw new OrdersContractError(path, "a non-negative decimal money string");
   }
   return amount;
+}
+
+const SUPPORTED_ORDER_CURRENCIES = new Set([
+  "SAR", "AED", "KWD", "BHD", "OMR", "QAR", "JOD", "EGP",
+]);
+
+function parseOrderCurrency(value: unknown, path: string): CurrencyDto {
+  if (typeof value !== "string") return parseCurrencyDto(value, path);
+  if (!SUPPORTED_ORDER_CURRENCIES.has(value)) {
+    throw new OrdersContractError(path, "a supported ISO currency code");
+  }
+  const decimals = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: value,
+  }).resolvedOptions().maximumFractionDigits;
+  if (typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 3) {
+    throw new OrdersContractError(path, "currency precision from zero to three decimals");
+  }
+  return { code: value, symbol: value, decimals };
 }
 
 function timestamp(value: unknown, path: string): string {
@@ -168,7 +187,7 @@ function parseDetails(
     source.shipping_method === null || source.shipping_method === undefined
       ? null
       : parseRecord(source.shipping_method, `${path}.shipping_method`);
-  const currencyDetails = source.currency === undefined ? undefined : parseCurrencyDto(source.currency, `${path}.currency`);
+  const currencyDetails = source.currency === undefined ? undefined : parseOrderCurrency(source.currency, `${path}.currency`);
   const money = parseRecord(source.money, `${path}.money`);
   const vat =
     money.vat === null || money.vat === undefined
@@ -399,7 +418,7 @@ function parseDetails(
 
 function parseOrder(value: unknown, path: string): OrderListItemDto {
   const source = parseRecord(value, path);
-  const currencyDetails = parseCurrencyDto(source.currency, `${path}.currency`);
+  const currencyDetails = parseOrderCurrency(source.currency, `${path}.currency`);
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {

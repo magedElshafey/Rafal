@@ -81,12 +81,13 @@ const { buildOrdersListQuery } = loadSource(
 const { buildOrdersListHref, parseOrderFilter } = loadSource(
   "src/features/orders/utils/orders-search-params",
 );
-const { parseOrderDetailsResponse, OrdersContractError } = loadSource(
+const { parseOrderDetailsResponse, parseGuestCompatibleOrderDetailsResponse, parseOrdersPageResponse, OrdersContractError } = loadSource(
   "src/features/orders/api/parse-orders-dto",
 );
-const { mapOrderDetails } = loadSource(
+const { mapOrderDetails, mapOrdersPage } = loadSource(
   "src/features/orders/api/orders-mapper",
 );
+const { formatOrderMoney } = loadSource("src/features/orders/utils/order-formatters");
 const { OrderTimeline } = loadSource(
   "src/features/orders/components/order-timeline",
 );
@@ -176,6 +177,91 @@ function renderTimeline(events, locale = "en") {
     }),
   );
 }
+
+function ordersPage(currency = "SAR", total = "1725.00") {
+  return {
+    success: true,
+    data: [{
+      order_number: "RF-TEST-001",
+      display_number: "#RF-TEST-001",
+      placed_at: "2026-12-09T12:40:46+03:00",
+      customer_status: "completed",
+      status_label: "Delivered",
+      total,
+      currency,
+      items_count: 1,
+      first_item: { name: "Luxury Handcrafted Rosary", image_url: "https://example.com/product.jpg" },
+    }],
+    meta: { current_page: 1, last_page: 3, per_page: 15, total: 38 },
+  };
+}
+
+test("Orders list normalizes supported string currencies without changing decimal money", () => {
+  for (const [code, amount, decimals] of [
+    ["SAR", "1725.00", 2],
+    ["AED", "1725.00", 2],
+    ["KWD", "1725.000", 3],
+  ]) {
+    const order = mapOrdersPage(parseOrdersPageResponse(ordersPage(code, amount))).orders[0];
+    assert.equal(order.total, amount);
+    assert.equal(order.currency, code);
+    assert.deepEqual({ ...order.currencyDetails }, { code, symbol: code, decimals });
+  }
+});
+
+test("Orders list preserves metadata objects and accepts mixed currency shapes", () => {
+  const metadata = { code: "SAR", symbol: "ر.س", decimals: 2 };
+  const response = ordersPage(metadata);
+  response.data.push({ ...response.data[0], order_number: "RF-TEST-002", currency: "KWD", total: "1.250" });
+  const orders = mapOrdersPage(parseOrdersPageResponse(response)).orders;
+  assert.deepEqual({ ...orders[0].currencyDetails }, metadata);
+  assert.deepEqual({ ...orders[1].currencyDetails }, { code: "KWD", symbol: "KWD", decimals: 3 });
+});
+
+test("Historical KWD list money uses its order currency while browsing Saudi Arabia", () => {
+  const order = mapOrdersPage(parseOrdersPageResponse(ordersPage("KWD", "1.250"))).orders[0];
+  assert.equal(formatOrderMoney("en-SA", order.total, order.currencyDetails), "KWD 1.250");
+});
+
+test("Empty Orders page remains valid", () => {
+  const response = ordersPage();
+  response.data = [];
+  assert.equal(parseOrdersPageResponse(response).data.length, 0);
+});
+
+test("Orders list rejects invalid, missing and malformed currencies", () => {
+  for (const currency of ["", "sar", "ZZZ", "XXX", "USD", "SAR ", null, undefined]) {
+    const response = ordersPage();
+    response.data[0].currency = currency;
+    assert.throws(() => parseOrdersPageResponse(response), /response\.data\[0\]\.currency/);
+  }
+  for (const currency of [{ code: "SAR", symbol: "SAR" }, { code: "SAR", symbol: "", decimals: 2 }, { code: "SAR", symbol: "SAR", decimals: "2" }]) {
+    assert.throws(() => parseOrdersPageResponse(ordersPage(currency)), /Invalid currency at response\.data\[0\]\.currency/);
+  }
+});
+
+test("Verified Order Details currency metadata and money code remain intact", () => {
+  const metadata = { code: "SAR", symbol: "SAR", decimals: 2 };
+  const response = detailResponse([]);
+  response.data.currency = metadata;
+  response.data.money.total = "1725.00";
+  const parsed = parseOrderDetailsResponse(response);
+  assert.deepEqual({ ...parsed.data.money.currencyDetails }, metadata);
+  assert.equal(parsed.data.money.currency, "SAR");
+  assert.equal(parsed.data.money.total, "1725.00");
+  assert.deepEqual({ ...mapOrderDetails(parsed).money.currencyDetails }, metadata);
+  assert.equal(parseGuestCompatibleOrderDetailsResponse(response).data.money.currency, "SAR");
+});
+
+test("Order Details also accepts an observed string top-level currency", () => {
+  const response = detailResponse([]);
+  response.data.currency = "KWD";
+  response.data.money.currency = "KWD";
+  response.data.money.total = "1.250";
+  const parsed = parseOrderDetailsResponse(response);
+  assert.deepEqual({ ...parsed.data.money.currencyDetails }, { code: "KWD", symbol: "KWD", decimals: 3 });
+  assert.equal(parsed.data.money.total, "1.250");
+});
 
 test("All filter maps to no backend statuses", () => {
   assert.deepEqual(Array.from(getOrderCustomerStatuses("all")), []);
