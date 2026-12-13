@@ -1,5 +1,27 @@
 # EPIC-12 storefront review checkpoint
 
+## Round 03 deployed QA
+
+The designated alias served `dev` commit `9e4208345f1805decd8dffc5841f64960ed329b4` on Vercel deployment `dpl_D6LVo3r7mGhuH9PTrWJ98jVKiLxi`. Local HEAD matched, with no staged or working-tree changes at the start. The provider hotfix and Round 02 corrections are in this revision.
+
+**BUG-09 — Could not reproduce on this deployment.** In English with Jeddah selected, a fresh Chromium guest and the authorized QA customer after normal sign-out both started with an empty cart. Each added Abigail Whitehead and the rosary (size 33, English temporary engraving), increased the plain line to two, and retained both lines on navigation. Each obtained a fulfillable SAR quote with two shipping options and zero unavailable lines. The one-time synthetic address was used for quoting only. Both comparison carts were cleared and verified empty. No order or payment was initiated. The QA browser was left signed out.
+
+| Operation | Sanitized evidence |
+| --- | --- |
+| Public Laravel, SA / en | `GET /api/v1/cart?city_id=5` → 200, empty. `POST /api/v1/cart/items` with `{product_variant_id:68,city_id:5,quantity:1}` → 201. Variant 4 with the same city/quantity plus `personalization_language:"en"` and temporary text → 201. Both responses reported success, SA and SAR, contained a guest token and passed the existing parser. Token values were omitted. |
+| Quantity | `PATCH /api/v1/cart/items/{line}` with quantity 2 and city 5 → 200 for the plain product. Trying two of size 33 returned 422 with a one-unit stock limit. This is a separate stock constraint. |
+| Deployed browser | Both PDP Server Action POSTs succeeded. `GET /api/cart?locale=en-SA&cityId=5` returned 200 with line counts 0 → 1 → 2. `POST /api/checkout/quote?locale=en-SA` returned 200 before and after selecting shipping. The final cart read returned zero lines after cleanup. |
+
+The original generic failure remains unassigned. A failing cart read or Server Action trace from the affected session would distinguish upstream rejection, parsing and session persistence. Two preliminary anonymous diagnostic carts (one direct API cart and one first-pass browser cart) lost their session handles before cleanup. Their deletion could not be verified. These are separate from the two cleared comparison carts.
+
+**BUG-10 — Reproduced; upstream cause unresolved.** The authorized synthetic browser rendered the account profile and shared addresses. The Orders document returned 200 with its temporary error for page 1 and for cancelled, completed and in-progress filters. Page 999 rendered the legitimate empty state. Correlation IDs for page 1 and page 999 were `fra1::iad1::8m4dm-1797170747365-7713093b8449` and `fra1::iad1::zrnv7-1797170748462-e9dad15d4065`. The application requests `GET /api/v1/orders?page=1` with server-side Bearer authorization, `X-Country: SA` and `X-Locale: en`. The page catches read/validation exceptions and renders the same error. No authenticated upstream status, response shape or validation path was accessible. A separate direct Laravel request using ordinary browser authentication returned 401; that is not the status of the application's authenticated request.
+
+The approved guide specifies decimal strings and the order's own currency object. Local checks accepted an empty success envelope, rejected an unsuccessful envelope, and preserved a three-decimal KWD row while browsing Saudi Arabia. Verification against an actual historical row remains blocked. Backend follow-up requires the upstream status and redacted field types/nullability for a failing populated page. No change was made to auth, Orders validation or money handling.
+
+**BUG-12 — Corrected.** The authenticated UAE address book displayed “Delivery available”. The shared address card rendered that badge directly from `address.is_serviceable`, with no comparison to the selected store. The integration guide assigns destination validation to checkout. Removed the delivery badge and its copy from the shared address card. The card still shows the saved city and region, and checkout retains its existing eligibility checks.
+
+Four focused regression tests passed, including the address-card render with both serviceability values. Three additional local Orders envelope/currency checks passed. Changed-file ESLint and the production webpack build passed, including TypeScript and 95 prerenders. After deployment, check the same Saudi address in the authenticated UAE address book and confirm checkout continues to validate the destination.
+
 ## Round 02 deployed QA
 
 The test alias served `dev` at `1560172d3bb44b72d597262c90601f8d28680530` (Vercel deployment `dpl_7eZPM9MtqxfWYex8Lid5yGX1RYrv`). The local working tree was clean at the same revision.

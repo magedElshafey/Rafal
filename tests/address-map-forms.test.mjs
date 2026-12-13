@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import path from "node:path";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
@@ -57,6 +58,17 @@ function harness() {
   return { load, render, find, mutations, commits, MapPicker };
 }
 const plain = value => JSON.parse(JSON.stringify(value));
+
+test("shared address cards retain the city without asserting delivery eligibility", () => {
+  const h = harness();
+  const { AddressCard } = h.load("src/features/addresses/components/address-card");
+  const copy = { ...account.addresses.card, serviceable: "Delivery available", notServiceable: "Delivery unavailable" };
+  for (const isServiceable of [true, false]) {
+    const html = renderToStaticMarkup(React.createElement(AddressCard, { address: { ...address, isServiceable }, copy }));
+    assert.match(html, /Riyadh, Region/);
+    assert.doesNotMatch(html, /Delivery (?:available|unavailable)/);
+  }
+});
 
 for (const edit of [false, true]) {
   test(`Address Book ${edit ? "edit" : "add"}: actual form merges safely and preserves exact save input`, () => {

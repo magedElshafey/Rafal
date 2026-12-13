@@ -57,8 +57,6 @@ export default async function AddressesPage() {
       edit: t("card.edit"),
       editLabel: t.raw("card.editLabel") as string,
       recipient: t("card.recipient"),
-      serviceable: t("card.serviceable"),
-      notServiceable: t("card.notServiceable"),
     },
     form: {
       addTitle: t("form.addTitle"),

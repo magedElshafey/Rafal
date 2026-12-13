@@ -1,8 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { CheckIcon, InfoIcon, MapPinIcon } from "@/components/ui/icons";
+import { MapPinIcon } from "@/components/ui/icons";
 import type { Address } from "@/features/addresses/types/address.types";
 import { formatSaudiMobileForDisplay } from "@/lib/phone/saudi-mobile";
-import { cn } from "@/lib/utils";
 
 export type AddressCardCopy = {
   defaultLabel: string;
@@ -11,8 +10,6 @@ export type AddressCardCopy = {
   edit: string;
   editLabel: string;
   recipient: string;
-  serviceable: string;
-  notServiceable: string;
 };
 
 type AddressCardProps = {
@@ -53,21 +50,6 @@ export function AddressCard({
             </bdi>
           </p>
         </div>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 type-caption font-medium",
-            address.isServiceable
-              ? "bg-success/10 text-success"
-              : "bg-gold-50 text-gold-700",
-          )}
-        >
-          {address.isServiceable ? (
-            <CheckIcon aria-hidden="true" className="size-3.5" />
-          ) : (
-            <InfoIcon aria-hidden="true" className="size-3.5" />
-          )}
-          {address.isServiceable ? copy.serviceable : copy.notServiceable}
-        </span>
       </div>
 
       <address className="mt-5 flex min-w-0 gap-2.5 type-body text-gray-600 not-italic">

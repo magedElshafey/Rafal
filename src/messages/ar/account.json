@@ -53,8 +53,6 @@
     "card": {
       "defaultLabel": "افتراضي",
       "recipient": "المستلم",
-      "serviceable": "التوصيل متاح",
-      "notServiceable": "التوصيل غير متاح",
       "edit": "تعديل",
       "editLabel": "تعديل العنوان {label}",
       "delete": "حذف",

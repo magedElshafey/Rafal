@@ -53,8 +53,6 @@
     "card": {
       "defaultLabel": "Default",
       "recipient": "Recipient",
-      "serviceable": "Delivery available",
-      "notServiceable": "Delivery unavailable",
       "edit": "Edit",
       "editLabel": "Edit address {label}",
       "delete": "Delete",
