@@ -203,9 +203,53 @@ test("authenticated Order item and Product identities normalize separately", () 
   }
 });
 
+test("authenticated historical order retains all lines when its fifth product reference is null", () => {
+  const load = sourceLoader({
+    "next-intl": { useTranslations: () => key => key },
+    "@/features/reviews/components/order-product-review-action": {
+      OrderProductReviewAction: ({ productId }) => React.createElement("button", null, productId),
+    },
+  });
+  const raw = orderResponse();
+  const template = raw.data.items[0];
+  raw.data.items = Array.from({ length: 11 }, (_, i) => ({
+    ...template, id: 98 + i, variant_attributes: [],
+  }));
+  Object.assign(raw.data.items[4], {
+    product_id: null, product_name: "Black Rosary with Silver Spacers", image_url: null,
+    variant_sku: "RAF-VAR-lzw-2129", unit_price: "106.64", discount_amount: "0.00", line_total: "106.64",
+  });
+  raw.data.currency = "SAR";
+  raw.data.money.total = "6574.14";
+  raw.data.can_reorder = true;
+  const { parseOrderDetailsResponse } = load("src/features/orders/api/parse-orders-dto");
+  const { mapOrderDetails } = load("src/features/orders/api/orders-mapper");
+  const order = mapOrderDetails(parseOrderDetailsResponse(raw));
+  assert.equal(order.items[4].orderItemId, "102");
+  assert.equal(order.items[4].productId, null);
+  assert.equal(order.items[4].discountAmount, "0.00");
+  assert.equal(order.money.total, "6574.14");
+  assert.equal(order.money.currency, "SAR");
+  assert.equal(order.capabilities.canReorder, true);
+  const { OrderItems } = load("src/features/orders/components/order-items");
+  const html = renderToStaticMarkup(React.createElement(OrderItems, {
+    items: order.items, attributeLabels: {}, currency: order.money.currencyDetails,
+    locale: "en", quantityLabel: count => `Quantity ${count}`, reviewCopy, title: "Products", unitPriceLabel: "Unit price",
+  }));
+  const lines = html.match(/<li\b[^>]*>[\s\S]*?<\/li>/g);
+  assert.equal(lines.length, 11);
+  assert.match(lines[4], /Black Rosary with Silver Spacers/);
+  assert.match(lines[4], /RAF-VAR-lzw-2129/);
+  assert.match(lines[4], /Quantity 1/);
+  assert.equal(lines[4].match(/106\.64/g)?.length, 2);
+  assert.doesNotMatch(lines[4], /<(?:a|button)\b/);
+  assert.match(lines[0], /<button>17<\/button>/);
+});
+
 test("Order Product rendering submits Product ID and keys by Order Item ID", () => {
   const calls = [];
   const load = sourceLoader({
+    "next-intl": { useTranslations: () => key => key },
     "@/features/reviews/components/order-product-review-action": {
       OrderProductReviewAction: (props) => {
         calls.push(props);

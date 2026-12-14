@@ -36,7 +36,7 @@ export function mapOrdersPage(response: OrdersPageResponseDto): OrdersPage {
 }
 
 export function mapOrderDetails(
-  response: OrderDetailsResponseDto<number | null>,
+  response: OrderDetailsResponseDto,
 ): OrderDetails {
   const order = response.data;
   return {

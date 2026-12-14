@@ -42,9 +42,7 @@ export type OrdersPageResponseDto = {
   };
 };
 
-export type OrderDetailsDto<
-  TProductId extends number | null = number,
-> = {
+export type OrderDetailsDto = {
   id: number;
   return_summary?: ReturnType<typeof parseReturnAggregate>;
   return_lines?: ReturnType<typeof parseReturnLineAggregates>;
@@ -58,7 +56,7 @@ export type OrderDetailsDto<
   placed_at: string;
   items: Array<{
     id: number;
-    product_id: TProductId;
+    product_id: number | null;
     product_name: string;
     variant_sku: string | null;
     variant_attributes: VariantAttributes;
@@ -119,9 +117,7 @@ export type OrderDetailsDto<
   can_request_return: boolean;
 };
 
-export type OrderDetailsResponseDto<
-  TProductId extends number | null = number,
-> = {
+export type OrderDetailsResponseDto = {
   success: true;
-  data: OrderDetailsDto<TProductId>;
+  data: OrderDetailsDto;
 };

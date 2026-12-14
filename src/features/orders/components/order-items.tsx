@@ -53,6 +53,9 @@ export function OrderItems({
                 <h3 className="type-body font-bold text-gray-1000">
                   {item.productName}
                 </h3>
+                {item.productId === null && attributes.length === 0 && item.variantSku ? (
+                  <p className="mt-1 type-caption text-gray-500"><bdi>{item.variantSku}</bdi></p>
+                ) : null}
                 {returnLines?.find(l => String(l.order_line_id) === item.orderItemId)?.refunded_quantity ? <p className="mt-1 type-caption text-gold-600">{t("returnedLine", { count: returnLines.find(l => String(l.order_line_id) === item.orderItemId)!.refunded_quantity, total: item.quantity })}</p> : null}
                 {attributes.length > 0 ? (
                   <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 type-caption text-gray-500">

@@ -158,18 +158,8 @@ function parseOrderLoyalty(value: unknown, path: string): OrderLoyaltyDto | null
 function parseDetails(
   value: unknown,
   path: string,
-  requireProductId: true,
-): OrderDetailsDto;
-function parseDetails(
-  value: unknown,
-  path: string,
-  requireProductId: false,
-): OrderDetailsDto<number | null>;
-function parseDetails(
-  value: unknown,
-  path: string,
-  requireProductId: boolean,
-): OrderDetailsDto<number | null> {
+  requireProductIdField: boolean,
+): OrderDetailsDto {
   const source = parseRecord(value, path);
   const gift =
     source.gift === null || source.gift === undefined
@@ -222,14 +212,12 @@ function parseDetails(
     items: parseArray(source.items, `${path}.items`).map((item, index) => {
       const itemPath = `${path}.items[${index}]`;
       const itemSource = parseRecord(item, itemPath);
+      if (requireProductIdField && itemSource.product_id === undefined) {
+        throw new OrdersContractError(`${itemPath}.product_id`, "a positive safe integer or null");
+      }
       return {
         id: positiveInteger(itemSource.id, `${itemPath}.id`),
-        product_id: requireProductId
-          ? positiveInteger(itemSource.product_id, `${itemPath}.product_id`)
-          : optionalPositiveInteger(
-              itemSource.product_id,
-              `${itemPath}.product_id`,
-            ),
+        product_id: optionalPositiveInteger(itemSource.product_id, `${itemPath}.product_id`),
         product_name: parseNonEmptyString(
           itemSource.product_name,
           `${itemPath}.product_name`,
@@ -496,7 +484,7 @@ export function parseOrderDetailsResponse(
 
 export function parseGuestCompatibleOrderDetailsResponse(
   value: unknown,
-): OrderDetailsResponseDto<number | null> {
+): OrderDetailsResponseDto {
   const source = parseRecord(value, "response");
   if (source.success !== true) {
     throw new OrdersContractError("response.success", "true");
