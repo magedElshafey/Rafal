@@ -69,13 +69,26 @@ test("supplied Tabby order structure uses existing hosted mapping, preserving mo
   }
 });
 
+test("Tamara uses the shared hosted result and rejects lookalike redirect hosts", () => {
+  const payload = JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-place-tabby.json"), "utf8"));
+  payload.data.payment.method = "tamara";
+  payload.meta.payment.payment_url = "https://checkout.tamara.co/pay?session=synthetic";
+  const result = legacy(parse(payload), undefined, { buyer: { kind: "authenticated" }, paymentMethod: "tamara" });
+  assert.equal(result.kind, "hosted-payment-required");
+  assert.equal(result.handoff.paymentUrl, payload.meta.payment.payment_url);
+  for (const url of ["http://checkout.tamara.co/pay", "https://checkout.tamara.co.evil.example/pay", "https://user@checkout.tamara.co/pay", "https://checkout.tamara.co:444/pay"]) {
+    const invalid = structuredClone(payload); invalid.meta.payment.payment_url = url;
+    assert.throws(() => legacy(parse(invalid), undefined, { buyer: { kind: "authenticated" }, paymentMethod: "tamara" }));
+  }
+});
+
 test("BNPL metadata survives discovery; invalid metadata disables only Tabby", () => {
   const bnpl = { available: true, reason: null, min_amount: "1.00", max_amount: "5000.00", instalments: 4, instalment_amount: null };
   const payload = { success: true, message: "Test", data: { card: { label: "Card", icon: "card" }, tabby: { label: "Tabby", icon: "tabby", bnpl } } };
   assert.equal(JSON.stringify(methods(payload).data.tabby.bnpl), JSON.stringify(bnpl));
   for (const invalid of [undefined, null, {}, { ...bnpl, available: "true" }, { ...bnpl, instalment_amount: 5 }, { ...bnpl, instalments: 0 }]) {
     const parsed = methods({ ...payload, data: { ...payload.data, tabby: { ...payload.data.tabby, bnpl: invalid } } });
-    assert.equal(parsed.data.tabby.bnpl, null);
+    assert.equal(parsed.data.tabby.bnpl, invalid === undefined ? undefined : null);
     assert.equal(parsed.data.card.label, "Card");
   }
 });
@@ -102,6 +115,25 @@ test("known missing-email rejection survives the private boundary without leakin
     assert.equal(server.state.deleted, 0);
   }
 });
+test("confirmed self-referral Place conflict preserves public totals and establishes a rejected attempt", async () => {
+  const evidence = JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-affiliate-conflicts.json"), "utf8"));
+  const server = harness();
+  server.state.identity = { kind: "authenticated", bearerToken: "synthetic-account" };
+  const { ApiError } = server.load("src/lib/api/api-error");
+  server.state.error = new ApiError({ status: 409, message: evidence.selfReferral.message, details: { totals: { ...evidence.after, affiliate_commission_base: "PRIVATE" } } });
+  const response = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
+  const body = await response.json();
+  assert.equal(body.code, "self-referral");
+  assert.equal(body.totals.affiliate_discount, "0.00");
+  assert.equal(body.totals.total, "144.90");
+  assert.equal(JSON.stringify(body).includes("PRIVATE"), false);
+  assert.equal(server.state.deleted, 0);
+  const { isDefinitivePrePlaceRejection } = server.load("src/features/checkout/utils/checkout-place-attempt");
+  assert.equal(isDefinitivePrePlaceRejection(new ApiError({ status: 409, code: body.code, message: "safe", details: body.totals })), true);
+  server.state.error = new ApiError({ status: 409, message: "Unrelated conflict", details: { totals: evidence.after } });
+  const unknown = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
+  assert.equal((await unknown.json()).code, "checkout-conflict-uncertain");
+});
 
 for (const method of ["apple_pay", "tap", "tabby"]) {
   test(`${method}: new Guest OTP evidence does not expand authenticated OTP or Guest direct hosted Place`, () => {
@@ -122,13 +154,13 @@ test("Guest supported methods retain identity through private input and serializ
   const parseInput = h.load("src/features/checkout/server/parse-checkout-place-request").parseCheckoutPlaceRequest;
   const serialize = h.load("src/features/checkout/api/checkout-place-serializer").serializeCheckoutPlaceRequest;
   assert.equal(serialize(parseInput(input)).payment_method, "card");
-  for (const paymentMethod of ["card", "apple_pay", "tap", "tabby"]) {
+  for (const paymentMethod of ["card", "apple_pay", "tap", "tabby", "tamara", "future_provider"]) {
     const parsed = parseInput({ ...input, paymentMethod });
     assert.equal(parsed.paymentMethod, paymentMethod);
     assert.equal(serialize(parsed).payment_method, paymentMethod);
     assert.equal(serialize(parsed)["guest[phone]"], input.buyer.phone);
   }
-  for (const paymentMethod of ["bank_transfer", "unknown"]) {
+  for (const paymentMethod of ["bank_transfer", "invalid-code!"]) {
     assert.equal(parseInput({ ...input, paymentMethod }), null);
     assert.throws(() => serialize({ ...input, paymentMethod }));
   }
@@ -324,7 +356,7 @@ test("contradictory and unsupported states fail closed without carrying handoff 
     (p) => { p.data.requires_verification = true; },
     (p) => { p.meta.requires_verification = true; },
     (p) => { p.data.payment.paid_at = p.data.placed_at; },
-    (p) => { p.data.payment.method = "future"; },
+    (p) => { p.data.payment.method = "invalid-code!"; },
     (p) => { delete p.data.requires_verification; },
   ];
   for (const change of changes) {

@@ -3,6 +3,7 @@ import { CheckoutContractError } from "@/features/checkout/api/parse-checkout-dt
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
 import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-checkout-hosted-payment";
 import { parseCheckoutOrderLoyalty } from "@/features/checkout/api/parse-checkout-order-loyalty";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 const { parseRecord, parseString, parseNonEmptyString } = createRuntimeValidators(
   (path, expected) => new CheckoutContractError(path, expected),
@@ -29,7 +30,7 @@ export function parseCheckoutPlaceResult(value: unknown): CheckoutPlaceResult {
   }
   const paymentMethod = source.paymentMethod;
   if (source.kind === "verification-required" && paymentMethod !== undefined &&
-    paymentMethod !== "card" && paymentMethod !== "apple_pay" && paymentMethod !== "tap" && paymentMethod !== "tabby") {
+    (typeof paymentMethod !== "string" || !isCheckoutPaymentCode(paymentMethod))) {
     throw new CheckoutContractError("result.paymentMethod", "a supported payment method");
   }
   const address = parseRecord(source.shippingAddress, "result.shippingAddress");
@@ -62,7 +63,7 @@ export function parseCheckoutPlaceResult(value: unknown): CheckoutPlaceResult {
   };
   return source.kind === "confirmed" ? { ...order, kind: "confirmed" } : {
     ...order, kind: "verification-required",
-    ...(paymentMethod === "card" || paymentMethod === "apple_pay" || paymentMethod === "tap" || paymentMethod === "tabby" ? { paymentMethod } : {}),
+    ...(typeof paymentMethod === "string" && isCheckoutPaymentCode(paymentMethod) ? { paymentMethod } : {}),
     verificationExpiresAt: source.verificationExpiresAt === null ? null : parseString(source.verificationExpiresAt, "result.verificationExpiresAt"),
   };
 }

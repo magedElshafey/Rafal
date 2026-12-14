@@ -56,7 +56,7 @@ const render = (discovery, locale = "en", selectedCode = "card") => renderToStat
 
 test("Tabby follows backend availability, renders its plain-text label, and never invents installment money", () => {
   for (const available of [true, false, undefined]) {
-    const html = render({ kind: "ready", methods: [{ code: "tabby", label: "Backend Tabby", icon: "tabby", bnpl: available === undefined ? null : { available, reason: null, instalment_amount: null } }] }, "en", "tabby");
+    const html = render({ kind: "ready", methods: [{ code: "tabby", label: "Backend Tabby", icon: "tabby", bnpl: available === undefined ? null : { available, reason: null, instalments: 4, instalment_amount: null } }] }, "en", "tabby");
     assert.ok(html.includes("Backend Tabby"));
     const radio = html.match(/<input[^>]+>/)[0];
     assert.equal(radio.includes("disabled="), available !== true);
@@ -66,13 +66,29 @@ test("Tabby follows backend availability, renders its plain-text label, and neve
   assert.ok(!render({ kind: "ready", methods: [] }).includes('value="tabby"'));
 });
 
-test("known discovered methods retain backend order; untrusted labels/icons and unknown codes are not rendered", () => {
+test("Tamara reuses BNPL metadata and an advertised future method needs no UI allowlist", () => {
+  const bnpl = { available: true, reason: null, min_amount: "1.00", max_amount: "5000.00", instalments: 4, instalment_amount: null };
+  const html = render({ kind: "ready", methods: [
+    { code: "tamara", label: "Tamara", icon: "tamara", bnpl },
+    { code: "future_provider", label: "Future provider", icon: "unknown" },
+  ] }, "en", "tamara");
+  assert.ok(html.includes("Tamara"));
+  assert.ok(html.includes(copy("en").bnplInstallments.replace("{count}", "4")));
+  assert.ok(html.includes('value="future_provider"'));
+  assert.equal(html.includes("undefined"), false);
+  const unavailable = render({ kind: "ready", methods: [{ code: "tamara", label: "Tamara", icon: "tamara", bnpl: { ...bnpl, available: false, reason: "Unavailable for this order" } }] }, "en", "tamara");
+  assert.ok(unavailable.includes("Unavailable for this order"));
+  assert.match(unavailable, /disabled=""/);
+});
+
+test("advertised methods retain backend order and labels render as escaped text", () => {
   const html = render({ kind: "ready", methods });
   assert.ok(html.indexOf('value="tap"') < html.indexOf('value="card"'));
   assert.ok(html.indexOf('value="card"') < html.indexOf('value="apple_pay"'));
   assert.equal(html.includes('value="bank_transfer"'), false);
-  assert.equal(html.includes('value="future"'), false);
-  assert.equal(html.includes("untrusted"), false);
+  assert.equal(html.includes('value="future"'), true);
+  assert.equal(html.includes("<script>"), false);
+  assert.ok(html.includes("&lt;script&gt;"));
 });
 
 for (const locale of ["ar", "en"]) {
@@ -80,12 +96,11 @@ for (const locale of ["ar", "en"]) {
     const html = render({ kind: "ready", methods }, locale);
     assert.ok(html.includes(copy(locale).title));
     assert.ok(html.includes(copy(locale).notice));
-    for (const code of ["card", "apple_pay", "tap"]) assert.ok(html.includes(copy(locale).methods[code].label));
-    assert.equal(html.includes(copy(locale).methods.bank_transfer.label), false);
+    assert.ok(html.includes("&lt;script&gt;untrusted-label&lt;/script&gt;"));
     assert.match(html, /<fieldset aria-describedby=/);
     assert.match(html, /<legend class="sr-only">/);
     const radios = html.match(/<input[^>]+>/g);
-    assert.equal(radios.length, 3);
+    assert.equal(radios.length, 4);
     assert.equal(new Set(radios.map((input) => input.match(/name="([^"]+)"/)[1])).size, 1);
     for (const radio of radios) {
       assert.match(radio, /type="radio"/);
@@ -103,29 +118,29 @@ for (const locale of ["ar", "en"]) {
   });
 }
 
-test("Card fallback is independent; additional methods require advertisement and bank transfer stays hidden", () => {
-  assert.equal(canSelectCheckoutPayment("card"), true);
+test("all methods require advertisement and bank transfer stays hidden", () => {
+  assert.equal(canSelectCheckoutPayment("card"), false);
   for (const code of ["tap", "apple_pay", "bank_transfer", "future"]) assert.equal(canSelectCheckoutPayment(code), false);
   for (const code of ["tap", "apple_pay"]) assert.equal(canSelectCheckoutPayment(code, true), true);
+  assert.equal(canSelectCheckoutPayment("card", true), true);
+  assert.equal(canSelectCheckoutPayment("future", true), true);
   assert.equal(canSelectCheckoutPayment("bank_transfer", true), false);
-  assert.equal(isCheckoutPaymentCode("future"), false);
+  assert.equal(isCheckoutPaymentCode("future"), true);
   const html = render({ kind: "ready", methods }, "en", "tap");
   assert.match(html, /<input[^>]*checked=""[^>]*value="tap"|<input[^>]*value="tap"[^>]*checked=""/);
   const withoutCard = render({ kind: "ready", methods: methods.filter((method) => method.code !== "card") });
   assert.doesNotMatch(withoutCard, /checked=/);
 });
 
-test("loading, failure, empty and unsupported-only states remain local and explicit", () => {
+test("loading, failure and empty states remain local and explicit", () => {
   const loading = renderToStaticMarkup(React.createElement(CheckoutPaymentLoading, props()));
   assert.match(loading, /role="status"/);
   assert.match(loading, /aria-busy="true"/);
   assert.ok(loading.includes(copy("en").loading));
   assert.ok(render({ kind: "unavailable" }).includes(copy("en").unavailable));
-  for (const entries of [[], methods.filter((method) => method.code === "future")]) {
-    const html = render({ kind: "ready", methods: entries });
-    assert.ok(html.includes(copy("en").empty));
-    assert.doesNotMatch(html, /type="radio"/);
-  }
+  const html = render({ kind: "ready", methods: [] });
+  assert.ok(html.includes(copy("en").empty));
+  assert.doesNotMatch(html, /type="radio"/);
 });
 
 test("current server identity is used afresh for Guest and authenticated discovery without serializing credentials", async () => {
@@ -179,15 +194,15 @@ test("real React Suspense streams unrelated checkout content and loading before 
   assert.ok(html.includes(copy("en").unavailable));
 });
 
-test("submission checks selection consistency and accepts only implemented methods", () => {
+test("submission checks discovery consistency and rejects bank transfer", () => {
   const page = source("src/features/checkout/components/checkout-page.tsx");
   const place = page.slice(page.indexOf("const placeRequest:"), page.indexOf("  return (", page.indexOf("const placeRequest:")));
-  assert.match(place, /canSubmitCheckoutPayment\(selectedPaymentCode, selectedPaymentDiscovery\?\.discovery === paymentDiscovery, selectedPaymentDiscovery\?\.bnplAvailable === true\)/);
+  assert.match(place, /canSubmitCheckoutPayment\(selectedPaymentCode, selectedPaymentDiscovery\?\.source === paymentDiscovery/);
   assert.match(place, /!cityTransitionLocked &&\s*paymentReady &&/);
-  assert.match(page, /if \(canSelectCheckoutPayment\(code, true, bnplAvailable\)\)/);
+  assert.match(page, /if \(canSelectCheckoutPayment\(code, true, available\)\)/);
   const { serializeCheckoutPlaceRequest } = h.load("src/features/checkout/api/checkout-place-serializer");
   const { parseCheckoutPlaceRequest } = h.load("src/features/checkout/server/parse-checkout-place-request");
-  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, buyer: { kind: "authenticated" } };
+  const request = { destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" } };
   assert.equal(serializeCheckoutPlaceRequest(request).payment_method, "card");
   assert.equal(parseCheckoutPlaceRequest({ ...request, paymentMethod: "tap" }).paymentMethod, "tap");
   assert.equal(parseCheckoutPlaceRequest({ ...request, paymentMethod: "bank_transfer" }), null);

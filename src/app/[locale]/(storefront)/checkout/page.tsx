@@ -128,6 +128,8 @@ export default async function CheckoutRoute() {
       empty: t(getStoreRoute(locale).country === "SA" ? "payment.empty" : "payment.internationalEmpty"),
       disabled: t("payment.disabled"),
       bnplUnavailable: t("payment.bnplUnavailable"),
+      bnplInstallments: t("payment.bnplInstallments", { count: "{count}" }),
+      bnplInstallmentAmount: t("payment.bnplInstallmentAmount", { count: "{count}", amount: "{amount}" }),
       methods: {
         card: { label: t(getStoreRoute(locale).country === "SA" ? "payment.methods.card.label" : "payment.internationalCardLabel"), description: t("payment.methods.card.description") },
         apple_pay: { label: t("payment.methods.apple_pay.label"), description: t("payment.methods.apple_pay.description") },
@@ -297,6 +299,7 @@ export default async function CheckoutRoute() {
       outcomeUnknown: t("place.outcomeUnknown"),
       orderCreated: t("place.orderCreated"),
       checkoutChanged: t("place.checkoutChanged"),
+      selfReferral: t("place.selfReferral"),
       emailRequired: t("place.emailRequired"),
       unavailableTitle: t("place.unavailableTitle"),
       unavailableDescription: t("place.unavailableDescription"),

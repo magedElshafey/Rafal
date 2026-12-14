@@ -1,5 +1,6 @@
 import { hasLocale } from "next-intl";
 import { parseCheckoutConflictTotals, type CheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
+import { checkoutConflictKind } from "@/features/checkout/api/checkout-conflict-kind";
 
 import { parseCheckoutUnavailableLines } from "@/features/checkout/api/parse-checkout-dto";
 import {
@@ -107,7 +108,8 @@ export async function POST(request: Request) {
         const details = error.details;
         const totals = details && typeof details === "object" && "totals" in details
           ? parseCheckoutConflictTotals(details.totals) : null;
-        return errorResponse("checkout-conflict-uncertain", 409, undefined, totals);
+        const kind = checkoutConflictKind(error.status, error.message);
+        return errorResponse(kind && totals ? kind : "checkout-conflict-uncertain", 409, undefined, totals);
       }
       if (error.status === 422) return errorResponse("checkout-rejected", 422);
     }

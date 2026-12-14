@@ -6,6 +6,7 @@ import type {
   CheckoutQuoteRequest,
 } from "@/features/checkout/types/checkout.types";
 import { ApiError } from "@/lib/api/api-error";
+import { parseCheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
 
 export const checkoutQuoteQueryKeyRoot = ["checkout", "quote"] as const;
 
@@ -36,15 +37,18 @@ async function fetchCheckoutQuote(
 
   if (!response.ok) {
     let code: string | undefined;
+    let totals: ReturnType<typeof parseCheckoutConflictTotals> = null;
     try {
-      const body = (await response.json()) as { code?: unknown };
+      const body = (await response.json()) as { code?: unknown; totals?: unknown };
       code = typeof body.code === "string" ? body.code : undefined;
+      totals = parseCheckoutConflictTotals(body.totals);
     } catch {
       // The browser boundary intentionally falls back to a safe generic error.
     }
     throw new ApiError({
       status: response.status,
       code,
+      details: totals,
       message: "Checkout quote request failed.",
     });
   }

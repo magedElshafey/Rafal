@@ -50,7 +50,7 @@ export type CheckoutPlaceRequest = Readonly<{
   destination: CheckoutDestination;
   shippingMethodId: number;
   buyer: CheckoutBuyer;
-  paymentMethod?: "card" | "apple_pay" | "tap" | "tabby";
+  paymentMethod?: string;
 }>;
 
 export type CheckoutVerifyRequest = Readonly<{

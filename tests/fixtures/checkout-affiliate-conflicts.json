@@ -1,0 +1,30 @@
+{
+  "before": {
+    "subtotal": "111.00",
+    "affiliate_discount": "11.10",
+    "coupon_discount": "0.00",
+    "discount_total": "11.10",
+    "shipping_fee": "15.00",
+    "taxable_amount": "114.90",
+    "vat": { "rate": "15.00", "amount": "17.24" },
+    "total": "132.14",
+    "amount_due": "132.14",
+    "currency": "SAR",
+    "loyalty": { "points_used": 0, "amount_applied": "0.00", "amount_due": "132.14" }
+  },
+  "after": {
+    "subtotal": "111.00",
+    "affiliate_discount": "0.00",
+    "coupon_discount": "0.00",
+    "discount_total": "0.00",
+    "shipping_fee": "15.00",
+    "taxable_amount": "126.00",
+    "vat": { "rate": "15.00", "amount": "18.90" },
+    "total": "144.90",
+    "amount_due": "144.90",
+    "currency": "SAR",
+    "loyalty": { "points_used": 0, "amount_applied": "0.00", "amount_due": "144.90" }
+  },
+  "quoteConflict": { "success": false, "message": "Order total was updated, please review." },
+  "selfReferral": { "success": false, "message": "You cannot use your own code." }
+}

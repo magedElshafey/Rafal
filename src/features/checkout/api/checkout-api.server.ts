@@ -24,6 +24,7 @@ import { parseCheckoutPaymentMethodsResponse } from "@/features/checkout/api/par
 import type { CheckoutPaymentMethod } from "@/features/checkout/types/checkout.types";
 import type { CheckoutPlaceDiagnostics } from "@/features/checkout/server/checkout-place-diagnostics";
 import { createCheckoutPlaceDiagnostics } from "@/features/checkout/server/checkout-place-diagnostics";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-checkout-verify-result";
 
 export type CheckoutTransportIdentity =
@@ -186,6 +187,9 @@ export async function verifyCheckoutOrder(
     if (input.expectedPaymentMethod !== undefined && response.data.payment?.method !== input.expectedPaymentMethod) {
       throw new CheckoutContractError("response.data.payment.method", "the Place-confirmed payment method");
     }
+    if (input.expectedPaymentMethod === undefined && response.data.status === "confirmed" && response.data.payment?.method !== "card") {
+      throw new CheckoutContractError("response.data.payment.method", "the legacy Card payment method");
+    }
     // Verify can clear the OTP flag while retaining pending_verification status.
     // Keep the earlier flag-retaining variant, but reject conflicting metadata.
     // This continuation is specific to Verify, not a paid or Place outcome.
@@ -194,7 +198,7 @@ export async function verifyCheckoutOrder(
     if (response.data.status === "pending_verification" && verificationRequired !== null &&
       (metadataRequired == null || metadataRequired === verificationRequired) &&
       (response.data.payment?.method === "card" ||
-        (verificationRequired === false && ["apple_pay", "tap", "tabby"].includes(response.data.payment?.method ?? ""))) &&
+        (verificationRequired === false && typeof response.data.payment?.method === "string" && isCheckoutPaymentCode(response.data.payment.method))) &&
       response.data.payment?.status === "pending" && response.data.payment.paid_at === null && response.meta?.payment) {
       const handoff = response.meta.payment;
       return parseCheckoutHostedPaymentResult({

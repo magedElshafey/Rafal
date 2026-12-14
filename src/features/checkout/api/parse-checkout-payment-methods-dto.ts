@@ -1,6 +1,7 @@
 import type { CheckoutBnpl, CheckoutPaymentMethodsResponseDto } from "@/features/checkout/api/checkout-payment-methods-dto";
 import { CheckoutContractError } from "@/features/checkout/api/parse-checkout-dto";
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 const { parseRecord, parseBoolean, parseString, parseNonEmptyString } = createRuntimeValidators(
   (path, expected) => new CheckoutContractError(path, expected),
@@ -28,11 +29,12 @@ export function parseCheckoutPaymentMethodsResponse(value: unknown): CheckoutPay
     // Empty data is a valid unavailable state. Unknown codes are data, not capabilities.
     data: Object.fromEntries(Object.entries(data).map(([code, value]) => {
       parseNonEmptyString(code, "response.data method code");
+      if (code !== "bank_transfer" && !isCheckoutPaymentCode(code)) throw new CheckoutContractError("response.data method code", "a safe payment code");
       const method = parseRecord(value, "response.data method");
       return [code, {
         label: parseNonEmptyString(method.label, "response.data method.label"),
         icon: parseNonEmptyString(method.icon, "response.data method.icon"),
-        ...(code === "tabby" || method.bnpl !== undefined ? { bnpl: parseBnpl(method.bnpl) } : {}),
+        ...(method.bnpl !== undefined ? { bnpl: parseBnpl(method.bnpl) } : {}),
       }];
     })),
   };

@@ -109,6 +109,7 @@ function harness(locale = "ar", method = "card") {
 const hostedFixture = (method = "card") => {
   const payload = JSON.parse(readFileSync(path.join(root, method === "card" ? "tests/fixtures/checkout-verify-hosted.json" : "tests/fixtures/checkout-guest-verify-hosted.json"), "utf8"));
   payload.data.payment.method = method;
+  if (method === "tamara") payload.meta.payment.payment_url = "https://checkout.tamara.co/pay?session=synthetic";
   return payload;
 };
 
@@ -183,7 +184,7 @@ test("a matching expected method cannot authorize invalid Laravel payment state 
 });
 
 for (const locale of ["ar", "en"]) {
-  for (const method of ["card", "apple_pay", "tap", "tabby"]) {
+  for (const method of ["card", "apple_pay", "tap", "tabby", "tamara"]) {
   for (const failure of [null, "storageFails", "navigationFails"]) {
     test(`${locale}: hosted ${method} handoff, ${failure ?? "success"}, preserves pending identity without repeating Verify`, async () => {
       const h = harness(locale, method);
@@ -235,7 +236,7 @@ test("expired stored handoff retains pending recovery and never re-verifies or r
 });
 
 test("Verify hosted result validates server and browser contracts, rejecting unsafe or contradictory handoffs", async () => {
-  for (const method of ["card", "apple_pay", "tap", "tabby"]) {
+  for (const method of ["card", "apple_pay", "tap", "tabby", "tamara"]) {
   for (const change of [
     p => { p.meta.payment.payment_url = "https://checkout.tap.company.evil.example/pay"; },
     p => { p.meta.payment.payment_url = "http://checkout.tap.company/pay"; },
@@ -255,7 +256,7 @@ test("Verify hosted result validates server and browser contracts, rejecting uns
     p => { delete p.data.requires_verification; },
     p => { p.data.payment.status = "paid"; },
     p => { p.data.payment.paid_at = "2026-01-01T00:00:00Z"; },
-    p => { p.data.payment.method = "unknown"; },
+    p => { p.data.payment.method = "invalid-code!"; },
     p => { p.data.payment.method = "bank_transfer"; },
     p => { p.data.status = "confirmed"; },
   ]) {
@@ -364,7 +365,7 @@ test("private Verify rejects absent/invalid phone, email fallback and invalid OT
   const h = harness();
   const route = h.load("src/app/api/checkout/orders/[orderNumber]/verify/route");
   for (const body of [{ otp: "123456" }, { email: "test@example.invalid", otp: "123456" },
-    ...[null, "bank_transfer", "unknown", 123].map(expectedPaymentMethod => ({ phone, otp: "123456", expectedPaymentMethod })),
+    ...[null, "bank_transfer", "invalid-code!", 123].map(expectedPaymentMethod => ({ phone, otp: "123456", expectedPaymentMethod })),
     { phone, email: "test@example.invalid", otp: "123456" },
     ...[null, 123, "", "invalid", "12345", "+1invalid"].map(phone => ({ phone, otp: "123456" })),
     { phone, otp: "123" }, { phone, otp: "abcdef" }]) {

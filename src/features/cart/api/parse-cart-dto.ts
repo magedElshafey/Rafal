@@ -257,13 +257,16 @@ function parseGiftRecipient(
 function parseCoupon(value: unknown, path: string): CartCouponDto | null {
   if (value === null) return null;
   const source = record(value, path);
+  const code = string(source.code, `${path}.code`);
+  const applied = boolean(source.applied, `${path}.applied`);
+  if (!applied) return { code, applied: false, reason: string(source.reason, `${path}.reason`) };
   const type = source.type;
   if (type !== undefined && type !== "fixed" && type !== "percent" && type !== "affiliate") {
     throw new CartContractError(`${path}.type`, '"fixed", "percent", "affiliate", or an omitted type');
   }
   const common = {
-    code: string(source.code, `${path}.code`),
-    applied: boolean(source.applied, `${path}.applied`),
+    code,
+    applied: true as const,
     discount: decimalString(source.discount, `${path}.discount`),
   };
   if (type === "affiliate") {

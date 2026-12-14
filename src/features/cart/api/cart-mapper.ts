@@ -33,9 +33,10 @@ function mapPersonalization(value: unknown | null): CartLinePersonalization | nu
 
 function mapCoupon(coupon: CartCouponDto | null, currency: string): CartCoupon | null {
   if (coupon === null) return null;
+  if (!coupon.applied) return { code: coupon.code, applied: false, reason: coupon.reason };
   const common = {
     code: coupon.code,
-    applied: coupon.applied,
+    applied: true as const,
     discount: money(coupon.discount, currency),
   };
   return coupon.type === "affiliate"

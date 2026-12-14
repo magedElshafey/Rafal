@@ -50,14 +50,12 @@ export type CartTotalsLineDto = {
   discount_active: boolean;
 };
 
-export type CartCouponDto = {
-  code: string;
-  applied: boolean;
-  discount: string;
-} & (
-  | { type?: "fixed" | "percent"; name: string }
-  | { type: "affiliate"; name?: string; percent: string }
-);
+export type CartCouponDto =
+  | { code: string; applied: false; reason: string }
+  | ({ code: string; applied: true; discount: string } & (
+      | { type?: "fixed" | "percent"; name: string }
+      | { type: "affiliate"; name?: string; percent: string }
+    ));
 
 export type CartDataDto = {
   country_code: string;

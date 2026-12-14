@@ -1,5 +1,6 @@
 import type { CheckoutPlaceResponseDto } from "@/features/checkout/api/checkout-place-dto";
 import type { CheckoutPaymentOutcome, CheckoutPaymentOutcomeContext } from "@/features/checkout/types/checkout.types";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 export function normalizeCheckoutPayment(response: CheckoutPlaceResponseDto): CheckoutPaymentOutcome {
   const { data, meta } = response;
@@ -35,20 +36,19 @@ export function normalizeCheckoutPayment(response: CheckoutPlaceResponseDto): Ch
     (payment && payment.status !== "paid" && payment.paid_at !== null) ||
     (payment?.status === "paid" && (!payment.paid_at || handoff))
   ) return unresolved("contradictory");
-  // Keep legacy Card variants; additional methods require the existing strict OTP flags.
-  // Tabby reuses this generic path; its live Guest response remains a QA requirement.
+  // Keep legacy Card variants; other advertised methods require strict OTP flags.
   const otpPaymentSupported = !payment ||
     (payment.status === "pending" && payment.paid_at === null &&
-      (payment.method === "card" || (["apple_pay", "tap", "tabby"].includes(payment.method) &&
+      (payment.method === "card" || (isCheckoutPaymentCode(payment.method) &&
         data.status === "pending_verification" && required === true && metadataRequired === true)));
   if (otp && otpPaymentSupported && !handoff && (data.status === "pending_verification" || data.status === "new")) {
     return { ...context, kind: "verification-required", nextAction: "verify-otp" };
   }
   if (!payment) return unresolved("missing-payment");
-  if (!otp && data.status === "confirmed" && payment.status === "paid") {
+  if (!otp && data.status === "confirmed" && payment.status === "paid" && isCheckoutPaymentCode(payment.method)) {
     return { ...context, kind: "paid", nextAction: "confirm" };
   }
-  if (!otp && data.status === "new" && ["card", "apple_pay", "tap", "tabby"].includes(payment.method) && payment.status === "pending" && required === false) {
+  if (!otp && data.status === "new" && isCheckoutPaymentCode(payment.method) && payment.status === "pending" && required === false) {
     if (!handoff) return unresolved("missing-handoff");
     return {
       ...context, kind: "hosted-payment-pending", nextAction: "hosted-payment",

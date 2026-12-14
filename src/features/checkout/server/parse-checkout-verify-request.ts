@@ -1,5 +1,6 @@
 import type { CheckoutVerifyRequest } from "@/features/checkout/types/checkout.types";
 import { isValidStoreMobile } from "@/lib/phone/store-mobile";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 const OTP_PATTERN = /^\d{6}$/;
 
@@ -22,8 +23,7 @@ export function parseCheckoutVerifyRequest(
     return null;
   }
   const expectedPaymentMethod = value.expectedPaymentMethod;
-  if (expectedPaymentMethod !== undefined && expectedPaymentMethod !== "card" &&
-    expectedPaymentMethod !== "apple_pay" && expectedPaymentMethod !== "tap" && expectedPaymentMethod !== "tabby") return null;
+  if (expectedPaymentMethod !== undefined && (typeof expectedPaymentMethod !== "string" || !isCheckoutPaymentCode(expectedPaymentMethod))) return null;
 
   return isValidStoreMobile(value.phone) && OTP_PATTERN.test(value.otp)
     ? { orderNumber: orderNumber.trim(), phone: value.phone, otp: value.otp,

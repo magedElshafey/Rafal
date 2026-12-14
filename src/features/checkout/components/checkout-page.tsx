@@ -4,7 +4,6 @@ import { beginRecommendationTransition } from "@/features/cart/api/cart-recommen
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations, type Locale } from "next-intl";
-import { getStoreRoute } from "@/i18n/routing";
 import { CheckoutLoyalty } from "@/features/checkout/components/checkout-loyalty";
 import { Suspense, useRef, useState } from "react";
 
@@ -57,6 +56,7 @@ import {
 import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-checkout-hosted-payment";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/api-error";
+import { parseCheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
 import { CheckoutPaymentLoading, CheckoutPaymentRead, type CheckoutPaymentCopy } from "@/features/checkout/components/checkout-payment-section";
 import { canSelectCheckoutPayment, canSubmitCheckoutPayment, legacyCheckoutPaymentMethod, type CheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 import type { CheckoutPaymentDiscovery } from "@/features/checkout/types/checkout.types";
@@ -82,6 +82,7 @@ export type CheckoutPageCopy = {
     outcomeUnknown: string;
     orderCreated: string;
     checkoutChanged: string;
+    selfReferral: string;
     emailRequired: string;
     unavailableTitle: string;
     unavailableDescription: string;
@@ -147,10 +148,11 @@ export function CheckoutPage({
   >(null);
   // Only additional methods depend on the discovery snapshot that offered them.
   const [selectedPaymentCode, setSelectedPaymentCode] = useState<CheckoutPaymentCode>(legacyCheckoutPaymentMethod);
-  const [selectedPaymentDiscovery, setSelectedPaymentDiscovery] = useState<{ discovery: Promise<CheckoutPaymentDiscovery>; bnplAvailable: boolean; label?: string } | null>(null);
+  const [selectedPaymentDiscovery, setSelectedPaymentDiscovery] = useState<{ source: Promise<CheckoutPaymentDiscovery>; code: string; label: string; available: boolean } | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState<number | null>(null);
   const [usePoints, setUsePoints] = useState<0 | 1>(0);
   const [reviewQuote, setReviewQuote] = useState(false);
+  const [conflictFeedback, setConflictFeedback] = useState<"order-total-updated" | "self-referral" | null>(null);
   const [preparingPlace, setPreparingPlace] = useState(false);
   const request: CheckoutQuoteRequest | null = destination
     ? {
@@ -160,6 +162,12 @@ export function CheckoutPage({
       }
     : null;
   const quoteQuery = useCheckoutQuote(locale, request);
+  const retryQuote = () => {
+    if (quoteQuery.error instanceof ApiError && quoteQuery.error.code === "order-total-updated") {
+      removeCurrentCartQueries(queryClient);
+    }
+    void quoteQuery.refetch();
+  };
 
   const setRecipientGiftMutationPending = (pending: boolean) => {
     if (pending) quoteInputsVersionRef.current++;
@@ -289,9 +297,9 @@ export function CheckoutPage({
     : guestBuyer;
   const placeRequest: CheckoutPlaceRequest | null =
     destination && shippingMethodId !== null && buyer && quote
-      ? { destination, shippingMethodId, buyer, expectedTotal: quote.totals.total, usePoints: isAuthenticated ? usePoints : 0, ...(selectedPaymentCode !== "bank_transfer" ? { paymentMethod: selectedPaymentCode } : {}) }
+      ? { destination, shippingMethodId, buyer, expectedTotal: quote.totals.total, usePoints: isAuthenticated ? usePoints : 0, paymentMethod: selectedPaymentCode }
       : null;
-  const paymentReady = (getStoreRoute(locale).country === "SA" || selectedPaymentDiscovery?.discovery === paymentDiscovery) && canSubmitCheckoutPayment(selectedPaymentCode, selectedPaymentDiscovery?.discovery === paymentDiscovery, selectedPaymentDiscovery?.bnplAvailable === true);
+  const paymentReady = canSubmitCheckoutPayment(selectedPaymentCode, selectedPaymentDiscovery?.source === paymentDiscovery && selectedPaymentDiscovery.code === selectedPaymentCode, selectedPaymentDiscovery?.available === true);
   // Mutation error state can arrive before placeOrder records the outcome.
   const uncertainPlaceError =
     placeMutation.isError &&
@@ -331,6 +339,7 @@ export function CheckoutPage({
     placeInFlightRef.current = true;
     setPreparingPlace(true);
     setReviewQuote(false);
+    setConflictFeedback(null);
     const submittedInputsVersion = quoteInputsVersionRef.current;
     const recommendationTransition = beginRecommendationTransition(queryClient);
     placeMutation.reset();
@@ -389,6 +398,13 @@ export function CheckoutPage({
       if (requestStarted && createdOrderNumber === null) {
         if (isDefinitivePrePlaceRejection(error)) {
           placeAttemptLockedRef.current = false;
+          if (error instanceof ApiError && (error.code === "order-total-updated" || error.code === "self-referral")) {
+            setConflictFeedback(error.code);
+            setReviewQuote(true);
+            removeCurrentCartQueries(queryClient);
+            try { await quoteQuery.refetch(); } catch { /* Keep the quote unavailable for explicit retry. */ }
+            placeMutation.reset();
+          }
         } else {
           // Includes malformed successes and backend HTTP errors: neither proves
           // that no order exists. Edits/mutation.reset must not unlock this attempt.
@@ -438,7 +454,7 @@ export function CheckoutPage({
             isError={quoteError}
             isLoading={quoteLoading}
             locale={locale}
-            onRetry={() => void quoteQuery.refetch()}
+            onRetry={retryQuote}
             onSelect={selectShipping}
             quote={quote}
             selectedShippingMethodId={shippingMethodId}
@@ -461,11 +477,11 @@ export function CheckoutPage({
               copy={copy.payment}
               step={isAuthenticated ? "3" : "4"}
               selectedCode={paymentReady ? selectedPaymentCode : null}
-              onSelect={(code, bnplAvailable = false, label) => {
-                if (canSelectCheckoutPayment(code, true, bnplAvailable)) {
+              onSelect={(code, available = true, label) => {
+                if (canSelectCheckoutPayment(code, true, available)) {
                   quoteInputsVersionRef.current++;
                   setSelectedPaymentCode(code);
-                  setSelectedPaymentDiscovery({ discovery: paymentDiscovery, bnplAvailable, label });
+                  setSelectedPaymentDiscovery({ source: paymentDiscovery, code, label: label ?? code, available });
                 }
               }}
             />
@@ -484,7 +500,8 @@ export function CheckoutPage({
         <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
           <CheckoutSummary
             quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409}
-            onRetry={() => void quoteQuery.refetch()}
+            conflictTotals={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.code === "order-total-updated" ? parseCheckoutConflictTotals(quoteQuery.error.details) : null}
+            onRetry={retryQuote}
             loyaltyLabels={isAuthenticated ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
             loyaltyCard={isAuthenticated ? <CheckoutLoyalty
               locale={locale}
@@ -496,7 +513,7 @@ export function CheckoutPage({
               hasDestination={hasDestination}
               error={quoteError}
               maxRedeemPercent={maxRedeemPercent}
-              onRetry={() => void quoteQuery.refetch()}
+              onRetry={retryQuote}
               onChange={checked => {
                 if (placeInFlightRef.current || placeAttemptLockedRef.current) return;
                 quoteInputsVersionRef.current++;
@@ -514,7 +531,7 @@ export function CheckoutPage({
             placeAction={
               <div>
                 {isAuthenticated && quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 ? <p id="checkout-loyalty-place-blocked" role="status" className="mb-3 type-body-sm text-gray-700">{loyaltyT("zeroDue")}</p> : null}
-                {reviewQuote ? <p role="status" className="mb-3 type-body-sm text-gray-700">{loyaltyT("reviewQuote")}</p> : null}
+                {reviewQuote ? <p role="status" className="mb-3 type-body-sm text-gray-700">{conflictFeedback === "self-referral" ? copy.place.selfReferral : conflictFeedback === "order-total-updated" ? copy.summary.changed : loyaltyT("reviewQuote")}</p> : null}
                 {placeMutation.error instanceof ApiError && placeMutation.error.code === "checkout-email-required" ? (
                   <p role="alert" className="mb-3 type-body-sm text-destructive">{copy.place.emailRequired}</p>
                 ) : null}
@@ -555,7 +572,7 @@ export function CheckoutPage({
                   </p>
                 ) : null}
                 <p id="checkout-submitted-payment" className="mb-3 type-body-sm text-gray-600">
-                  {copy.payment.submissionNotice.replace("{method}", (selectedPaymentCode === "tabby" ? selectedPaymentDiscovery?.label : undefined) ?? copy.payment.methods[selectedPaymentCode]?.label ?? copy.payment.selectionUnavailable)}
+                  {copy.payment.submissionNotice.replace("{method}", paymentReady ? selectedPaymentDiscovery?.label ?? copy.payment.selectionUnavailable : copy.payment.selectionUnavailable)}
                 </p>
                 {!paymentReady ? (
                   <div className="mb-3">
@@ -573,7 +590,6 @@ export function CheckoutPage({
                 >
                   {copy.place.submit}
                 </Button>
-                {!paymentReady && getStoreRoute(locale).country === "SA" ? <Button variant="ghost" onClick={() => setSelectedPaymentCode("card")}>{copy.payment.methods.card.label}</Button> : null}
               </div>
             }
             quote={quote}

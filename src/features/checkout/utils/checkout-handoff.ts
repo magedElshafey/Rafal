@@ -7,6 +7,7 @@ import type {
 } from "@/features/checkout/types/checkout.types";
 import { isValidStoreMobile } from "@/lib/phone/store-mobile";
 import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-checkout-verify-result";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 const VERIFICATION_KEY_PREFIX = "rafal:checkout:verification:";
 const CONFIRMATION_KEY_PREFIX = "rafal:checkout:confirmation:";
@@ -86,8 +87,8 @@ export function readCheckoutVerificationHandoff(
   }
   const context = value as Record<string, unknown>;
   return context.orderNumber === orderNumber &&
-    (context.paymentMethod === undefined || context.paymentMethod === "card" ||
-      context.paymentMethod === "apple_pay" || context.paymentMethod === "tap" || context.paymentMethod === "tabby") &&
+    (context.paymentMethod === undefined ||
+      (typeof context.paymentMethod === "string" && isCheckoutPaymentCode(context.paymentMethod))) &&
     typeof context.displayNumber === "string" &&
     typeof context.phone === "string" && isValidStoreMobile(context.phone) &&
     (context.verificationExpiresAt === null ||

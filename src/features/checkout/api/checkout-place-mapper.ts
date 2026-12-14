@@ -4,6 +4,7 @@ import { parseCheckoutHostedPaymentResult } from "@/features/checkout/api/parse-
 import { normalizeCheckoutPayment } from "@/features/checkout/api/normalize-checkout-payment";
 import { CheckoutContractError } from "@/features/checkout/api/parse-checkout-dto";
 import { decideCheckoutPayment } from "@/features/checkout/utils/checkout-payment-decision";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 import type { CheckoutPlaceDiagnostics } from "@/features/checkout/server/checkout-place-diagnostics";
 
 export function mapCheckoutPlaceResult(
@@ -90,7 +91,7 @@ export function mapCheckoutPlaceResult(
         kind: "verification-required",
         ...order,
         ...(request?.buyer.kind !== "authenticated" &&
-          (paymentMethod === "card" || paymentMethod === "apple_pay" || paymentMethod === "tap" || paymentMethod === "tabby")
+          paymentMethod !== undefined && isCheckoutPaymentCode(paymentMethod)
           ? { paymentMethod } : {}),
         verificationExpiresAt:
           data.verification_expires_at ??

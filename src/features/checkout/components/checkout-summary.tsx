@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { VariantAttributeValue } from "@/components/ui/variant-attribute-value";
 import type { CartMoney } from "@/features/cart/types/cart.types";
 import type { CheckoutQuote } from "@/features/checkout/types/checkout.types";
+import type { CheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
 import { Link } from "@/i18n/navigation";
 import { vatDisplayRounding, vatInclusiveAmount } from "@/lib/vat-presentation";
 
@@ -56,6 +57,7 @@ type CheckoutSummaryProps = {
   loyaltyLabels?: { applied: string; due: string };
   quote: CheckoutQuote | null;
   quoteConflict?: boolean;
+  conflictTotals?: CheckoutConflictTotals | null;
   onRetry?: () => void;
 };
 
@@ -101,6 +103,7 @@ export function CheckoutSummary({
   loyaltyLabels,
   quote,
   quoteConflict = false,
+  conflictTotals,
   onRetry,
 }: CheckoutSummaryProps) {
   const rounding = quote ? vatDisplayRounding(quote.totals.total, quote.totals.vat.rate, quote.totals.currency,
@@ -211,6 +214,10 @@ export function CheckoutSummary({
       ) : !quote ? (
         <div className="mt-5 space-y-3 border-t border-gray-200 pt-5 type-body-sm text-gray-500">
           <p role={quoteConflict ? "alert" : undefined}>{quoteConflict ? copy.changed : hasDestination ? copy.unavailable : copy.waiting}</p>
+          {quoteConflict && conflictTotals?.currency ? <dl className="space-y-2">
+            {conflictTotals.affiliate_discount !== undefined ? <SummaryRow label={copy.affiliateDiscount} value={`−${formatMoney(locale, conflictTotals.affiliate_discount, conflictTotals.currency)}`} discount /> : null}
+            <SummaryRow label={copy.total} value={formatMoney(locale, conflictTotals.total, conflictTotals.currency)} />
+          </dl> : null}
           {quoteConflict && onRetry && <Button variant="outline" onClick={onRetry}>{copy.retry}</Button>}
         </div>
       ) : (

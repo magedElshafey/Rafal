@@ -1,19 +1,16 @@
-export const checkoutPaymentCodes = ["card", "apple_pay", "bank_transfer", "tap", "tabby"] as const;
-export type CheckoutPaymentCode = (typeof checkoutPaymentCodes)[number];
+export type CheckoutPaymentCode = string;
 
-// Implemented-method boundary. Tabby consumes backend availability without
-// duplicating eligibility rules. Laravel determines final method acceptance.
-// Card remains the compatibility default for older browser requests.
+// Card remains the initial selection only when it is actually advertised.
 export const legacyCheckoutPaymentMethod = "card" as const;
 
-export function canSubmitCheckoutPayment(selectedCode: string | null, advertised = false, bnplAvailable = false): boolean {
-  return selectedCode !== null && canSelectCheckoutPayment(selectedCode, advertised, bnplAvailable);
+export function isCheckoutPaymentCode(code: string): boolean {
+  return /^[a-z][a-z0-9_]{0,63}$/.test(code) && code !== "bank_transfer";
 }
 
-export function isCheckoutPaymentCode(code: string): code is CheckoutPaymentCode {
-  return checkoutPaymentCodes.some((known) => known === code);
+export function canSelectCheckoutPayment(code: string, advertised = false, available = true): boolean {
+  return advertised && available && isCheckoutPaymentCode(code);
 }
 
-export function canSelectCheckoutPayment(code: string, advertised = false, bnplAvailable = false): boolean {
-  return code === "card" || (advertised && (code === "apple_pay" || code === "tap" || (code === "tabby" && bnplAvailable)));
+export function canSubmitCheckoutPayment(selectedCode: string | null, advertised = false, available = true): boolean {
+  return selectedCode !== null && canSelectCheckoutPayment(selectedCode, advertised, available);
 }

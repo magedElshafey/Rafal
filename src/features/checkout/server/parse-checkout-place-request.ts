@@ -1,5 +1,6 @@
 import type { CheckoutPlaceRequest } from "@/features/checkout/types/checkout.types";
 import { checkoutGuestBuyerFromDraft } from "@/features/checkout/utils/checkout-buyer";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 import { parseCheckoutDestination } from "@/features/checkout/server/parse-checkout-quote-request";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,7 +37,7 @@ export function parseCheckoutPlaceRequest(
   const method = value.paymentMethod;
   if (value.usePoints !== undefined && value.usePoints !== 0 && value.usePoints !== 1) return null;
   const points: Pick<CheckoutPlaceRequest, "usePoints"> = value.usePoints === undefined ? {} : { usePoints: value.usePoints };
-  if (method !== undefined && method !== "card" && method !== "apple_pay" && method !== "tap" && method !== "tabby") return null;
+  if (method !== undefined && (typeof method !== "string" || !isCheckoutPaymentCode(method))) return null;
 
   if (
     value.buyer.kind === "authenticated" &&

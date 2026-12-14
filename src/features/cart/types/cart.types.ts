@@ -117,14 +117,12 @@ export type CartSummary = {
   vat: { rate: string; includedAmount: CartMoney };
 };
 
-export type CartCoupon = {
-  code: string;
-  applied: boolean;
-  discount: CartMoney;
-} & (
-  | { type?: "fixed" | "percent"; name: string }
-  | { type: "affiliate"; name?: string; percent: string }
-);
+export type CartCoupon =
+  | { code: string; applied: false; reason: string }
+  | ({ code: string; applied: true; discount: CartMoney } & (
+      | { type?: "fixed" | "percent"; name: string }
+      | { type: "affiliate"; name?: string; percent: string }
+    ));
 
 export type CartSnapshot = {
   /** Storefront settings supplied by the existing Cart read, not Laravel Cart DTOs. */

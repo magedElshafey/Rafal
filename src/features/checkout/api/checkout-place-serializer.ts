@@ -7,10 +7,10 @@ import { CheckoutContractError } from "@/features/checkout/api/parse-checkout-dt
 export function serializeCheckoutPlaceRequest(
   input: CheckoutPlaceRequest,
 ): CheckoutPlaceRequestDto {
-  // Validate implemented transport codes here; Laravel owns final eligibility.
+  // Validate the method shape; Laravel owns final advertised-method eligibility.
   const method: string = input.paymentMethod ?? "card";
-  if (!isCheckoutPaymentCode(method) || method === "bank_transfer") {
-    throw new CheckoutContractError("request.paymentMethod", "an implemented payment method");
+  if (!isCheckoutPaymentCode(method)) {
+    throw new CheckoutContractError("request.paymentMethod", "an advertised payment method code");
   }
   const destination = serializeCheckoutQuoteRequest({
     usePoints: input.usePoints ?? 0,

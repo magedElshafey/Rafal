@@ -142,6 +142,22 @@ test("upstream 409 crosses private route and browser boundary without leaking in
   const response = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en-SA", { method: "POST", body: JSON.stringify(request) }));
   assert.equal(response.headers.get("Cache-Control"), "private, no-store"); assert.deepEqual(await response.json(), { code: "checkout-changed" });
 });
+test("confirmed inactive-Affiliate Quote conflict preserves safe updated totals and localized review", async () => {
+  const evidence = JSON.parse(readFileSync("tests/fixtures/checkout-affiliate-conflicts.json", "utf8"));
+  const h = boundaryHarness(false);
+  h.state.status = 409;
+  h.state.payload = { ...evidence.quoteConflict, errors: { totals: { ...evidence.after, affiliate_commission_base: "PRIVATE" } } };
+  const response = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=en-SA", { method: "POST", body: JSON.stringify(request) }));
+  const body = await response.json();
+  assert.equal(body.code, "order-total-updated");
+  assert.equal(body.totals.total, "144.90");
+  assert.equal(body.totals.affiliate_discount, "0.00");
+  assert.equal(body.totals.vat.amount, "18.90");
+  assert.equal(JSON.stringify(body).includes("PRIVATE"), false);
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: copy("en"), hasDestination: true, isLoading: false, items: [], locale: "en", quote: null, quoteConflict: true, conflictTotals: body.totals }));
+  assert.ok(html.includes(copy("en").changed));
+  assert.ok(html.includes("144.90"));
+});
 test("returning from Cart/coupon changes refetches; conflict rejects stale data and explicit retry preserves request", async () => {
   const replies = []; const calls = [];
   const load = loader({}, { fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return replies.shift(); } });
@@ -201,7 +217,7 @@ test("Checkout page excludes cached totals after a conflict or during refresh an
     assert.deepEqual(find(tree, "destination-view").props.committedDestination, request.destination);
     const buttons = node => { if (!node || typeof node !== "object") return []; return [...(typeof node.props?.onClick === "function" ? [node] : []), ...React.Children.toArray(node.props?.children).flatMap(buttons)]; };
     const submit = buttons(summary.props.placeAction).find(node => node.props.children === copy.place.submit);
-    assert.ok(submit); assert.equal(submit.props.disabled, phase !== "ready");
+    assert.ok(submit); assert.equal(submit.props.disabled, true); // Discovery has not offered any method.
     if (phase !== "ready") summary.props.onRetry();
   }
   assert.equal(retries, 2);

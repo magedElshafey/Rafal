@@ -4,14 +4,16 @@ import { CheckoutCartSessionError, quoteCurrentCheckout } from "@/features/check
 import { parseCheckoutQuoteRequest } from "@/features/checkout/server/parse-checkout-quote-request";
 import { routing } from "@/i18n/routing";
 import { ApiError } from "@/lib/api/api-error";
+import { checkoutConflictKind } from "@/features/checkout/api/checkout-conflict-kind";
+import { parseCheckoutConflictTotals, type CheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
 
 const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
 } as const;
 
-function errorResponse(code: string, status: number) {
+function errorResponse(code: string, status: number, totals?: CheckoutConflictTotals | null) {
   return Response.json(
-    { code },
+    { code, ...(totals ? { totals } : {}) },
     { status, headers: PRIVATE_NO_STORE_HEADERS },
   );
 }
@@ -47,9 +49,11 @@ export async function POST(request: Request) {
       return errorResponse("unauthorized", 401);
     }
     if (error instanceof ApiError && error.status === 409) {
-      // Preserve the conflict meaning without forwarding private upstream errors
-      // or using a partial conflict snapshot as a replacement for a fresh Quote.
-      return errorResponse("checkout-changed", 409);
+      const details = error.details;
+      const totals = details && typeof details === "object" && "totals" in details
+        ? parseCheckoutConflictTotals(details.totals) : null;
+      const kind = checkoutConflictKind(error.status, error.message);
+      return errorResponse(kind && totals ? kind : "checkout-changed", 409, totals);
     }
     return errorResponse("service-unavailable", 503);
   }

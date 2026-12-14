@@ -105,10 +105,12 @@ test("null coupon and existing nullable cart fields remain intact", () => {
   assert.equal(cart.gift.message, null);
 });
 
-test("unapplied store and Affiliate coupons are not promoted to applied", () => {
+test("invalid unapplied store and Affiliate coupons retain reason without financial metadata", () => {
   for (const coupon of [affiliate(), { code: "STORE", name: "Store", discount: "0.00" }]) {
-    const { cart } = parseAndMap(fixture({ ...coupon, applied: false }));
-    assert.equal(cart.coupon.applied, false);
+    const invalid = { code: coupon.code, applied: false, reason: "Coupon not found." };
+    const { dto, cart } = parseAndMap(fixture(invalid));
+    assert.deepEqual(plain(dto.data.coupon), invalid);
+    assert.deepEqual(plain(cart.coupon), invalid);
   }
 });
 

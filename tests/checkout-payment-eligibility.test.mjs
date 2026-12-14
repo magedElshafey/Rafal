@@ -138,6 +138,7 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
   };
   const render = () => { cursor = 0; refCursor = 0; return CheckoutPage(props); };
   let tree = render();
+  if (selected === "card" && discovery?.codes?.includes("card")) find(tree, CheckoutPaymentRead).props.onSelect("card", true, "card");
   if (guest) find(tree, CheckoutBuyerSection).props.onCommit({ kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" });
   find(tree, CheckoutShippingSection).props.onSelect(1);
   tree = render();
@@ -157,7 +158,7 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
   };
 }
 
-const ready = (codes) => Promise.resolve({ kind: "ready", methods: codes.map((code) => ({ code, label: code, icon: "card" })) });
+const ready = (codes) => Object.assign(Promise.resolve({ kind: "ready", methods: codes.map((code) => ({ code, label: code, icon: "card" })) }), { codes });
 
 for (const guest of [false, true]) {
   test(`${guest ? "Guest" : "Customer"} points OFF revalidates Affiliate quote before Place and requires explicit review`, async () => {
@@ -209,23 +210,49 @@ for (const guest of [false, true]) {
   });
 }
 
-for (const guest of [false, true]) {
-  test(`Tabby selection and exact submission follow availability for ${guest ? "Guest" : "User"}`, async () => {
+for (const code of ["order-total-updated", "self-referral"]) {
+  test(`${code} refreshes the authoritative quote and requires a new customer click`, async () => {
+    const evidence = JSON.parse(read("tests/fixtures/checkout-affiliate-conflicts.json"));
+    const h = harness({ discovery: ready(["card"]), failure: { status: 409, code, details: evidence.after } });
+    h.quote.totals.affiliateDiscount = evidence.before.affiliate_discount;
+    let reads = 0;
+    h.setRefresh(async () => {
+      reads++;
+      if (reads === 2) Object.assign(h.quote.totals, { total: evidence.after.total, affiliateDiscount: evidence.after.affiliate_discount });
+      return { isSuccess: true, data: h.quote };
+    });
+    await h.snapshot().button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 1);
+    assert.equal(reads, 2);
+    assert.equal(h.quote.totals.affiliateDiscount, "0.00");
+    assert.equal(h.effects.cleanup, 1); // Cached Cart is dropped; no coupon DELETE is sent.
+    const view = h.snapshot();
+    assert.ok(renderToStaticMarkup(view.actions).includes(code === "self-referral" ? h.copy.place.selfReferral : h.copy.summary.changed));
+    assert.equal(view.button.props.disabled, false);
+    await view.button.props.onClick(); await tick();
+    assert.equal(h.calls.length, 2); // Explicit second click only.
+    assert.equal(h.calls[1].expectedTotal, "144.90");
+  });
+}
+
+for (const guest of [false, true]) for (const method of ["tabby", "tamara"]) {
+  test(`${method} selection and exact submission follow availability for ${guest ? "Guest" : "User"}`, async () => {
     const payload = JSON.parse(read(guest ? "tests/fixtures/checkout-guest-otp.json" : "tests/fixtures/checkout-place-tabby.json"));
-    payload.data.payment.method = "tabby";
-    const h = harness({ discovery: ready(["tabby"]), guest, backendFixture: payload });
-    h.payment.props.onSelect("tabby", false);
-    assert.equal(h.find(h.render(), h.CheckoutPaymentRead).props.selectedCode, "card");
-    h.payment.props.onSelect("tabby", true, "Backend Tabby plan");
-    assert.equal(h.find(h.render(), h.CheckoutPaymentRead).props.selectedCode, "tabby");
-    assert.ok(renderToStaticMarkup(h.snapshot().actions).includes("Backend Tabby plan"));
+    payload.data.payment.method = method;
+    if (!guest && method === "tamara") payload.meta.payment.payment_url = "https://checkout.tamara.co/pay?session=synthetic";
+    const h = harness({ discovery: ready([method]), guest, backendFixture: payload });
+    h.payment.props.onSelect(method, false);
+    assert.equal(h.find(h.render(), h.CheckoutPaymentRead).props.selectedCode, null);
+    h.payment.props.onSelect(method, true, `Backend ${method} plan`);
+    assert.equal(h.find(h.render(), h.CheckoutPaymentRead).props.selectedCode, method);
+    assert.ok(renderToStaticMarkup(h.snapshot().actions).includes(`Backend ${method} plan`));
     const button = h.snapshot().button;
     await Promise.all([button.props.onClick(), button.props.onClick()]);
     await tick();
     assert.equal(h.calls.length, 1);
-    assert.equal(h.serialize(h.calls[0]).payment_method, "tabby");
+    assert.equal(h.serialize(h.calls[0]).payment_method, method);
     assert.deepEqual(h.effects.handoffs, [guest ? "otp" : "hosted"]);
-    if (guest) assert.equal(h.verificationContexts[0].result.paymentMethod, "tabby");
+    if (guest) assert.equal(h.verificationContexts[0].result.paymentMethod, method);
   });
 }
 
@@ -428,7 +455,7 @@ for (const options of [{ stored: false }, { navigationThrows: true }]) {
   });
 }
 
-test("an additional selection is invalidated by a new discovery Promise; Card stays independent", () => {
+test("an additional selection is invalidated by a new discovery Promise; Card also requires fresh discovery", () => {
   const h = harness({ discovery: ready(["card", "tap"]) });
   h.payment.props.onSelect("tap");
   assert.equal(h.snapshot().button.props.disabled, false);
@@ -438,7 +465,7 @@ test("an additional selection is invalidated by a new discovery Promise; Card st
   h.payment.props.onSelect("tap");
   assert.equal(h.snapshot().button.props.disabled, true);
   h.payment.props.onSelect("card");
-  assert.equal(h.snapshot().button.props.disabled, false);
+  assert.equal(h.snapshot().button.props.disabled, true);
 });
 
 for (const locale of ["ar", "en"]) {
@@ -472,29 +499,29 @@ test("Promise refresh/remount preserve method policy; refresh cannot unlock a pl
     const h = harness({ discovery: ready(["card"]), selected });
     for (const discovery of [new Promise(() => {}), ready([]), Promise.resolve({ kind: "unavailable" }), ready(["card"])]) {
       h.refreshDiscovery(discovery);
-      assert.equal(h.snapshot().button.props.disabled, selected !== "card");
+      assert.equal(h.snapshot().button.props.disabled, true);
       const remounted = harness({ discovery, selected });
-      assert.equal(remounted.button.props.disabled, selected !== "card");
+      assert.equal(remounted.button.props.disabled, !discovery.codes?.includes("card") || selected !== "card");
     }
     h.snapshot().button.props.onClick(); await tick();
-    assert.equal(h.calls.length, selected === "card" ? 1 : 0);
+    assert.equal(h.calls.length, 0);
     h.refreshDiscovery(ready(["card"]));
     h.snapshot().button.props.onClick(); await tick();
-    assert.equal(h.calls.length, selected === "card" ? 1 : 0);
+    assert.equal(h.calls.length, 0);
   }
 });
 
 for (const [name, discovery] of cases) {
-  test(`presentation-only discovery: ${name} preserves the declared Card submission`, async () => {
+  test(`discovery policy: ${name} permits Card only when advertised`, async () => {
     const h = harness({ discovery: discovery() });
-    assert.equal(h.button.props.disabled, false);
+    const offered = name === "card discovered";
+    assert.equal(h.button.props.disabled, !offered);
     assert.equal(h.button.props["aria-describedby"], "checkout-submitted-payment");
-    assert.ok(renderToStaticMarkup(h.actions).includes(h.copy.payment.submissionNotice.replace("{method}", h.copy.payment.methods.card.label)));
+    assert.ok(renderToStaticMarkup(h.actions).includes(h.copy.payment.submissionNotice.replace("{method}", offered ? "card" : h.copy.payment.selectionUnavailable)));
     h.button.props.onClick();
     await tick();
-    assert.equal(h.calls.length, 1);
-    assert.equal(h.serialize(h.calls[0]).payment_method, "card");
-    assert.equal(h.calls[0].paymentMethod, "card");
+    assert.equal(h.calls.length, offered ? 1 : 0);
+    if (offered) { assert.equal(h.serialize(h.calls[0]).payment_method, "card"); assert.equal(h.calls[0].paymentMethod, "card"); }
   });
 
   test(`actual Place guard: mismatched Tap selection cannot submit with ${name}`, async () => {
@@ -511,7 +538,7 @@ for (const locale of ["ar", "en"]) {
   test(`${locale} identifies the submitted method even on discovery failure and explains a blocked selection`, async () => {
     const h = harness({ locale, discovery: Promise.resolve({ kind: "unavailable" }), selected: "apple_pay" });
     const html = renderToStaticMarkup(h.actions);
-    assert.ok(html.includes(h.copy.payment.submissionNotice.replace("{method}", h.copy.payment.methods.apple_pay.label)));
+    assert.ok(html.includes(h.copy.payment.submissionNotice.replace("{method}", h.copy.payment.selectionUnavailable)));
     assert.ok(html.includes(h.copy.payment.selectionUnavailable));
     assert.match(html, /role="alert"/);
     h.button.props.onClick(); await tick();

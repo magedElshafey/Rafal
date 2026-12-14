@@ -39,6 +39,7 @@ export type CartCouponCopy = {
   removing: string;
   available: string;
   invalid: string;
+  invalidated: string;
   serviceError: string;
   discoveryError: string;
   sessionExpired: string;
@@ -312,6 +313,12 @@ export function CartCoupon({
           >
             {copy.remove}
           </Button>
+        </div>
+      ) : null}
+      {coupon && !coupon.applied ? (
+        <div role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 type-body-sm text-destructive">
+          <p>{copy.invalidated}</p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => window.location.reload()}>{copy.refresh}</Button>
         </div>
       ) : null}
 

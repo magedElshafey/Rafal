@@ -3,7 +3,7 @@
 import { use, useId } from "react";
 import { useLocale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
-import { TabbyIcon, ApplePayIcon, BankIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
+import { TabbyIcon, TamaraIcon, ApplePayIcon, BankIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckoutStepSection } from "@/features/checkout/components/checkout-step-section";
 import type { CheckoutPaymentDiscovery } from "@/features/checkout/types/checkout.types";
@@ -20,7 +20,9 @@ export type CheckoutPaymentCopy = {
   empty: string;
   disabled: string;
   bnplUnavailable: string;
-  methods: Record<CheckoutPaymentCode, { label: string; description: string }>;
+  bnplInstallments: string;
+  bnplInstallmentAmount: string;
+  methods: Partial<Record<CheckoutPaymentCode, { label: string; description: string }>>;
 };
 
 type Props = {
@@ -30,7 +32,7 @@ type Props = {
   onSelect: (code: CheckoutPaymentCode, bnplAvailable?: boolean, label?: string) => void;
 };
 
-const icons = { card: MadaIcon, apple_pay: ApplePayIcon, bank_transfer: BankIcon, tap: VisaIcon, tabby: TabbyIcon };
+const icons = { card: MadaIcon, apple_pay: ApplePayIcon, apple: ApplePayIcon, bank: BankIcon, tap: VisaIcon, tabby: TabbyIcon, tamara: TamaraIcon };
 
 export function CheckoutPaymentLoading({ copy, step }: Pick<Props, "copy" | "step">) {
   return (
@@ -48,7 +50,7 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
   const locale = useLocale();
   const id = useId();
   const methods = discovery.kind === "ready"
-    ? discovery.methods.filter((method) => isCheckoutPaymentCode(method.code) && method.code !== "bank_transfer")
+    ? discovery.methods.filter((method) => isCheckoutPaymentCode(method.code))
     : [];
   return (
     <CheckoutStepSection id="checkout-payment" step={step} title={copy.title}>
@@ -62,11 +64,15 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
           <legend className="sr-only">{copy.title}</legend>
           <div className="grid gap-3">
             {methods.map((method) => {
-              if (!isCheckoutPaymentCode(method.code)) return null;
               const code = method.code;
-              const enabled = canSelectCheckoutPayment(code, true, method.bnpl?.available === true);
+              const enabled = canSelectCheckoutPayment(code, true, method.bnpl === undefined || method.bnpl?.available === true);
               const selected = enabled && selectedCode === code;
-              const Icon = code === "card" && getStoreRoute(locale).country !== "SA" ? VisaIcon : icons[code];
+              const Icon = code === "card" && getStoreRoute(locale).country !== "SA" ? VisaIcon : icons[code as keyof typeof icons] ?? icons[method.icon as keyof typeof icons] ?? BankIcon;
+              const description = method.bnpl === undefined ? copy.methods[code]?.description ?? "" :
+                !enabled || method.bnpl === null ? method.bnpl?.reason || copy.bnplUnavailable :
+                method.bnpl.instalment_amount === null
+                  ? copy.bnplInstallments.replace("{count}", String(method.bnpl.instalments))
+                  : copy.bnplInstallmentAmount.replace("{count}", String(method.bnpl.instalments)).replace("{amount}", method.bnpl.instalment_amount);
               const descriptionId = `${id}-${code}-description`;
               return (
                 <label key={code} className={cn(
@@ -79,13 +85,12 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
                     checked={selected} disabled={!enabled}
                     aria-describedby={descriptionId}
                     className="size-4 shrink-0 accent-gray-900"
-                    onChange={() => { if (enabled) onSelect(code, method.bnpl?.available === true, method.label); }}
+                    onChange={() => { if (enabled) onSelect(code, method.bnpl === undefined || method.bnpl?.available === true, method.label); }}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block type-body font-medium text-gray-1000">{code === "tabby" || getStoreRoute(locale).country !== "SA" ? method.label : copy.methods[code].label}</span>
+                    <span className="block type-body font-medium text-gray-1000">{method.label}</span>
                     <span id={descriptionId} className="mt-1 block type-caption text-gray-600">
-                      {code === "tabby" && !enabled ? copy.bnplUnavailable : copy.methods[code].description}
-                      {code !== "tabby" && !enabled ? ` — ${copy.disabled}` : ""}
+                      {description}{!enabled && method.bnpl === undefined ? ` — ${copy.disabled}` : ""}
                     </span>
                   </span>
                   <Icon aria-hidden="true" className="h-6 w-10 shrink-0" />
