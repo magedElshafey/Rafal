@@ -40,7 +40,7 @@ export type AffiliateActionFailure = {
   error: {
     code: AffiliateActionErrorCode;
     message?: string;
-    fields?: readonly ("email" | "password" | "passwordConfirmation")[];
+    fields?: readonly ("email" | "currentPassword" | "password" | "passwordConfirmation")[];
   };
 };
 

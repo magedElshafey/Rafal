@@ -6,6 +6,7 @@ import {
   affiliatePanelEndpoints,
   type AffiliateLoginDto,
   type AffiliatePasswordDto,
+  type AffiliateCurrentPasswordDto,
 } from "@/features/affiliate-panel/api/affiliate-panel-dto";
 import {
   parseAffiliateLoginResponse,
@@ -88,9 +89,9 @@ export async function getAffiliateMeDto(locale: Locale, accessToken: string) {
 export async function changeAffiliatePasswordDto(
   locale: Locale,
   accessToken: string,
-  body: AffiliatePasswordDto,
+  body: AffiliatePasswordDto | AffiliateCurrentPasswordDto,
 ) {
-  const payload = await serverApi.request<unknown, AffiliatePasswordDto>({
+  const payload = await serverApi.request<unknown, AffiliatePasswordDto | AffiliateCurrentPasswordDto>({
     locale,
     path: affiliatePanelEndpoints.password,
     method: "POST",

@@ -2,6 +2,7 @@
   "brandHome": "Rafal - Home",
   "panelName": "Affiliate Panel",
   "logout": "Log out",
+  "accountMenu": "Account menu",
   "login": {
     "title": "Affiliate sign in",
     "description": "Use the credentials issued for your affiliate account.",
@@ -15,6 +16,13 @@
     "localLogout": "You have been signed out on this device. We could not confirm remote token revocation."
   },
   "changePassword": {
+    "menuLabel": "Change password",
+    "normalTitle": "Change password",
+    "normalDescription": "Enter your current password and choose a new one.",
+    "current": "Current password",
+    "invalidInput": "Check your current and new passwords, then try again.",
+    "rateLimited": "Too many attempts. Please try again later.",
+    "success": "Your password has been changed.",
     "title": "Create a new password",
     "description": "Replace the temporary password before continuing to your affiliate panel.",
     "password": "New password",

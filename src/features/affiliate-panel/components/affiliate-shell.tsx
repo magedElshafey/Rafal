@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import AppLogo from "@/components/shared/AppLogo";
 import { Button } from "@/components/ui/button";
+import { ChevronDownIcon } from "@/components/ui/icons";
 import { logoutAffiliate } from "@/features/affiliate-panel/actions/logout-affiliate";
 import type { AffiliateIdentity } from "@/features/affiliate-panel/types/affiliate-panel.types";
 import { Link } from "@/i18n/navigation";
@@ -38,13 +39,22 @@ export async function AffiliateShell({
             <AppLogo aria-label={t("brandHome")} />
             <span className="hidden type-body-sm text-gray-600 sm:inline">{t("panelName")}</span>
           </div>
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="hidden max-w-48 truncate type-body-sm text-gray-700 sm:inline">{affiliate.name}</span>
-            <form action={logoutAffiliate}>
-              <input type="hidden" name="locale" value={locale} />
-              <Button size="sm" variant="outline" type="submit">{t("logout")}</Button>
-            </form>
-          </div>
+          <details className="group relative min-w-0">
+            <summary aria-label={`${t("accountMenu")}: ${affiliate.name}`}
+              className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-body-sm text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span className="max-w-36 truncate sm:max-w-48">{affiliate.name}</span>
+              <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <nav aria-label={t("accountMenu")} className="absolute end-0 z-20 mt-1 min-w-48 rounded-md border border-border bg-background p-1 shadow-[var(--shadow-modal)]">
+              <Link href="/affiliate/change-password" className="flex min-h-11 items-center rounded-md px-3 type-body-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {t("changePassword.menuLabel")}
+              </Link>
+              <form action={logoutAffiliate}>
+                <input type="hidden" name="locale" value={locale} />
+                <Button size="sm" variant="ghost" type="submit" className="w-full justify-start px-3">{t("logout")}</Button>
+              </form>
+            </nav>
+          </details>
         </div>
         {current ? (
           <nav aria-label={t("panelName")} className="mx-auto flex max-w-6xl flex-wrap gap-x-2 px-4 sm:px-6">

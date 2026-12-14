@@ -296,6 +296,89 @@ test("password and terms actions re-authorize with /me and follow backend next_s
   assert.equal(termsHarness.state.calls[2].body, undefined);
 });
 
+test("normal password change requires current password and matching confirmation before any API call", async () => {
+  const { load, state } = harness();
+  state.affiliateToken = "affiliate-only-token";
+  const action = load("src/features/affiliate-panel/actions/update-affiliate-password").updateAffiliatePassword;
+  const missing = await action({ password: "NewPass1", passwordConfirmation: "NewPass1" }, "en");
+  assert.deepEqual(plain(missing), { ok: false, error: { code: "invalid-input", fields: ["currentPassword"] } });
+  const mismatch = await action({ currentPassword: "Current1", password: "NewPass1", passwordConfirmation: "Different1" }, "en");
+  assert.deepEqual(plain(mismatch), { ok: false, error: { code: "invalid-input", fields: ["passwordConfirmation"] } });
+  assert.equal(state.calls.length, 0);
+});
+
+test("normal password change uses the confirmed three-field contract and retains the session", async () => {
+  const { load, state } = harness();
+  state.affiliateToken = "affiliate-only-token";
+  state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope(null) });
+  state.responses.set("/api/v1/affiliate/password", { status: 200, payload: stepEnvelope(null) });
+  const result = await load("src/features/affiliate-panel/actions/update-affiliate-password").updateAffiliatePassword(
+    { currentPassword: "Current1", password: "NewPass1", passwordConfirmation: "NewPass1", token: "ignored" }, "en",
+  );
+  assert.deepEqual(plain(result), { ok: true, nextStep: null });
+  assert.deepEqual(state.calls.map(({ method }) => method), ["GET", "POST"]);
+  assert.deepEqual(JSON.parse(state.calls[1].body), {
+    current_password: "Current1", password: "NewPass1", password_confirmation: "NewPass1",
+  });
+  assert.equal(state.calls[1].headers.get("Authorization"), "Bearer affiliate-only-token");
+  assert.equal(state.affiliateToken, "affiliate-only-token");
+  assert.equal(state.cookieWrites.length, 0);
+});
+
+test("normal password rejection and onboarding state never claim success", async () => {
+  for (const [status, expected] of [[422, "invalid-input"], [429, "rate-limited"], [503, "service-unavailable"]]) {
+    const { load, state } = harness();
+    state.affiliateToken = "affiliate-only-token";
+    state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope(null) });
+    state.responses.set("/api/v1/affiliate/password", { status, payload: { success: false, message: "Private backend detail" } });
+    const result = await load("src/features/affiliate-panel/actions/update-affiliate-password").updateAffiliatePassword(
+      { currentPassword: "Current1", password: "NewPass1", passwordConfirmation: "NewPass1" }, "ar",
+    );
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, expected);
+    assert.equal(JSON.stringify(result).includes("Private backend detail"), false);
+    assert.equal(state.affiliateToken, "affiliate-only-token");
+  }
+  const { load, state } = harness();
+  state.affiliateToken = "affiliate-only-token";
+  state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("change_password") });
+  const result = await load("src/features/affiliate-panel/actions/update-affiliate-password").updateAffiliatePassword(
+    { currentPassword: "Current1", password: "NewPass1", passwordConfirmation: "NewPass1" }, "en",
+  );
+  assert.deepEqual(plain(result), { ok: true, nextStep: "change_password" });
+  assert.equal(state.calls.length, 1);
+});
+
+test("normal password form includes current password and blocks duplicate submissions", async () => {
+  const jobs = [], routes = [];
+  let calls = 0;
+  let resolveChange;
+  const change = new Promise((resolve) => { resolveChange = resolve; });
+  const { load } = harness({
+    react: {
+      useRef: (value) => ({ current: value }),
+      useState: (() => { let index = 0; return (initial) => [index++ === 0 ? { currentPassword: "Current1", password: "NewPass1", passwordConfirmation: "NewPass1" } : initial, () => {}]; })(),
+      useTransition: () => [false, (job) => jobs.push(job())],
+    },
+    "@/components/ui/button": { Button: "button" },
+    "@/components/ui/field": { FieldFeedback: "feedback" },
+    "@/components/ui/input": { InputField: "input" },
+    "@/features/affiliate-panel/actions/change-affiliate-password": { changeAffiliatePassword: async () => assert.fail("mandatory action must not run") },
+    "@/features/affiliate-panel/actions/update-affiliate-password": { updateAffiliatePassword: async () => { calls++; return change; } },
+    "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
+  });
+  const { ChangePasswordForm } = load("src/features/affiliate-panel/components/change-password-form");
+  const copy = { required: "Required", rules: "Rules", mismatch: "Mismatch", unavailable: "Unavailable", invalidInput: "Invalid", rateLimited: "Limited", success: "Saved" };
+  const normal = ChangePasswordForm({ copy, locale: "en", mode: "normal" });
+  assert.equal(normal.props.children.props.children[0].props.name, "currentPassword");
+  normal.props.onSubmit({ preventDefault() {} });
+  normal.props.onSubmit({ preventDefault() {} });
+  assert.equal(calls, 1);
+  resolveChange({ ok: true, nextStep: null });
+  await Promise.all(jobs);
+  assert.deepEqual(routes, []);
+});
+
 test("changed, missing and unavailable Affiliate Terms require review without a consent POST", async () => {
   for (const response of [
     { status: 200, payload: termsEnvelope({ ...termsEnvelope().data, page_id: 10 }) },
@@ -418,6 +501,29 @@ test("Arabic and English Affiliate namespaces are complete and protected routes 
   }
 });
 
+test("authenticated affiliate header exposes keyboard-native account actions", async () => {
+  const { load } = harness({
+    "next-intl/server": { getTranslations: async () => (key) => key },
+    "@/components/shared/AppLogo": { __esModule: true, default: "logo" },
+    "@/components/ui/button": { Button: "button" },
+    "@/components/ui/icons": { ChevronDownIcon: "chevron" },
+    "@/i18n/navigation": { Link: "link" },
+  });
+  const tree = await load("src/features/affiliate-panel/components/affiliate-shell").AffiliateShell({
+    affiliate: { name: "Synthetic Affiliate", banner: null }, locale: "en", children: "panel",
+  });
+  const find = (node, type) => {
+    if (!node || typeof node !== "object") return [];
+    if (Array.isArray(node)) return node.flatMap((child) => find(child, type));
+    return [...(node.type === type ? [node] : []), ...find(node.props?.children, type)];
+  };
+  const menu = find(tree, "details")[0];
+  assert.ok(menu);
+  assert.match(find(menu, "summary")[0].props["aria-label"], /Synthetic Affiliate/);
+  assert.equal(find(menu, "link")[0].props.href, "/affiliate/change-password");
+  assert.equal(find(menu, "form")[0].props.action, load("src/features/affiliate-panel/actions/logout-affiliate").logoutAffiliate);
+});
+
 test("a delayed invalid-session login page leaves a newer Affiliate session intact", async () => {
   const effects = [];
   const { load, state } = harness({
@@ -525,6 +631,10 @@ for (const locale of ["ar", "en"]) test(`${locale}: rendered login and password 
   state.affiliateToken = "synthetic-panel-token";
   state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope("change_password") });
   const passwordHtml = renderToStaticMarkup(await password(pageProps({}, locale)));
+  assert.doesNotMatch(passwordHtml, /name="currentPassword"/);
+  state.responses.set("/api/v1/affiliate/me", { status: 200, payload: meEnvelope(null) });
+  const normalHtml = renderToStaticMarkup(await password(pageProps({}, locale)));
+  assert.match(normalHtml, /name="currentPassword"/);
   for (const html of [loginHtml, passwordHtml]) {
     assert.match(html, /<form\b[^>]*\bmethod="post"/);
     assert.match(html, /name="password"/);

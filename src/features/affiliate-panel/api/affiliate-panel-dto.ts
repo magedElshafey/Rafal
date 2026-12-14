@@ -26,6 +26,9 @@ export type AffiliatePasswordDto = {
   password: string;
   password_confirmation: string;
 };
+export type AffiliateCurrentPasswordDto = AffiliatePasswordDto & {
+  current_password: string;
+};
 
 export type AffiliateLoginResponseDto = {
   success: true;
