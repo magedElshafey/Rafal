@@ -1,17 +1,15 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import type { Locale } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputField } from "@/components/ui/input";
-import { StoreMobileField } from "@/components/ui/store-mobile-field";
 import { completeProfile } from "@/features/auth/actions/complete-profile";
 import { usePostAuthCartMerge } from "@/features/auth/hooks/use-post-auth-cart-merge";
 import { useRouter } from "@/i18n/navigation";
-import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
 
 
 export type CompleteProfileFormCopy = {
@@ -19,14 +17,11 @@ export type CompleteProfileFormCopy = {
   firstNamePlaceholder: string;
   lastName: string;
   lastNamePlaceholder: string;
-  phone: string;
-  phonePlaceholder: string;
   terms: string;
   submit: string;
   submitting: string;
   required: string;
   invalidField: string;
-  invalidPhone: string;
   termsRequired: string;
   unavailable: string;
   rateLimited: string;
@@ -36,37 +31,34 @@ type CompleteProfileFormProps = {
   copy: CompleteProfileFormCopy;
   locale: Locale;
   returnTo: string;
-  phone: string;
 };
 
-type ProfileValues = { firstName: string; lastName: string; phone: string };
+type ProfileValues = { firstName: string; lastName: string };
 type ProfileErrors = Partial<
-  Record<keyof ProfileValues | "termsAccepted", "required" | "invalidPhone" | "termsRequired" | "invalidField">
+  Record<keyof ProfileValues | "termsAccepted", "required" | "termsRequired" | "invalidField">
 >;
 
 export function CompleteProfileForm({
   copy,
   locale,
   returnTo,
-  phone,
 }: CompleteProfileFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<ProfileValues>({
     firstName: "",
     lastName: "",
-    phone: phone,
   });
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errorKeys, setErrors] = useState<ProfileErrors>({});
   const errors = {
     firstName: errorKeys.firstName ? copy[errorKeys.firstName] : undefined,
     lastName: errorKeys.lastName ? copy[errorKeys.lastName] : undefined,
-    phone: errorKeys.phone ? copy[errorKeys.phone] : undefined,
     termsAccepted: errorKeys.termsAccepted ? copy[errorKeys.termsAccepted] : undefined,
   };
   const [formErrorKey, setFormError] = useState<"invalidField" | "rateLimited" | "unavailable">();
   const formError = formErrorKey ? copy[formErrorKey] : undefined;
   const [pending, startTransition] = useTransition();
+  const inFlight = useRef(false);
   const { mergeAndContinue } = usePostAuthCartMerge(locale, returnTo);
 
   const updateValue = (field: keyof ProfileValues, value: string) => {
@@ -77,17 +69,16 @@ export function CompleteProfileForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (inFlight.current) return;
     const nextErrors: ProfileErrors = {};
     if (!values.firstName.trim()) nextErrors.firstName = "required";
     if (!values.lastName.trim()) nextErrors.lastName = "required";
-    if (!values.phone.trim()) nextErrors.phone = "required";
-    else if (!normalizeStoreMobile(values.phone)) {
-      nextErrors.phone = "invalidPhone";
-    }
     if (!termsAccepted) nextErrors.termsAccepted = "termsRequired";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    inFlight.current = true;
+    setFormError(undefined);
     startTransition(async () => {
       try {
         const result = await completeProfile(
@@ -108,15 +99,16 @@ export function CompleteProfileForm({
           ) {
             const backendErrors: ProfileErrors = {};
             for (const field of result.error.fields) {
+              if (field === "phone") continue;
               backendErrors[field] =
-                field === "phone"
-                  ? "invalidPhone"
-                  : field === "termsAccepted"
+                field === "termsAccepted"
                     ? "termsRequired"
                     : "invalidField";
             }
             setErrors(backendErrors);
-            setFormError(undefined);
+          setFormError(
+            result.error.fields.includes("phone") ? "invalidField" : undefined,
+          );
             return;
           }
           setFormError(
@@ -131,6 +123,8 @@ export function CompleteProfileForm({
         await mergeAndContinue();
       } catch {
         setFormError("unavailable");
+      } finally {
+        inFlight.current = false;
       }
     });
   };
@@ -162,18 +156,6 @@ export function CompleteProfileForm({
           error={errors.lastName}
           onChange={(event) => updateValue("lastName", event.target.value)}
         />
-        <StoreMobileField
-          feedbackMessages={[copy.required, copy.invalidField, copy.invalidPhone]}
-          id="mobile-number"
-          name="phone"
-          required
-          label={copy.phone}
-          placeholder={copy.phonePlaceholder}
-          value={values.phone}
-          error={errors.phone}
-          readOnly
-        />
-
         <div className="mt-1">
           <div className="flex items-start gap-3">
             <Checkbox

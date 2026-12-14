@@ -1,5 +1,8 @@
 .surface {
-  background: linear-gradient(to bottom, var(--color-gray-0), var(--color-gold-50));
+  background: var(--color-gold-50);
+}
+
+.content {
   animation: arrive var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -16,7 +19,8 @@
 }
 
 @keyframes arrive {
-  from { opacity: 0; }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes depart {
@@ -34,6 +38,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .surface, .gold { animation: none; }
+  .content, .gold { animation: none; }
   .surface .gold { margin-inline: auto; }
 }

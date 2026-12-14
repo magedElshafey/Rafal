@@ -20,7 +20,7 @@ export function AccountSidebar({ copy, locale, user }: AccountSidebarProps) {
           aria-label={copy.label}
           className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
         >
-          <AccountUserSummary user={user} />
+          <AccountUserSummary user={user} fallbackLabel={copy.summaryFallback} />
           <ChevronDownIcon
             aria-hidden="true"
             className="me-5 size-5 shrink-0 transition-transform group-open:rotate-180"
@@ -30,7 +30,7 @@ export function AccountSidebar({ copy, locale, user }: AccountSidebarProps) {
       </details>
 
       <aside className="hidden overflow-hidden rounded-lg border border-gray-200 bg-gray-0 lg:block">
-        <AccountUserSummary user={user} />
+        <AccountUserSummary user={user} fallbackLabel={copy.summaryFallback} />
         <AccountNavigation copy={copy} locale={locale} />
       </aside>
     </>

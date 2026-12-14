@@ -1,5 +1,4 @@
 import AnnouncmentBanner from "@/components/shell/storefront/announcment-banner/AnnouncmentBanner";
-import { requireProfileCompletion } from "@/features/auth/server/profile-completion-gate";
 import Footer from "@/components/shell/storefront/footer/Footer";
 import Header from "@/components/shell/storefront/header/Header";
 import MobileBottomNavigation from "@/components/shell/storefront/mobile-navigation/MobileBottomNavigation";
@@ -30,7 +29,6 @@ export default async function StoreFontLayout({
     getLocale(),
   ]);
   const route = getStoreRoute(locale);
-  await requireProfileCompletion(locale);
   const context = storeDirectoryEnabled ? await resolveStoreContext(locale) : null;
   const categoriesPagePromise = getCategoriesPage(locale);
   const categoriesPromise = categoriesPagePromise.then(

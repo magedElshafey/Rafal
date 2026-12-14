@@ -176,7 +176,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-gray-1000/50 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-gray-1000/50 p-0 sm:items-start sm:p-6"
       onMouseDown={handleBackdropClick}
     >
       <div
@@ -187,8 +187,7 @@ export function CityPickerDialog<Option extends CityPickerOption>({
         aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
-        className={cn("relative max-h-[85dvh] w-full overflow-y-auto rounded-t-lg bg-gray-0 p-6 text-gray-1000 sm:rounded-lg",
-          selectLabel ? "sm:max-w-md" : "sm:max-w-md")}
+        className="relative flex h-[85dvh] w-full max-w-md flex-col rounded-t-lg bg-gray-0 p-6 text-gray-1000 sm:rounded-lg"
       >
         <button
           type="button"
@@ -213,9 +212,23 @@ export function CityPickerDialog<Option extends CityPickerOption>({
           </div>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {controls}
-        <div aria-live="polite" aria-busy={isLoading || undefined}>
-          {isLoading ? (
+        <div className="min-h-24" aria-live="polite" aria-busy={isLoading || undefined}>
+          {selectLabel ? (
+            <label className="grid gap-2 type-caption">
+              {selectLabel}
+              <NativeSelect loading={isLoading} disabled={isLoading || selectionDisabled || cities.length === 0}
+                value={!isLoading && cities.some((city) => city.id === selectedCityId) ? selectedCityId : ""}
+                onChange={(event) => {
+                  const city = cities.find((item) => String(item.id) === event.target.value);
+                  if (city) onSelect(city);
+                }}>
+                <option value="" disabled>{isLoading ? copy.loading : cities.length === 0 ? copy.empty : copy.searchPlaceholder}</option>
+                {!isLoading && cities.map((city) => <option key={city.id} value={city.id}>{getOptionLabel?.(city) ?? city.name}</option>)}
+              </NativeSelect>
+            </label>
+          ) : isLoading ? (
             <p className="py-8 text-center type-body text-gray-600">
               {copy.loading}
             </p>
@@ -223,17 +236,6 @@ export function CityPickerDialog<Option extends CityPickerOption>({
             <p className="py-8 text-center type-body text-gray-600">
               {copy.empty}
             </p>
-          ) : selectLabel ? (
-            <label className="grid gap-2 type-caption">
-              {selectLabel}
-              <NativeSelect disabled={selectionDisabled} value={selectedCityId ?? ""} onChange={(event) => {
-                const city = cities.find((item) => String(item.id) === event.target.value);
-                if (city) onSelect(city);
-              }}>
-                <option value="" disabled>{copy.searchPlaceholder}</option>
-                {cities.map((city) => <option key={city.id} value={city.id}>{getOptionLabel?.(city) ?? city.name}</option>)}
-              </NativeSelect>
-            </label>
           ) : (
             <>
               <div className="relative mb-2">
@@ -314,7 +316,8 @@ export function CityPickerDialog<Option extends CityPickerOption>({
             </>
           )}
         </div>
-        {footer}
+        </div>
+        {footer && <div className="shrink-0">{footer}</div>}
       </div>
     </div>
   );

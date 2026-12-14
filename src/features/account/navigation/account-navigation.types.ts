@@ -8,6 +8,7 @@ export type AccountNavigationKey =
 
 export type AccountNavigationCopy = {
   label: string;
+  summaryFallback: string;
   logout: string;
   unavailable: string;
   items: Record<AccountNavigationKey, string>;

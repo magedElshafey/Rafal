@@ -1,6 +1,7 @@
 {
   "navigation": {
     "label": "Account navigation",
+    "summaryFallback": "My account",
     "profile": "Personal information",
     "orders": "My orders",
     "addresses": "My addresses",

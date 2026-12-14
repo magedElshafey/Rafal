@@ -5,10 +5,9 @@ export type VerifyOtpInput = { code: string };
 export type CompleteProfileInput = {
   firstName: string;
   lastName: string;
-  phone: string;
   termsAccepted: boolean;
 };
-export type CompleteProfileField = keyof CompleteProfileInput;
+export type CompleteProfileField = keyof CompleteProfileInput | "phone";
 
 export type AuthActionErrorCode =
   | "invalid-input"

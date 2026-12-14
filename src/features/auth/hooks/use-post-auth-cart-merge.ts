@@ -21,7 +21,7 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
   const toast = useRafalToast();
   const [retryPending, startRetryTransition] = useTransition();
 
-  const mergeAndContinue = useCallback(async () => {
+  const mergeAndContinue = useCallback(async (onMerged?: () => void) => {
     const recommendationTransition = beginRecommendationTransition(queryClient);
     try {
       await recommendationTransition.ready;
@@ -41,7 +41,8 @@ export function usePostAuthCartMerge(locale: Locale, returnTo: string) {
       } else {
         await invalidateCurrentCartQueries(queryClient);
       }
-      router.replace(returnTo);
+      if (onMerged) onMerged();
+      else router.replace(returnTo);
     } catch {
       router.replace({
         pathname: "/auth/cart-recovery",

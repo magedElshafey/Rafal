@@ -18,6 +18,7 @@ export default async function AccountLayout({ children }: AccountLayoutProps) {
   ]);
   const navigationCopy: AccountNavigationCopy = {
     label: t("label"),
+    summaryFallback: t("summaryFallback"),
     logout: t("logout"),
     unavailable: t("unavailable"),
     items: {

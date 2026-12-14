@@ -996,7 +996,8 @@
       "mobilePlaceholder": "5X XXX XXXX",
       "terms": "أوافق على الشروط والأحكام وسياسة الخصوصية",
       "createAccount": "إنشاء الحساب",
-      "submitting": "جارٍ حفظ البيانات"
+      "submitting": "جارٍ حفظ البيانات",
+      "continueShopping": "متابعة التسوق"
     },
     "recovery": {
       "signInRequired": "سجّل الدخول مرة أخرى للمتابعة.",

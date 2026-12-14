@@ -37,12 +37,6 @@ export default async function CartRecoveryPage({
       locale,
     });
   }
-  if (!user.profileComplete) {
-    return redirect({
-      href: { pathname: "/register", query: { returnTo } },
-      locale,
-    });
-  }
   if (!guestCartToken) redirect({ href: returnTo, locale });
 
   const t = await getTranslations("Common.auth");

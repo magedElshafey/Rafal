@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations, type Locale } from "next-intl";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import AppLogo from "@/components/shared/AppLogo";
 import { LocationSelector } from "@/components/shared/LocationSelector";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,8 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
   const [confirmingCountry, setConfirmingCountry] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [switching, startSwitch] = useTransition();
+  const [transitioning, setTransitioning] = useState(false);
+  const transitionCityId = useRef<number | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,15 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
     enabled: open,
     retry: false,
   });
-  const valid = !!selected && !cities.isError && (cities.data?.length === 0 || cities.data?.some((item) => item.id === cityId));
+  const valid = !!selected && !cities.isPending && !cities.isError && cities.data !== undefined &&
+    (cities.data.length === 0 ? cityId === undefined : cities.data.some((item) => item.id === cityId));
+
+  useEffect(() => {
+    if (transitionCityId.current !== undefined && (city?.id ?? null) === transitionCityId.current) {
+      transitionCityId.current = undefined;
+      setTransitioning(false);
+    }
+  }, [city?.id, transitioning]);
 
   async function save() {
     const destination = getStoreLocale(country, language);
@@ -77,18 +87,26 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
     pending.current = true;
     setSaving(true);
     setFailed(false);
+    const changed = country !== route.country || (cityId ?? null) !== (city?.id ?? null);
+    const showImmediately = changed && (country === route.country || confirmingCountry !== null);
+    if (showImmediately) {
+      setTransitioning(true);
+      if (confirmingCountry === null) setOpen(false);
+    }
     try {
       const result = await saveStorePreference(country, language, cityId ?? null, locale, confirmingCountry !== null);
-      if (window.location.href !== origin) return;
-      if (result.kind === "confirmation-required") { setConfirmingCountry(result.cartCountry); return; }
+      if (window.location.href !== origin) { transitionCityId.current = undefined; setTransitioning(false); return; }
+      if (result.kind === "confirmation-required") { transitionCityId.current = undefined; setTransitioning(false); setConfirmingCountry(result.cartCountry); return; }
       if (result.kind !== "saved") throw new Error("Store selection expired");
+      if (changed && country === route.country) transitionCityId.current = cityId ?? null;
       setOpen(false);
       setConfirmingCountry(null);
+      if (changed) setTransitioning(true);
       const replace = () => router.replace(isCatalogueRoute(pathname) ? pathname : "/", { locale: destination });
       if (country !== route.country) {
         startSwitch(() => {
           try { replace(); }
-          catch { setOpen(true); setFailed(true); }
+          catch { setTransitioning(false); setOpen(true); setFailed(true); }
         });
       } else if (new URLSearchParams(window.location.search).has("choose-store")) {
         replace();
@@ -96,6 +114,8 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
         router.refresh();
       }
     } catch {
+      transitionCityId.current = undefined;
+      setTransitioning(false);
       setOpen(true);
       setFailed(true);
     } finally {
@@ -111,9 +131,10 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
   }
 
   return <>
-    {switching && selected && <dialog ref={showTransition} aria-label={t("destinationStore", { country: selected.name[route.language] })}
-      onCancel={event => event.preventDefault()} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent">
+    {(switching || transitioning) && selected && <dialog ref={showTransition} aria-label={t("destinationStore", { country: selected.name[route.language] })}
+      onCancel={event => event.preventDefault()} className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-gold-50 p-0 backdrop:bg-transparent">
       <div className={`${styles.surface} flex min-h-dvh flex-col items-center justify-center bg-gold-50 px-6 py-10 text-center`}>
+        <div className={styles.content}>
         <div inert><AppLogo className="text-gray-1000" /></div>
         <div role="status" aria-atomic="true" className="mt-10 max-w-sm">
           <p className="type-body-sm font-medium text-gold-700">{t("nextDestination")}</p>
@@ -125,9 +146,10 @@ export function StoreLocationPicker({ locale, stores, initialCountry, city, copy
         <div aria-hidden="true" className="mt-8 h-0.5 w-40 overflow-hidden rounded-full bg-gold-200">
           <div className={`${styles.gold} h-full w-1/2 rounded-full bg-gold-600`} />
         </div>
+        </div>
       </div>
     </dialog>}
-    <LocationSelector ref={trigger} disabled={switching} city={city?.name ?? t("changeMarket")} deliveryLabel={copy.deliveryLabel}
+    <LocationSelector ref={trigger} disabled={switching || transitioning} city={city?.name ?? t("changeMarket")} deliveryLabel={copy.deliveryLabel}
       accessibilityLabel={copy.changeLocation} flag={<CountryFlag country={route.country} />}
       aria-haspopup="dialog" aria-expanded={open || confirmingCountry !== null} onClick={() => {
         setCountry(route.country);

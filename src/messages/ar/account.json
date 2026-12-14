@@ -1,5 +1,6 @@
 {
   "navigation": {
+    "summaryFallback": "حسابي",
     "label": "التنقل في الحساب",
     "profile": "البيانات الشخصية",
     "orders": "طلباتي",

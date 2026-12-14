@@ -9,14 +9,15 @@ const code = ts.transpileModule(readFileSync("src/features/location/components/s
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 
-function picker(country = "KW", language = "en") {
+function picker(country = "KW", language = "en", city = null) {
   const slots = [];
   let cursor = 0;
-  const state = { calls: [], routes: [], result: { kind: "saved" }, switching: false };
+  const state = { calls: [], routes: [], result: { kind: "saved" }, switching: false, city, effects: [], query: { data: [], isPending: false, isError: false } };
   const location = { href: "/sa-en/products", search: "" };
   const messages = JSON.parse(readFileSync(`src/messages/${language}/common.json`, "utf8")).storePicker;
   const mocks = {
     react: {
+      useEffect: (effect) => state.effects.push(effect),
       useRef(value) { return slots[cursor++] ??= { current: value }; },
       useState(value) {
         const i = cursor++;
@@ -27,7 +28,7 @@ function picker(country = "KW", language = "en") {
     },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next-intl": { useTranslations: () => (key, params) => messages[key].replace("{country}", params?.country) },
-    "@tanstack/react-query": { useQuery: () => ({ data: [] }) },
+    "@tanstack/react-query": { useQuery: () => state.query },
     "@/i18n/routing": { getStoreRoute: () => ({ country: "SA", language }), getStoreLocale: code => `${language}-${code}` },
     "@/lib/catalogue-scope": { isCatalogueRoute: () => true },
     "@/i18n/navigation": { usePathname: () => "/products", useRouter: () => ({
@@ -40,10 +41,13 @@ function picker(country = "KW", language = "en") {
   new Function("require", "exports", "window", code)(name => mocks[name] ?? {}, exports, { location });
   const render = () => {
     cursor = 0;
+    state.effects = [];
     const [dialog, trigger, cities, confirm] = exports.StoreLocationPicker({
       locale: `${language}-SA`, initialOpen: true, initialCountry: country, copy: {},
+      city: state.city,
       stores: [{ code: country, languages: [language], name: { en: "Kuwait", ar: "الكويت" } }],
     }).props.children;
+    state.effects.forEach((effect) => effect());
     return { dialog, trigger, cities, confirm, save: cities && cities.props.footer.props.children[2].props.onClick };
   };
   return { state, location, render };
@@ -60,8 +64,8 @@ test("only a saved market change locks the picker through route replacement", as
     assert.equal(render().trigger.props.disabled, true);
     assert.match(render().dialog.props["aria-label"], language === "ar" ? /الكويت/ : /Kuwait/);
     state.switching = false;
-    assert.equal(render().dialog, false);
-    assert.equal(render().trigger.props.disabled, false);
+    assert.equal(render().dialog.type, "dialog");
+    assert.equal(render().trigger.props.disabled, true);
   }
 });
 
@@ -85,4 +89,70 @@ test("same-country preferences still refresh in place", async () => {
   await Promise.resolve();
   assert.deepEqual(state.routes, ["refresh"]);
   assert.equal(render().dialog, false);
+});
+
+test("same-country city changes show transition through refresh acknowledgement", async () => {
+  const { state, render } = picker("SA", "en", { id: 1, name: "A" });
+  state.query.data = [{ id: 1, name: "A" }, { id: 2, name: "B" }];
+  render().cities.props.onSelect({ id: 2, name: "B" });
+  render().save();
+  assert.equal(render().dialog.type, "dialog");
+  await Promise.resolve();
+  assert.deepEqual(state.routes, ["refresh"]);
+  assert.equal(render().dialog.type, "dialog");
+  state.city = { id: 2, name: "B" };
+  render();
+  assert.equal(render().dialog, false);
+});
+
+test("country changes clear city selection and block confirmation during pending or failed city reads", () => {
+  const { state, render } = picker("SA", "en", { id: 1, name: "A" });
+  assert.equal(render().cities.props.footer.props.children[2].props.disabled, true);
+  const countryRadios = render().cities.props.controls.props.children[1].props.children;
+  countryRadios[0].props.children[0].props.onChange();
+  state.query = { data: [{ id: 1, name: "Stale" }], isPending: true, isError: false };
+  const loading = render().cities;
+  assert.equal(loading.props.selectedCityId, undefined);
+  assert.equal(loading.props.isLoading, true);
+  assert.equal(loading.props.footer.props.children[2].props.disabled, true);
+  state.query = { data: undefined, isPending: false, isError: true };
+  assert.equal(render().cities.props.footer.props.children[2].props.disabled, true);
+  state.query = { data: [{ id: 2, name: "B" }], isPending: false, isError: false };
+  assert.equal(render().cities.props.footer.props.children[2].props.disabled, true);
+  render().cities.props.onSelect({ id: 2, name: "B" });
+  assert.equal(render().cities.props.footer.props.children[2].props.disabled, false);
+});
+
+test("city select remains mounted with a stable loading placeholder and no stale options", () => {
+  const source = ts.transpileModule(readFileSync("src/components/ui/city-picker-dialog.tsx", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const exports = {};
+  const mocks = {
+    react: { useRef: () => ({ current: null }), useState: (value) => [value, () => {}], useMemo: (fn) => fn(), useEffect: () => {} },
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "@/components/ui/native-select": { NativeSelect: "native-select" },
+    "@/components/ui/input": { Input: "input" },
+    "@/components/ui/icons": { CheckIcon: "check", MapPinIcon: "pin", SearchIcon: "search", XIcon: "close" },
+    "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
+  };
+  new Function("require", "exports", source)(name => mocks[name] ?? {}, exports);
+  const findSelect = (node) => {
+    if (!node || typeof node !== "object") return null;
+    if (Array.isArray(node)) return node.map(findSelect).find(Boolean) ?? null;
+    if (node.type === "native-select") return node;
+    return findSelect(node.props?.children);
+  };
+  const props = { cities: [{ id: 1, name: "Stale" }], isOpen: true, isLoading: true, selectedCityId: 1,
+    selectLabel: "City", onClose() {}, onSelect() {}, copy: { loading: "Loading cities", empty: "Unavailable", searchPlaceholder: "Choose city" } };
+  const loading = findSelect(exports.CityPickerDialog(props));
+  assert.equal(loading.props.disabled, true);
+  assert.equal(loading.props.loading, true);
+  assert.equal(loading.props.value, "");
+  assert.equal(loading.props.children[0].props.children, "Loading cities");
+  assert.equal(loading.props.children[1], false);
+  const ready = findSelect(exports.CityPickerDialog({ ...props, isLoading: false }));
+  assert.equal(ready.props.disabled, false);
+  assert.equal(ready.props.value, 1);
+  assert.equal(ready.props.children[1][0].props.children, "Stale");
 });

@@ -79,11 +79,9 @@ export function OtpVerificationForm({
           return;
         }
 
-        if (result.profileComplete) {
-          await mergeAndContinue();
-          return;
-        }
-        router.replace({ pathname: "/register", query: { returnTo } });
+        await mergeAndContinue(result.profileComplete
+          ? undefined
+          : () => router.replace({ pathname: "/register", query: { returnTo } }));
       } catch {
         setError("unavailable");
       } finally {

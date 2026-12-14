@@ -195,25 +195,85 @@ test("confirmed Complete Profile result continues Cart merge without setting gen
     react: {
       useState: (initial) => {
         const index = stateIndex++;
-        return [index === 0 ? { firstName: "mohamed", lastName: "ahmed", phone: "0551235474" } : index === 1 ? true : initial,
-          (value) => { if (index === 3) errors.push(value); }];
+        return [index === 0 ? { firstName: "mohamed", lastName: "ahmed" } : index === 1 ? true : initial,
+          (value) => { if (index === 4) errors.push(value); }];
       },
+      useRef: (value) => ({ current: value }),
       useTransition: () => [false, (task) => tasks.push(task())],
     },
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/checkbox": { Checkbox: "checkbox" },
     "@/components/ui/input": { InputField: "input-field" },
-    "@/components/ui/store-mobile-field": { StoreMobileField: "phone-field" },
+    "@/features/auth/actions/cancel-pending-registration": { cancelPendingRegistration: async () => ({ ok: true }) },
     "@/features/auth/actions/complete-profile": { completeProfile: async () => ({ ok: true, profileComplete: true }) },
     "@/features/auth/hooks/use-post-auth-cart-merge": { usePostAuthCartMerge: () => ({ mergeAndContinue: async () => { merged++; } }) },
     "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
   });
-  const tree = load("src/features/auth/components/CompleteProfileForm").CompleteProfileForm({ copy: { unavailable: "generic failure" }, locale: "ar", phone: liveCompleteProfileResponse.data.phone, returnTo: "/" });
+  const tree = load("src/features/auth/components/CompleteProfileForm").CompleteProfileForm({ copy: { unavailable: "generic failure" }, locale: "ar", returnTo: "/" });
+  assert.equal(tree.props.children.props.children.some((field) => field?.props?.name === "phone"), false);
   tree.props.onSubmit({ preventDefault() {} });
   await Promise.all(tasks);
   assert.equal(merged, 1);
   assert.deepEqual(errors, []);
   assert.deepEqual(routes, []);
+});
+
+test("Complete Profile Back clears session before login and ignores duplicate clicks", async () => {
+  const tasks = [], routes = [], calls = [];
+  let resolveCleanup;
+  const cleanup = new Promise((resolve) => { resolveCleanup = resolve; });
+  const load = createLoader({
+    react: { useState: (initial) => [initial, () => {}], useRef: (value) => ({ current: value }), useTransition: () => [false, (task) => tasks.push(task())] },
+    "@/components/ui/icons": { ArrowLeftIcon: "arrow" },
+    "./AuthBackLink": { authBackControlClassName: "back-control" },
+    "@/features/auth/actions/cancel-pending-registration": { cancelPendingRegistration: async () => { calls.push(true); return cleanup; } },
+    "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
+  });
+  const tree = load("src/features/auth/components/CompleteProfileBack").CompleteProfileBack({ label: "Back", error: "Error", returnTo: "/cart" });
+  const backButton = tree.props.children[0];
+  assert.equal(backButton.props.className, "back-control");
+  backButton.props.onClick(); backButton.props.onClick();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(routes, []);
+  resolveCleanup({ ok: true });
+  await Promise.all(tasks);
+  assert.deepEqual(plain(routes), [{ pathname: "/login", query: { returnTo: "/cart" } }]);
+});
+
+test("failed registration cleanup never navigates", async () => {
+  const tasks = [], routes = [];
+  const load = createLoader({
+    react: { useState: (initial) => [initial, () => {}], useRef: (value) => ({ current: value }), useTransition: () => [false, (task) => tasks.push(task())] },
+    "@/components/ui/icons": { ArrowLeftIcon: "arrow" },
+    "./AuthBackLink": { authBackControlClassName: "back-control" },
+    "@/features/auth/actions/cancel-pending-registration": { cancelPendingRegistration: async () => ({ ok: false }) },
+    "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
+  });
+  const tree = load("src/features/auth/components/CompleteProfileBack").CompleteProfileBack({ label: "Back", error: "Error", returnTo: "/" });
+  tree.props.children[0].props.onClick();
+  await Promise.all(tasks);
+  assert.deepEqual(routes, []);
+});
+
+test("registration cancellation clears auth and OTP cookies without touching guest state", async () => {
+  const values = new Map([
+    ["rafal_auth_access_token", "private-token"],
+    ["rafal_auth_pending_phone", phone],
+    ["rafal_guest_cart", "guest-cart"],
+    ["rafal_guest_city", "Riyadh"],
+    ["rafal_guest_wishlist", "guest-wishlist"],
+  ]);
+  const writes = [];
+  const load = createLoader({
+    "server-only": {},
+    "next/headers": { cookies: async () => ({ set: (name, value, options) => { writes.push({ name, options }); values.set(name, value); } }) },
+  });
+  assert.deepEqual(plain(await load("src/features/auth/actions/cancel-pending-registration").cancelPendingRegistration()), { ok: true });
+  assert.deepEqual(writes.map(({ name }) => name), ["rafal_auth_access_token", "rafal_auth_pending_phone"]);
+  assert.ok(writes.every(({ options }) => options.maxAge === 0 && options.httpOnly === true));
+  assert.equal(values.get("rafal_guest_cart"), "guest-cart");
+  assert.equal(values.get("rafal_guest_city"), "Riyadh");
+  assert.equal(values.get("rafal_guest_wishlist"), "guest-wishlist");
 });
 
 function harness(options = {}) {
@@ -340,7 +400,7 @@ function formHarness(file, exportName, value, actionName, result) {
     } },
     "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
     [`@/features/auth/actions/${actionName}`]: { [actionName === "request-otp" ? "requestOtp" : "verifyOtp"]: async (...args) => { transitions.push(actionName); calls.push(args); return result; } },
-    "@/features/auth/hooks/use-post-auth-cart-merge": { usePostAuthCartMerge: () => ({ mergeAndContinue: async () => merges.push(true) }) },
+    "@/features/auth/hooks/use-post-auth-cart-merge": { usePostAuthCartMerge: () => ({ mergeAndContinue: async (onMerged) => { merges.push(true); onMerged?.(); } }) },
   });
   const tree = load(file)[exportName]({ locale: "en", returnTo: "/checkout", copy: {} });
   return { tree, tasks, calls, routes, merges, transitions };
@@ -363,7 +423,7 @@ test("Verification double submit runs once and selects existing merge or registr
     await Promise.all(h.tasks);
     assert.equal(h.calls.length, 1);
     assert.deepEqual(h.transitions, ["blocked", "verify-otp", "finished"]);
-    assert.equal(h.merges.length, complete ? 1 : 0);
+    assert.equal(h.merges.length, 1);
     if (!complete) assert.equal(h.routes[0].pathname, "/register");
   }
 });
@@ -497,6 +557,15 @@ test("Auth guard considers token and backend user with null email authenticated"
   assert.equal(result.phone, phone);
 });
 
+test("account summary uses a localized neutral label when names and email are absent", () => {
+  const { AccountUserSummary } = createLoader()("src/features/account/components/account-user-summary");
+  const tree = AccountUserSummary({ user: { firstName: "", lastName: "", email: null }, fallbackLabel: "My account" });
+  const [initial, details] = tree.props.children;
+  assert.equal(initial.props.children, "M");
+  assert.equal(details.props.children[0].props.children, "My account");
+  assert.equal(details.props.children[1], null);
+});
+
 function lifecycleHarness(locale) {
   const values = new Map(), writes = [], invalidations = [], requests = [];
   let current = { ...user }, pathname = `/sa-${locale}/`, completeSucceeds = false;
@@ -577,7 +646,7 @@ test("locale proxy overwrites a forged destination and preserves localization wi
 });
 
 for (const locale of ["ar", "en"]) {
-  test(`${locale}: real OTP/session/current-user/storefront lifecycle gates incomplete users until confirmed completion`, async () => {
+  test(`${locale}: incomplete authenticated users can browse and refresh while registration remains available`, async () => {
     const h = lifecycleHarness(locale);
     // Guest Home and Checkout remain available, without a current-user request.
     for (const path of ["/", "/checkout"]) {
@@ -593,26 +662,24 @@ for (const locale of ["ar", "en"]) {
     assert.equal(h.values.get("rafal_auth_access_token"), "private-token");
     assert.equal(h.writes.find((entry) => entry.name === "rafal_auth_access_token").options.httpOnly, true);
     assert.equal((await h.page("register")).type, "complete-profile");
-    for (const name of ["login", "login/verify", "auth/cart-recovery"]) {
+    for (const name of ["login", "login/verify"]) {
       await assert.rejects(() => h.page(name), (error) => {
-        assert.deepEqual(plain(error.route), { locale, href: { pathname: "/register", query: { returnTo: "/checkout" } } });
+        assert.deepEqual(plain(error.route), { locale, href: { pathname: "/auth/cart-recovery", query: { returnTo: "/checkout" } } });
         return true;
       });
     }
+    assert.equal((await h.page("auth/cart-recovery")).type, "merge-recovery");
     // Re-enter the actual server layout for direct, refresh, and history request sequences.
     // Browser Router Cache/BFCache itself remains manual QA; this is server execution.
     const paths = ["/", "/account/profile", "/account/orders", "/checkout", "/cart", "/account/profile", "/", "/checkout"];
     for (const path of paths) {
       h.setPath(`/sa-${locale}${path}`);
-      await assert.rejects(() => h.storefront(), (error) => {
-        assert.deepEqual(plain(error.route), { locale, href: { pathname: "/register", query: { returnTo: path } } });
-        return true;
-      });
+      await h.storefront();
     }
     const complete = () => h.load("src/features/auth/actions/complete-profile").completeProfile(input({ firstName: "A", lastName: "B", termsAccepted: true }), locale);
     assert.equal((await complete()).ok, false);
     assert.deepEqual(h.invalidations, []);
-    await assert.rejects(() => h.storefront(), (error) => error.route.href.pathname === "/register");
+    await h.storefront();
     h.complete();
     assert.equal((await complete()).ok, true);
     assert.deepEqual(h.invalidations, [["/", "layout"]]);

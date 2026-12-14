@@ -28,16 +28,13 @@ export default async function LoginPage({
   ]);
   const returnTo = getSafeInternalReturnTo(firstValue(query.returnTo), "/");
 
-  if (user?.profileComplete) {
+  if (user) {
     redirect({
       href: guestCartToken
         ? { pathname: "/auth/cart-recovery", query: { returnTo } }
         : returnTo,
       locale,
     });
-  }
-  if (user) {
-    redirect({ href: { pathname: "/register", query: { returnTo } }, locale });
   }
 
   const state = firstValue(query.state);

@@ -986,7 +986,8 @@
       "mobilePlaceholder": "5X XXX XXXX",
       "terms": "I agree to the terms and conditions and privacy policy",
       "createAccount": "Create account",
-      "submitting": "Saving profile"
+      "submitting": "Saving profile",
+      "continueShopping": "Continue shopping"
     },
     "recovery": {
       "signInRequired": "Sign in again to continue.",
