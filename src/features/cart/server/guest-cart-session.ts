@@ -50,12 +50,21 @@ export async function persistGuestCartToken(token: string, _country: CountryCode
   }
 }
 
-export async function deleteGuestCartToken(_country: CountryCode = mainStoreCode): Promise<void> {
-  void _country; // Existing callers pass the route country. The token is shared.
+export async function deleteGuestCartToken(country: CountryCode = mainStoreCode, retiring?: { token: string; destination: CountryCode }): Promise<void> {
   try {
     const jar = await cookies();
-    jar.delete(GUEST_CART_TOKEN_COOKIE_NAME);
-    for (const name of legacyCartCookies) jar.delete(name);
+    const names = new Set([GUEST_CART_TOKEN_COOKIE_NAME, ...legacyCartCookies]);
+    if (retiring) {
+      names.add(cartCookie(country));
+      names.add(cartCookie(retiring.destination));
+      // A different legacy identity could become active when the shared cookie is removed.
+      for (const name of names) {
+        const value = jar.get(name)?.value;
+        if (value && isValidCartToken(value) && value !== retiring.token) throw new GuestCartSessionError();
+      }
+    }
+    for (const name of names) jar.delete(name);
+    if (retiring && await getGuestCartToken(retiring.destination)) throw new GuestCartSessionError();
   } catch {
     throw new GuestCartSessionError();
   }

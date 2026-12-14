@@ -13,13 +13,13 @@ function session(initial) {
   };
   const source = readFileSync("src/features/cart/server/guest-cart-session.ts", "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   vm.runInNewContext(code, {
-    module, exports: module.exports, process: { env: { NODE_ENV: "test" } },
+    module: loaded, exports: loaded.exports, process: { env: { NODE_ENV: "test" } },
     require: name => name === "server-only" ? {} : name === "next/headers" ? { cookies: async () => jar } :
       name === "@/i18n/routing" ? { mainStoreCode: "SA", storeRoutes: { "ar-SA": { country: "SA" }, "en-SA": { country: "SA" }, "ar-AE": { country: "AE" }, "en-AE": { country: "AE" } } } : undefined,
   });
-  return { values, ...module.exports };
+  return { values, ...loaded.exports };
 }
 
 test("direct country navigation keeps the one existing guest cart identity", async () => {
@@ -36,4 +36,27 @@ test("clearing or merging removes shared and obsolete country cookies", async ()
   await current.deleteGuestCartToken("SA");
   assert.equal(await current.getGuestCartToken("AE"), null);
   assert.equal(current.values.size, 0);
+});
+
+test("retiring an empty cart removes matching origin and destination fallbacks", async () => {
+  const current = session({ rafal_cart_token: "old", rafal_cart_token_AE: "old", rafal_cart_token_KW: "old" });
+  await current.deleteGuestCartToken("AE", { token: "old", destination: "KW" });
+  assert.equal(await current.getGuestCartToken("KW"), null);
+  assert.equal(await current.getGuestCartToken("AE"), null);
+});
+
+test("retirement preserves a different shared or legacy guest token", async () => {
+  for (const name of ["rafal_cart_token", "rafal_cart_token_KW"]) {
+    const current = session({ rafal_cart_token_AE: "old", [name]: "different" });
+    await assert.rejects(current.deleteGuestCartToken("AE", { token: "old", destination: "KW" }));
+    assert.equal(current.values.get(name), "different");
+    assert.equal(current.values.get("rafal_cart_token_AE"), "old");
+  }
+});
+
+test("retirement fails when the destination still resolves a legacy token after deletion", async () => {
+  const current = session({ rafal_cart_token: "old", rafal_cart_token_KW: "old" });
+  current.values.delete = name => name !== "rafal_cart_token_KW" && Map.prototype.delete.call(current.values, name);
+  await assert.rejects(current.deleteGuestCartToken("AE", { token: "old", destination: "KW" }));
+  assert.equal(await current.getGuestCartToken("KW"), "old");
 });

@@ -46,6 +46,18 @@ function fixture(applied = true) {
     gift: { is_gift: true, is_anonymous: true, gift_message: "Gift", gift_wrap: true, recipient: { name: "Test", phone: "+966501234567", city: { id: 1, name: "Test" }, district: "Test", street_details: "Test" } },
   } };
 }
+test("store switches may read a foreign cart but never bypass its currency check", async () => {
+  const payload = fixture(false);
+  const load = loader({ "@/lib/api/server-api": { serverApi: { request: async () => payload } } });
+  const { getCartDto } = load("src/features/cart/api/cart-api.server");
+  const guest = { kind: "guest", token: "test" };
+  await assert.rejects(getCartDto(guest, "en-KW"), { status: 409, code: "cart-country-conflict" });
+  assert.equal((await getCartDto(guest, "en-KW", undefined, true)).data.country_code, "SA");
+  payload.data.totals.currency = "KWD";
+  await assert.rejects(getCartDto(guest, "en-KW", undefined, true), /Cart projection does not match/);
+  await assert.rejects(getCartDto(guest, "en-SA"), /Cart projection does not match/);
+});
+
 function transportHarness(customer = false) {
   const state = { token: "synthetic-cart", customer: customer ? "synthetic-customer" : null, writes: [], calls: [], payload: fixture(), status: 200 };
   const load = loader({
