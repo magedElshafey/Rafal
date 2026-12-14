@@ -396,6 +396,65 @@ test("Cart merge still uses server tokens and deletes guest identity only after 
   }
 });
 
+test("Cart merge accepts Laravel empty metadata and cleans up only a parsed success", async () => {
+  // Reported merge fields with synthetic product and pricing detail.
+  const payload = {
+    success: true, message: "Guest cart merged successfully", meta: [],
+    data: {
+      country_code: "SA", currency: { code: "SAR", symbol: "SAR", decimals: 2 },
+      items_count: 1, lines_count: 1,
+      items: [{
+        id: 1, quantity: 1, personalization: null, stock: { status: "ok", available: 1 },
+        product: { id: 1, name: "Test", slug: "test", image: null, personalizable: false },
+        variant: { id: 68, sku: "TEST", attributes: [] }, unit_regular_price: "111.00",
+        unit_price: "111.00", discount_active: false, personalization_fee: "0.00", line_total: "111.00",
+      }],
+      totals: {
+        lines: [], items_count: 1, lines_count: 1, subtotal: "111.00", product_discount_total: "0.00",
+        personalization_total: "0.00", coupon_discount: "0.00", gift_wrap_fee: "0.00", shipping_fee: null,
+        free_shipping: { enabled: false, threshold: null, qualifies: false, remaining: null },
+        vat: { rate: "15.00", included_amount: "16.65" }, total: "127.65", currency: "SAR",
+      },
+      coupon: null, gift: { is_gift: false, is_anonymous: false, gift_message: null, gift_wrap: false, recipient: null },
+    },
+  };
+  const events = [];
+  const load = createLoader({
+    "server-only": {},
+    "@/features/auth/server/auth-session": { getAccessToken: async () => "test-user" },
+    "@/features/cart/server/guest-cart-session": { getGuestCartToken: async () => "test-guest", deleteGuestCartToken: async () => events.push("cleanup") },
+    "@/lib/api/server-api": { serverApi: { request: async ({ method, path }) => { events.push(`${method} ${path}`); return payload; } } },
+  });
+  const { parseCartResponse } = load("src/features/cart/api/parse-cart-dto");
+  const { mergeCartAfterAuth } = load("src/features/cart/actions/merge-cart-after-auth");
+  for (const meta of [[], undefined, null, {}, { guest_cart_discarded: false }, { guest_cart_discarded: true }]) {
+    if (meta === undefined) delete payload.meta;
+    else payload.meta = meta;
+    assert.deepEqual(plain(parseCartResponse(payload)).meta, meta?.guest_cart_discarded === undefined ? undefined : meta);
+    events.length = 0;
+    const discarded = meta?.guest_cart_discarded === true;
+    const result = await mergeCartAfterAuth(discarded ? "en-KW" : "en-SA");
+    assert.equal(result.ok, true);
+    assert.equal(result.merged, true);
+    assert.equal(result.guestCartDiscarded, discarded);
+    if (discarded) assert.equal(result.cart, null);
+    else {
+      assert.equal(result.cart.lines.length, 1);
+      assert.equal(result.cart.lines[0].variant.id, "68");
+      assert.equal(result.cart.lines[0].quantity, 1);
+      assert.deepEqual(plain(result.cart.summary.total), { amount: "127.65", currency: "SAR" });
+    }
+    assert.deepEqual(events, ["POST /cart/merge", "cleanup"]);
+  }
+  for (const meta of [[{}], false, "invalid", { guest_cart_discarded: "true" }]) {
+    payload.meta = meta;
+    assert.throws(() => parseCartResponse(payload), { name: "CartContractError" });
+    events.length = 0;
+    assert.deepEqual(plain(await mergeCartAfterAuth("en-SA")), { ok: false, error: { code: "service-unavailable" } });
+    assert.deepEqual(events, ["POST /cart/merge"]);
+  }
+});
+
 test("Session cookies retain HttpOnly policy and validate the phone handoff; logout clears both", async () => {
   const writes = [];
   const values = new Map();

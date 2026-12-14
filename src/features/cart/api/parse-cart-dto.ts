@@ -345,7 +345,10 @@ function parseData(value: unknown, path: string): CartDataDto {
 
 export function parseCartResponse(value: unknown): CartResponseDto {
   const source = record(value, "response");
-  const meta = source.meta === undefined || source.meta === null ? null : record(source.meta, "response.meta");
+  const rawMeta = source.meta;
+  const meta = rawMeta == null || (Array.isArray(rawMeta) && rawMeta.length === 0)
+    ? null
+    : record(rawMeta, "response.meta");
   return {
     success: boolean(source.success, "response.success"),
     message: string(source.message, "response.message"),
