@@ -189,6 +189,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           ]),
         );
   const purchaseProduct = {
+    maxCartItemQuantity: product.maxCartItemQuantity,
     id: product.id,
     isWishlisted: product.isWishlisted,
     images: product.images,
@@ -303,6 +304,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
           panel: {
             addToCart: t("addToCart"),
             availability: {
+              availableWithoutLimit: t("availability.availableWithoutLimit"),
+              availableAtLocationWithoutLimit: t.raw("availability.availableAtLocationWithoutLimit"),
               availableTemplate: t.raw("availability.available") as string,
               availableAtLocationTemplate: t.raw(
                 "availability.availableAtLocation",

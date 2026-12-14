@@ -40,6 +40,8 @@ import { getVariantAttributeLabel } from "@/lib/variant-attributes";
 export type ProductPurchasePanelCopy = {
   addToCart: string;
   availability: {
+    availableWithoutLimit: string;
+    availableAtLocationWithoutLimit: string;
     availableTemplate: string;
     availableAtLocationTemplate: string;
     outOfStock: string;
@@ -111,6 +113,7 @@ type ProductPurchasePanelProps = {
     ProductDetails,
     | "id"
     | "name"
+    | "maxCartItemQuantity"
     | "options"
     | "personalization"
     | "ratingSummary"
@@ -196,11 +199,13 @@ function ProductVariants({
   );
 }
 function AvailabilityMessage({
+  hasProductLimit,
   availability,
   copy,
   locationInCoverage,
   locationName,
 }: {
+  hasProductLimit: boolean;
   availability: ResolvedVariantAvailability;
   copy: ProductPurchasePanelCopy["availability"];
   locationInCoverage: boolean | null;
@@ -213,6 +218,10 @@ function AvailabilityMessage({
     message = formatProductMessage(copy.uncoveredLocationTemplate, {
       city: locationName,
     });
+  } else if (available && !hasProductLimit) {
+    message = locationName
+      ? formatProductMessage(copy.availableAtLocationWithoutLimit, { city: locationName })
+      : copy.availableWithoutLimit;
   } else if (availability.status === "available") {
     message = locationName
       ? formatProductMessage(copy.availableAtLocationTemplate, {
@@ -373,6 +382,7 @@ export function ProductPurchasePanel({
       ) : null}
 
       <AvailabilityMessage
+        hasProductLimit={product.maxCartItemQuantity !== undefined}
         availability={availability}
         copy={copy.availability}
         locationInCoverage={locationInCoverage}
@@ -447,7 +457,7 @@ export function ProductPurchasePanel({
             </button>
           </div>
         </div>
-        {remainingAddable !== null ? (
+        {product.maxCartItemQuantity !== undefined && remainingAddable !== null ? (
           <p className="type-caption text-gray-500">
             {formatProductMessage(copy.quantity.remainingHintTemplate, {
               max: remainingAddable,

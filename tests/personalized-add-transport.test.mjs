@@ -100,7 +100,7 @@ test("Arabic/English mismatch rejections keep the validation category; corrected
     h.state.error = new ApiError({ status: 422, message: "Validation failed", details: { personalization_text: ["Synthetic language rejection"] } });
     const input = { productId: "3", variantId: "5", quantity: 1, personalization: { language, text } };
     const result = await h.add(input, "ar");
-    assert.deepEqual(result, { ok: false, error: { code: "invalid-personalization" } });
+    assert.deepEqual(result, { ok: false, error: { code: "invalid-personalization", message: "Synthetic language rejection" } });
     assert.equal(h.requests.length, 1);
     assert.equal(h.requests[0].body.personalization_text, text);
     assert.equal(h.requests[0].body.personalization_language, transportLanguage);
@@ -108,6 +108,30 @@ test("Arabic/English mismatch rejections keep the validation category; corrected
     const accepted = await h.add({ ...input, personalization: { language, text: corrected } }, "ar");
     assert.equal(accepted.ok, true); assert.equal(h.requests.length, 2);
     assert.equal(h.requests[1].body.personalization_text, corrected);
+  }
+});
+
+test("Add and update expose only safe cart validation feedback in the backend language", async () => {
+  const h = harness();
+  const { ApiError } = h.load("src/lib/api/api-error");
+  const update = h.load("src/features/cart/actions/update-cart-line").updateCartLine;
+  const arabic = "لا يمكن إضافة أكثر من أربع قطع.";
+  for (const [input, expected] of [
+    [{ status: 422, message: "The given data was invalid.", details: { quantity: [arabic] } }, arabic],
+    [{ status: 422, message: "Only four units can be added.", details: { quantity: ["Reduce the quantity."] } }, "Only four units can be added."],
+    [{ status: 422, message: "Invalid cart token", fieldErrors: { quantity: [arabic] } }, arabic],
+    [{ status: 422, fieldErrors: { quantity: [arabic] } }, arabic],
+    [{ status: 422, message: "Validation failed" }, undefined],
+    [{ status: 422, message: "Request failed with status 422", details: { quantity: ["SQLSTATE error", "<b>Limit</b>", "Bearer secret"] } }, undefined],
+    [{ status: 401, message: "Invalid authentication token" }, undefined],
+    [{ status: 500, message: "Database error", details: { quantity: [arabic] } }, undefined],
+  ]) {
+    h.state.error = new ApiError(input);
+    for (const result of [await h.add({ productId: "50", variantId: "75", quantity: 5 }, "ar"), await update("91", 5, "ar")]) {
+      assert.equal(result.ok, false);
+      assert.equal(result.error.message, expected);
+      assert.equal(result.error.code, input.status === 422 ? "validation-rejected" : "service-unavailable");
+    }
   }
 });
 

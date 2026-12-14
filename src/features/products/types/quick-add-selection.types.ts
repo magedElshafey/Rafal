@@ -19,6 +19,7 @@ export type QuickAddSelectionData = {
     name: string;
   };
   product: {
+    maxCartItemQuantity?: number;
     id: string;
     name: string;
     options: readonly ProductOption[];

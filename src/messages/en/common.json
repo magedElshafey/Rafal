@@ -521,6 +521,8 @@
     },
     "availability": {
       "available": "Available — maximum {max} per order",
+      "availableWithoutLimit": "Available",
+      "availableAtLocationWithoutLimit": "Available in {city}",
       "availableAtLocation": "Available in {city} — maximum {max} per order",
       "outOfStock": "Out of stock",
       "purchaseUnavailable": "Purchasing this product is temporarily unavailable",

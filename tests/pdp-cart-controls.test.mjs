@@ -166,6 +166,7 @@ test("gift-city stock, configured limits, and unresolved projection block unsafe
   }
   const h = harness(); const cart = snapshot([line(), line("s", "other", { quantity: 2 })]);
   assert.equal(h.load("src/features/products/utils/pdp-cart-selection").getPdpCartLineCeiling(cart, cart, "10", 1), 3);
+  assert.equal(h.load("src/features/products/utils/pdp-cart-selection").getPdpCartLineCeiling(cart, cart, "10", 1, 4), 2);
 });
 
 test("existing cart mutation blocks PDP submission without global pending presentation", async () => {

@@ -93,8 +93,9 @@ test("cart increase controls count all lines for the same variant", () => {
     { ...snapshot.lines[0], variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
     { ...snapshot.lines[0], id: "2", variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
   ];
+  snapshot.lines.forEach(line => { line.product.maxCartItemQuantity = 4; });
   const renderButtons = () => nodes(harness({ cart: snapshot, projectedCart: snapshot }).render({
-    maxQuantity: 4,
+    maxQuantity: 10,
     copy: { ...copy, increase: "Increase", decrease: "Decrease" },
   })).filter(node => node.type === "button" && node.props["aria-label"] === "Increase");
   assert.equal(renderButtons().length, 2);

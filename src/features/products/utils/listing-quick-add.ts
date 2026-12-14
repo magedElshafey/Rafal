@@ -3,11 +3,14 @@ import type { ProductDto } from "@/features/products/api/product-dto";
 import type { ListingQuickAdd } from "@/features/products/types/product-listing.types";
 
 export function deriveListingQuickAdd(
-  product: Pick<ProductDto, "is_personalizable" | "variants">,
+  product: Pick<ProductDto, "is_personalizable" | "variants" | "max_cart_item_quantity">,
 ): ListingQuickAdd {
   if (product.is_personalizable) return { kind: "customize" };
   if (product.variants.length === 1) {
-    return { kind: "direct", variantId: String(product.variants[0]!.id) };
+    return {
+      kind: "direct", variantId: String(product.variants[0]!.id),
+      ...(product.max_cart_item_quantity != null && { maxCartItemQuantity: product.max_cart_item_quantity }),
+    };
   }
   return { kind: "select-options" };
 }
@@ -63,12 +66,12 @@ export function getProductCardCartLine(cart: CartSnapshot | undefined, productId
 
 export function canIncrementProductCardLine(
   cart: CartSnapshot | undefined, productId: string, cityId: number | null,
-  projectionReady: boolean,
+  projectionReady: boolean, productLimit?: number,
 ) {
   const line = getProductCardCartLine(cart, productId);
   return !!line && projectionReady && cityId !== null &&
     line.availability?.cityId === cityId && line.availability.inStock &&
     line.quantity < line.availability.available &&
     typeof cart?.maxCartItemQuantity === "number" &&
-    line.quantity < cart.maxCartItemQuantity;
+    line.quantity < Math.min(cart.maxCartItemQuantity, line.product.maxCartItemQuantity ?? cart.maxCartItemQuantity, productLimit ?? cart.maxCartItemQuantity);
 }

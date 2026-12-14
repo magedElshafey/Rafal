@@ -109,6 +109,17 @@ test("only a single non-personalized product line replaces Quick Add", () => {
   }
 });
 
+test("direct Quick Add respects a known product cap for single and split lines", () => {
+  const quickAdd = { kind: "direct", variantId: "2", maxCartItemQuantity: 4 };
+  const one = harness(snapshot([row("10", { quantity: 4 })]));
+  assert.equal(button(one.render("one", { quickAdd }), "increase").props.disabled, true);
+  const split = harness(snapshot([row("10", { quantity: 2 }), row("11", { quantity: 2 })]));
+  const add = button(split.render("split", { quickAdd }), "add");
+  assert.equal(add.props.disabled, true);
+  add.props.onClick();
+  assert.equal(split.state.calls.length, 0);
+});
+
 test("absolute edits use latest canonical quantity and reject rapid/cross-card clicks", async () => {
   const h = harness(); let release; h.state.deferred = new Promise(resolve => { release = resolve; });
   const a = h.render("a"), b = h.render("b");

@@ -40,7 +40,7 @@ export type CatalogueSubcategoryOption = {
 };
 
 export type ListingQuickAdd =
-  | { kind: "direct"; variantId: string }
+  | { kind: "direct"; variantId: string; maxCartItemQuantity?: number }
   | { kind: "select-options" }
   | { kind: "customize" };
 

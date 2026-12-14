@@ -534,6 +534,8 @@
     },
     "availability": {
       "available": "متوفر — الحد الأقصى {max} لكل طلب",
+      "availableWithoutLimit": "متوفر",
+      "availableAtLocationWithoutLimit": "متوفر في {city}",
       "availableAtLocation": "متوفر في {city} — الحد الأقصى {max} لكل طلب",
       "outOfStock": "نفد من المخزون",
       "purchaseUnavailable": "شراء هذا المنتج غير متاح مؤقتًا",

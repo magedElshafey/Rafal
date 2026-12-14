@@ -21,15 +21,21 @@ function createHarness() {
   let cursor = 0;
   let cartLines = [];
   const submissions = [];
+  let settleMutation;
   const forbidden = () => assert.fail("Live I/O is forbidden in quantity tests");
   const visuals = new Proxy({}, { get: () => () => null });
   const context = vm.createContext({ console, fetch: forbidden });
   const mocks = {
     "server-only": {},
+    "@/features/cart/api/cart-mutation": {},
+    "next-intl": { useTranslations: () => key => key },
+    "@/features/cart/hooks/use-cart-hydrated": { useCartHydrated: () => true },
     react: {
       ...React,
       // Effects concern observers/mutation error reset, not quantity calculations.
-      useEffect: () => {},
+      useEffect: (effect, deps) => {
+        if (deps?.length === 1 && typeof deps[0] === "string") effect();
+      },
       useRef: (initial) => {
         const slot = cursor++;
         if (!(slot in state)) state[slot] = { current: initial };
@@ -44,16 +50,17 @@ function createHarness() {
       },
     },
     "@tanstack/react-query": {
-      useQueryClient: () => ({}),
-      useMutation: () => ({
+      useQueryClient: () => ({ isMutating: () => 0, getQueryState: () => ({ data: { lines: cartLines } }) }),
+      useQuery: () => ({ data: 100, isSuccess: true }),
+      useMutation: options => ({
         isPending: false,
         isError: false,
         reset: () => {},
-        mutate: (input) => submissions.push(input),
+        mutate: (input) => { submissions.push(input); settleMutation = options.onSettled; },
       }),
     },
     "@/features/cart/actions/add-cart-line": { addCartLine: forbidden },
-    "@/features/cart/api/cart-query": { setCurrentCartQueryData: forbidden },
+    "@/features/cart/api/cart-query": { currentCartQueryOptions: () => ({}), currentCartQueryKey: () => ["cart"], setCurrentCartQueryData: forbidden },
     "@/features/cart/api/cart-recommendations-query": { invalidateCartRecommendations: forbidden },
     "@/features/cart/api/cart-recommendation-lifecycle": { beginRecommendationTransition: forbidden },
     "@/features/cart/hooks/use-current-cart": {
@@ -88,6 +95,8 @@ function createHarness() {
           ["@/lib/variant-attributes", "@/lib/api/runtime-validation"].includes(specifier)) {
         return loadSource(`src/${specifier.slice(2)}`);
       }
+      if (specifier === "@/lib/api/currency-dto") return loadSource("src/lib/api/currency-dto");
+      if (specifier.startsWith("@/features/cart/actions/") || specifier === "@phosphor-icons/react") return visuals;
       if (specifier === "@/lib/utils") return { cn: (...values) => values.filter(Boolean).join(" ") };
       throw new Error(`Unmocked dependency blocked: ${specifier}`);
     };
@@ -103,7 +112,8 @@ function createHarness() {
 
   return {
     submissions,
-    setCart: (lines) => { cartLines = lines; },
+    settle: () => settleMutation?.(),
+    setCart: (lines) => { cartLines = lines.map(line => ({ ...line, product: { id: "9001" } })); },
     product: (payload) => {
       // JSON transport enters the parser's realm, preserving real plain-object
       // validation instead of relaxing it or omitting variant attributes.
@@ -189,9 +199,10 @@ function assertCap(harness, product, availability, remaining) {
   assert.equal(view.add.disabled, remaining === 0);
   assert.equal(view.sticky.canAddToCart, remaining > 0);
   const before = harness.submissions.length;
-  view.add.onClick({ currentTarget: {} });
-  view.sticky.onAddToCart({ currentTarget: {} });
-  assert.equal(harness.submissions.length - before, remaining > 0 ? 2 : 0);
+  view.add.onClick({ currentTarget: { closest: () => null } });
+  view.sticky.onAddToCart({ currentTarget: { closest: () => null } });
+  assert.equal(harness.submissions.length - before, remaining > 0 ? 1 : 0);
+  harness.settle();
   for (const submission of harness.submissions.slice(before)) {
     assert.equal(submission.quantity, remaining);
     assert.equal(submission.variantId, view.panel.variant.id);
@@ -265,7 +276,7 @@ test("switching variants recalculates stock and held quantities before Add", asy
   harness.setCart([{ variant: { id: "9004" }, quantity: 1 }]);
   for (let i = 0; i < 8; i++) harness.render(product, availability).increase.onClick();
   harness.render(product, availability).panel.onSelectOption("size", "9004");
-  assert.equal(harness.render(product, availability).output, 2);
+  assert.equal(harness.render(product, availability).output, 1);
   assertCap(harness, product, availability, 2);
   harness.render(product, availability).panel.onSelectOption("size", "9003");
   assertCap(harness, product, availability, 5);

@@ -96,13 +96,14 @@ export function getRevalidatedQuickAddJourney(
 }
 
 export function projectQuickAddSelectionData(
-  product: Pick<ProductDetails, "id" | "name" | "options" | "slug" | "variants" | "personalization">,
+  product: Pick<ProductDetails, "id" | "name" | "options" | "slug" | "variants" | "personalization" | "maxCartItemQuantity">,
   city: { id: number; name: string },
   availabilityByVariantId: VariantAvailabilityById,
 ): QuickAddSelectionData {
   return {
     city: { id: city.id, name: city.name },
     product: {
+      ...(product.maxCartItemQuantity !== undefined && { maxCartItemQuantity: product.maxCartItemQuantity }),
       id: product.id,
       name: product.name,
       options: product.options,

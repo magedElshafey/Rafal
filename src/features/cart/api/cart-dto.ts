@@ -20,6 +20,7 @@ export type CartLineDto = {
   stock: { status: "ok" | "low" | "out_of_stock"; available: number };
   availability?: CartLineAvailabilityDto;
   product: {
+    max_cart_item_quantity?: number;
     id: number;
     name: string;
     slug: string;

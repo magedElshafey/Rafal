@@ -134,13 +134,13 @@ async function renderOptions(product, warehouseId = 6, selectedOptions = product
   const markup = renderToStaticMarkup(React.createElement(ProductPurchasePanel, {
     product, availabilityByVariantId, availability: availabilityByVariantId["49"],
     selectedOptions, variant: showHeader ? product.variants[0] : null,
-    locale: "en", remainingAddable: null, quantity: 1,
+    locale: "en", remainingAddable: availabilityByVariantId["49"]?.maxOrderQuantity ?? null, quantity: 1,
     copy: {
-      availability: { availableTemplate: "Available {max}", outOfStock: "Unavailable" },
+      availability: { availableWithoutLimit: "Available", availableTemplate: "Available {max}", outOfStock: "Unavailable" },
       options: { labels: { size: "Size", color: "Color" }, colorOptionTemplate: "Color option {index}" },
       price: {}, skuTemplate: "SKU {sku}",
       socialProof: { timesOrdered: "Ordered", viewersNow: "Viewing" },
-      quantity: { labelTemplate: "{value}" },
+      quantity: { labelTemplate: "{value}", remainingHintTemplate: "Remaining {max}" },
     },
   }));
   const inputs = [...markup.matchAll(/<button\b[^>]*aria-pressed[^>]*>/g)].map(([input]) => input);
@@ -299,7 +299,12 @@ test("effective limits use product limits or warehouse stock, preserve zero and 
     product.variants[0].warehouseStocks.push({ warehouseId: 7, quantity: 3 });
     const { availabilityByVariantId, markup } = await renderOptions(product);
     assert.equal(availabilityByVariantId["49"].maxOrderQuantity, expected);
-    assert.match(markup, new RegExp(`Available ${expected}`));
+    if (limit == null) {
+      assert.match(markup, />Available</);
+      assert.doesNotMatch(markup, /Available \d|Remaining \d/);
+    } else {
+      assert.match(markup, new RegExp(`Available ${expected}`));
+    }
     const other = await renderOptions(product, 7);
     assert.equal(other.availabilityByVariantId["49"].maxOrderQuantity, Math.min(expected, 3));
     assert.equal(other.availabilityByVariantId["50"].status, "out_of_stock");
@@ -365,13 +370,14 @@ test("PDP and Quick Add cap optional product limits with country public settings
   assert.match(cartPage, /maxQuantity=\{settings\.maxCartItemQuantity\}/);
 });
 
-test("QA11 stock 20 uses store cap 4 for messages, controls and cart-held remainder", async () => {
+test("QA11 stock 20 and store cap 10 use product cap 4 for messages, controls and cart-held remainder", async () => {
   try {
-    const product = productWithKeys("length", null);
+    const product = productWithKeys("length", 4);
     product.variants[0].warehouseStocks[0].quantity = 20;
-    const { availabilityByVariantId, markup } = await renderOptions(product, 6, undefined, false, 4);
+    const { availabilityByVariantId, markup } = await renderOptions(product, 6, undefined, false, 10);
     assert.equal(availabilityByVariantId["49"].maxOrderQuantity, 4);
     assert.match(markup, /Available 4/);
+    assert.match(markup, /Remaining 4/);
     const render = createExperienceRenderer(product, availabilityByVariantId);
     for (let count = 0; count < 8; count++) render().panel.onIncreaseQuantity();
     assert.equal(render().panel.quantity, 4);

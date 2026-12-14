@@ -159,6 +159,7 @@ function errorMessage(
   error: CartMutationError,
   copy: CartPageCopy["errors"],
 ): string {
+  if ("message" in error && error.message) return error.message;
   if (
     error.code === "validation-rejected" ||
     error.code === "quantity-limit-exceeded"
@@ -621,7 +622,7 @@ export function CartPage({
                       aria-label={copy.increase}
                       disabled={
                         cityTransitionLocked ||
-                        variantQuantity >= maxQuantity ||
+                        variantQuantity >= Math.min(maxQuantity, line.product.maxCartItemQuantity ?? maxQuantity) ||
                         unavailable ||
                         (!!availability &&
                           variantQuantity >= availability.available)

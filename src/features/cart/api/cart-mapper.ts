@@ -59,6 +59,7 @@ export function mapCartData(data: CartDataDto): CartSnapshot {
     lines: data.items.map((line) => ({
       id: String(line.id),
       product: {
+        ...(line.product.max_cart_item_quantity !== undefined && { maxCartItemQuantity: line.product.max_cart_item_quantity }),
         id: String(line.product.id),
         slug: line.product.slug,
         name: line.product.name,

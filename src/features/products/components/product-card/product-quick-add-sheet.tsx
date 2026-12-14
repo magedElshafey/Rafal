@@ -341,7 +341,7 @@ export function ProductQuickAddSheet({
                 className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 type-body-sm text-destructive"
                 role="status"
               >
-                {t(getAddErrorKey(mutationError))}
+                {("message" in mutationError && mutationError.message) || t(getAddErrorKey(mutationError))}
               </p>
             ) : null}
             <div className="text-center">{detailLink}</div>
@@ -568,7 +568,7 @@ export function ProductQuickAddSheet({
                     {t("sheet.retry")}
                   </Button>
                 </div>
-              ) : remainingAddable !== null ? (
+              ) : selection.product.maxCartItemQuantity !== undefined && remainingAddable !== null ? (
                 <p>{t("sheet.remaining", { count: remainingAddable })}</p>
               ) : (
                 <span aria-hidden="true">&nbsp;</span>

@@ -60,6 +60,7 @@ import { useRouter } from "@/i18n/navigation";
 export type ProductPurchaseData = Pick<
   ProductDetails,
   | "id"
+  | "maxCartItemQuantity"
   | "isWishlisted"
   | "images"
   | "name"
@@ -145,6 +146,7 @@ function getAddToCartErrorMessage(
   error: AddCartLineError,
   copy: ProductPurchaseExperienceCopy["purchase"]["errors"],
 ): string {
+  if ("message" in error && error.message) return error.message;
   switch (error.code) {
     case "invalid-input":
       return copy.invalidInput;
@@ -544,7 +546,7 @@ export function ProductPurchaseExperience({
     if (delta === 1) {
       const cityId = (state.data.gift.isGift ? state.data.gift.recipient?.city.id : null) ?? committedCity?.id ?? null;
       const projection = queryClient.getQueryState<CartSnapshot>(currentCartQueryKey(locale, cityId));
-      const ceiling = getPdpCartLineCeiling(state.data, projection?.data, line.id, cityId);
+      const ceiling = getPdpCartLineCeiling(state.data, projection?.data, line.id, cityId, product.maxCartItemQuantity);
       if (cityId !== cartQuery.fulfillmentCityId || !cartQuery.projectionReady || projection?.isInvalidated ||
         projection?.status === "error" || projection?.fetchStatus === "fetching" || ceiling === null || line.quantity >= ceiling) return;
     }
@@ -553,7 +555,7 @@ export function ProductPurchaseExperience({
     setAnnouncement("");
     edit.mutate({ lineId: line.id, variantId: line.variant.id, quantity: delta === null ? null : line.quantity + delta });
   };
-  const ceiling = cartLine ? getPdpCartLineCeiling(currentCart && { ...currentCart, maxCartItemQuantity: canonical.data }, cartQuery.projectedCart, cartLine.id, cartQuery.fulfillmentCityId) : null;
+  const ceiling = cartLine ? getPdpCartLineCeiling(currentCart && { ...currentCart, maxCartItemQuantity: canonical.data }, cartQuery.projectedCart, cartLine.id, cartQuery.fulfillmentCityId, product.maxCartItemQuantity) : null;
   const cartBlocked = isEditingSelection || isAddingToCart || isRecovering || cityTransitionLocked || canonical.isError || cartQuery.isError;
   const recoveryControl = !purchaseRestriction && (canonical.isError || cartQuery.isError || canonical.data == null) ? <button type="button" className="type-caption underline focus-visible:ring-2 focus-visible:ring-ring" disabled={isRecovering || isEditingSelection || isAddingToCart || cityTransitionLocked} onClick={() => {
     setIsRecovering(true);

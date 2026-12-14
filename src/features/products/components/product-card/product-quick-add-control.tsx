@@ -31,6 +31,7 @@ import {
   getProductCardCartLine,
   canIncrementProductCardLine,
 } from "@/features/products/utils/listing-quick-add";
+import { getQuickAddRemainingQuantity } from "@/features/products/utils/quick-add-selection";
 import { useRouter } from "@/i18n/navigation";
 import { useRafalToast } from "@/lib/rafal-toast";
 
@@ -73,13 +74,15 @@ function errorKey(error: AddCartLineError) {
 
 export function ProductQuickAddControl({
   onAdded,
-  disabled = false,
+  disabled: externallyDisabled = false,
   locale,
   productId,
   productName,
   quickAdd,
   slug,
 }: ProductQuickAddControlProps) {
+  const productLimit = quickAdd.kind === "direct" ? quickAdd.maxCartItemQuantity : undefined;
+  const disabled = externallyDisabled || productLimit === 0;
   const rafalToast = useRafalToast();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -111,7 +114,7 @@ export function ProductQuickAddControl({
     retry: false,
     onSuccess: (result) => {
       if (!result.ok) {
-        rafalToast.error(t(errorKey(result.error)));
+        rafalToast.error(("message" in result.error && result.error.message) || t(errorKey(result.error)));
         return;
       }
       setCurrentCartQueryData(queryClient, locale, result.cart);
@@ -151,7 +154,7 @@ export function ProductQuickAddControl({
           if (updated) setAnnouncement(`${productName}: ${t("sheet.quantityValue", { quantity: updated.quantity })}`);
         }
       } else {
-        rafalToast.error(t(errorKey(result.error)));
+        rafalToast.error(("message" in result.error && result.error.message) || t(errorKey(result.error)));
         await reconcile().catch(() => {});
       }
     },
@@ -204,14 +207,19 @@ export function ProductQuickAddControl({
     // A stale rendered control must never edit a replacement or newly ambiguous line.
     if (!target || target.id !== line?.id) return;
     if (delta === -1 && target.quantity <= 1) return;
-    if (delta === 1 && (disabled || !canIncrementProductCardLine(latest.projected, productId, cart.fulfillmentCityId, latest.ready))) return;
+    if (delta === 1 && (disabled || !canIncrementProductCardLine(latest.projected, productId, cart.fulfillmentCityId, latest.ready, productLimit))) return;
     activationLockedRef.current = true;
     restoreTriggerFocus.current = delta === null;
     setAnnouncement("");
     edit.mutate({ lineId: target.id, quantity: delta === null ? null : target.quantity + delta });
   };
+  const directAddExhausted = (snapshot: CartSnapshot | undefined) => {
+    if (quickAdd.kind !== "direct") return false;
+    const limit = Math.min(productLimit ?? Infinity, snapshot?.maxCartItemQuantity ?? Infinity);
+    return getQuickAddRemainingQuantity(limit, snapshot, quickAdd.variantId) === 0;
+  };
   const triggerAccessibility = getQuickAddTriggerAccessibility(
-    disabled || cityTransitionLocked || pending,
+    disabled || cityTransitionLocked || pending || directAddExhausted(cart.data),
     selectorOpen,
   );
   const label =
@@ -240,7 +248,7 @@ export function ProductQuickAddControl({
     );
     if (activation === "direct") {
       const input = getDirectQuickAddInput(productId, quickAdd);
-      if (!input) return;
+      if (!input || directAddExhausted(queryClient.getQueryData(currentCartQueryKey(locale, null)))) return;
       activationLockedRef.current = true;
       mutation.mutate(input);
       return;
@@ -264,7 +272,7 @@ export function ProductQuickAddControl({
               onClick={() => changeLine(-1)}>−</IconButton>
             <output className="min-w-4 text-center type-ui-sm tabular-nums" aria-live="off" aria-label={t("sheet.quantityValue", { quantity: line.quantity })}>{line.quantity}</output>
             <IconButton size="sm" className="text-inherit after:min-w-8 disabled:text-gray-0/50" variant="ghost" aria-label={t("increase", { name: productName })}
-              disabled={pending || cityTransitionLocked || disabled || canonical.isError || cart.isError || !canIncrementProductCardLine(displayProjection, productId, cart.fulfillmentCityId, !!cart.projectedCart)}
+              disabled={pending || cityTransitionLocked || disabled || canonical.isError || cart.isError || !canIncrementProductCardLine(displayProjection, productId, cart.fulfillmentCityId, !!cart.projectedCart, productLimit)}
               onClick={() => changeLine(1)}>+</IconButton>
           </div>
           <IconButton size="sm" className="bg-gray-0 text-gray-700 shadow-[var(--shadow-product-card-quick-add)] after:min-w-8" variant="ghost" aria-label={t("remove", { name: productName })}

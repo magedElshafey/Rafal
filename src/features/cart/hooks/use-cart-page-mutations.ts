@@ -390,7 +390,7 @@ export function useCartPageMutations({
           : total,
         0,
       );
-      if (delta > 0 && variantQuantity > maxQuantity) return;
+      if (delta > 0 && variantQuantity > Math.min(maxQuantity, line.product.maxCartItemQuantity ?? maxQuantity)) return;
       // Canonical responses omit availability; retain the fulfillment city's last
       // confirmed projection as a control ceiling, never as Checkout eligibility.
       const projectedLine = queryClient.getQueryData<CartSnapshot>(
