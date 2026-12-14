@@ -195,7 +195,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
     images: product.images,
     name: product.name,
     options: product.options,
-    personalization: product.personalization,
+    personalization: product.personalization.enabled
+      ? { ...product.personalization, vatRate: settings.vatRate }
+      : product.personalization,
     ratingSummary: product.ratingSummary,
     socialProof: product.socialProof,
     variants: product.variants,

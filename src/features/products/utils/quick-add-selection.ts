@@ -99,6 +99,7 @@ export function projectQuickAddSelectionData(
   product: Pick<ProductDetails, "id" | "name" | "options" | "slug" | "variants" | "personalization" | "maxCartItemQuantity">,
   city: { id: number; name: string },
   availabilityByVariantId: VariantAvailabilityById,
+  vatRate: number,
 ): QuickAddSelectionData {
   return {
     city: { id: city.id, name: city.name },
@@ -108,7 +109,9 @@ export function projectQuickAddSelectionData(
       name: product.name,
       options: product.options,
       slug: product.slug,
-      personalization: product.personalization,
+      personalization: product.personalization.enabled
+        ? { ...product.personalization, vatRate }
+        : product.personalization,
       variants: product.variants.map((variant) => ({
         attributes: variant.attributes,
         availability: availabilityByVariantId[variant.id] ?? {

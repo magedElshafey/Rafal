@@ -207,11 +207,37 @@ test("real parser, mapper and modal projection preserve API language codes witho
   }
 });
 
+test("PDP and Quick Add show the market VAT-inclusive fee once with catalogue precision", () => {
+  for (const locale of ["ar", "en"]) {
+    const h = harness(config, undefined, locale);
+    const Fields = h.load("src/features/products/components/product-personalization-fields").ProductPersonalizationFields;
+    const project = h.load("src/features/products/utils/quick-add-selection").projectQuickAddSelectionData;
+    for (const [currency, decimals, amountText, rate, expected] of [
+      ["AED", 2, "7.25", 5, "7.61"], ["SAR", 2, "20.00", 15, "23.00"],
+      ["KWD", 3, "1.500", 0, "1.500"], ["AED", 2, "0.00", 5, "0.00"],
+    ]) {
+      const additionalFee = { currency, amountText, amount: Number(amountText), currencyDetails: { code: currency, decimals, symbol: currency } };
+      const personalization = { ...config, additionalFee };
+      const modal = project({ personalization, variants: [] }, { id: 1 }, {}, rate).product;
+      const render = (product, compact) => renderToStaticMarkup(React.createElement(Fields, {
+        locale, compact, product, personalizationInput: { language: "english", text: "Gift" }, personalizationValidation: { valid: true },
+      }));
+      const formatted = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(expected));
+      for (const html of [render({ personalization: { ...personalization, vatRate: rate } }, false), render(modal, true)]) {
+        assert.ok(html.includes(formatted) && html.includes(currency));
+      }
+      assert.doesNotMatch(render({ personalization }, true), /per unit|لكل قطعة/);
+      assert.doesNotMatch(render({ personalization: { ...config, additionalFee: null, vatRate: rate } }, false), /per unit|لكل قطعة/);
+      assert.equal(render({ personalization: { enabled: false } }, true), "");
+    }
+  }
+});
+
 test("shared PDP/modal fields render localized required inputs with distinct IDs and language direction", () => {
   for (const locale of ["ar", "en"]) for (const compact of [false, true]) {
     const h = harness(config, undefined, locale);
     const Fields = h.load("src/features/products/components/product-personalization-fields").ProductPersonalizationFields;
-    const props = { locale, compact, product: { personalization: { ...config, allowedLanguages: ["arabic", "english"] } },
+    const props = { locale, compact, product: { personalization: { ...config, vatRate: 15, allowedLanguages: ["arabic", "english"] } },
       personalizationInput: { language: locale === "ar" ? "arabic" : "english", text: "123!" },
       personalizationValidation: { valid: true }, onChangeText() {}, onSelectLanguage() {} };
     const html = renderToStaticMarkup(React.createElement("div", { dir: locale === "ar" ? "rtl" : "ltr" }, React.createElement(Fields, props), React.createElement(Fields, props)));

@@ -91,6 +91,7 @@ export async function getQuickAddSelectionData({
       product,
       location.city,
       availabilityByVariantId,
+      settings.vatRate,
     ),
   };
 }

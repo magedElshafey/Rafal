@@ -100,7 +100,8 @@ function mapPersonalization(
       product.personalization_fee === null
         ? null
         : { amount: Number(product.personalization_fee), currency: product.currency ?? legacyCatalogueCurrency,
-          ...(product.currencyDetails && { currencyDetails: product.currencyDetails, amountText: product.personalization_fee }) },
+          amountText: product.personalization_fee,
+          ...(product.currencyDetails && { currencyDetails: product.currencyDetails }) },
   };
 }
 

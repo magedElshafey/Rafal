@@ -5,6 +5,7 @@ import { useTranslations, type Locale } from "next-intl";
 import { FieldFeedback } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { vatInclusiveAmount } from "@/lib/vat-presentation";
 import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 import type { PersonalizationLanguage, ProductDetails, ProductPersonalizationInput } from "@/features/products/types/product-details.types";
 import type { ProductPersonalizationValidationResult } from "@/features/products/utils/validate-product-personalization";
@@ -32,8 +33,11 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
   const errorMessage = error?.code === "required" ? t("errors.required")
     : error?.code === "unsupported-language" ? t("errors.unsupportedLanguage")
     : error?.code === "too-long" ? t("errors.tooLong", { max: error.maxLength }) : null;
-  const fee = config.additionalFee ? t("additionalFee", {
-    amount: catalogueMoneyFormatter(locale, config.additionalFee.currency, config.additionalFee.currencyDetails).format(config.additionalFee.amountText ?? config.additionalFee.amount),
+  const { additionalFee, vatRate } = config;
+  const fee = additionalFee && vatRate != null ? t("additionalFee", {
+    amount: catalogueMoneyFormatter(locale, additionalFee.currency, additionalFee.currencyDetails).format(
+      vatInclusiveAmount(additionalFee.amountText ?? String(additionalFee.amount), String(vatRate)),
+    ),
   }) : null;
   return (
     <section aria-labelledby={`${id}-title`} className={compact ? "border-t border-gray-200 pt-4" : "rounded-lg border border-gray-200 bg-gray-50 p-4 sm:p-5"}>

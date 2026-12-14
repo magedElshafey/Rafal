@@ -1,5 +1,11 @@
 # EPIC-12 storefront review checkpoint
 
+## QA-12 personalization VAT
+
+Live Postman verification for AE product 51, variant 77, city 35, quantity one showed a VAT-exclusive public `personalization_fee` of AED 7.25. The cart added the same `personalization_total` to an AED 80.00 subtotal, giving a taxable amount of 87.25. At 5% VAT, tax was 4.36 and both total and amount due were 91.61, with no other charges or discounts. PDP and Quick Add therefore display AED 7.61 per unit. Laravel owns payable amounts.
+
+User Stories v0.2 BR-05 describes VAT-inclusive dashboard configuration. This runtime evidence establishes the public response behavior for the verified case. Dashboard input semantics and alignment with BR-05 remain unresolved.
+
 ## Targeted UX sprint
 
 Started from clean `dev` at `1b0dbdf`. Changes remain local.

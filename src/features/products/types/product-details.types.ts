@@ -89,6 +89,7 @@ export type ProductPersonalizationConfig =
       maxLength: number;
       allowedLanguages: readonly PersonalizationLanguage[];
       additionalFee: Money | null;
+      vatRate?: number;
     };
 
 export type EnabledProductPersonalizationConfig = Extract<
