@@ -3,6 +3,10 @@
   "panelName": "Affiliate Panel",
   "logout": "Log out",
   "accountMenu": "Account menu",
+  "passwordVisibility": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
   "login": {
     "title": "Affiliate sign in",
     "description": "Use the credentials issued for your affiliate account.",

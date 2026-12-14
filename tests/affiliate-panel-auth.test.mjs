@@ -105,7 +105,8 @@ function harness(overrides = {}) {
       require: (specifier) => {
         if (Object.hasOwn(overrides, specifier)) return overrides[specifier];
         if (specifier === "@phosphor-icons/react/dist/ssr/CircleNotch") return { CircleNotchIcon: () => null };
-        if (specifier === "@/components/ui/icons") return { CheckIcon: () => null };
+        if (specifier === "@phosphor-icons/react/dist/ssr/EyeSlash") return { EyeSlashIcon: () => null };
+        if (specifier === "@/components/ui/icons") return { CheckIcon: () => null, EyeIcon: () => null };
         if (specifier === "server-only") return {};
         if (specifier === "next/headers") {
           return {
@@ -363,6 +364,7 @@ test("normal password form includes current password and blocks duplicate submis
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/field": { FieldFeedback: "feedback" },
     "@/components/ui/input": { InputField: "input" },
+    "@/components/ui/password-input-field": { PasswordInputField: "input" },
     "@/features/affiliate-panel/actions/change-affiliate-password": { changeAffiliatePassword: async () => assert.fail("mandatory action must not run") },
     "@/features/affiliate-panel/actions/update-affiliate-password": { updateAffiliatePassword: async () => { calls++; return change; } },
     "@/i18n/navigation": { useRouter: () => ({ replace: (route) => routes.push(route) }) },
@@ -620,7 +622,7 @@ async function renderPanelPage(element) {
 }
 
 for (const locale of ["ar", "en"]) test(`${locale}: rendered login and password forms use native POST only`, async () => {
-  const { load, state } = panelHarness(locale, {
+  const { load, state, messages } = panelHarness(locale, {
     "@/components/shared/AppLogo": { __esModule: true, default: "span" },
   });
   const { renderToStaticMarkup } = require("react-dom/server");
@@ -638,8 +640,50 @@ for (const locale of ["ar", "en"]) test(`${locale}: rendered login and password 
   for (const html of [loginHtml, passwordHtml]) {
     assert.match(html, /<form\b[^>]*\bmethod="post"/);
     assert.match(html, /name="password"/);
+    assert.match(html, /type="button"/);
+    assert.ok(html.includes(messages.passwordVisibility.show));
     assert.doesNotMatch(html, /\bformMethod=/i);
   }
+});
+
+test("shared password fields start hidden and toggle independently without changing their values", () => {
+  const slots = [];
+  let cursor = 0;
+  const { load } = harness({
+    react: {
+      forwardRef: (render) => ({ render }),
+      useState: (initial) => {
+        const index = cursor++;
+        if (!(index in slots)) slots[index] = initial;
+        return [slots[index], (next) => { slots[index] = typeof next === "function" ? next(slots[index]) : next; }];
+      },
+    },
+    "@/components/ui/input": { InputField: "input-field" },
+  });
+  const { PasswordInputField } = load("src/components/ui/password-input-field");
+  const render = () => {
+    cursor = 0;
+    return ["first", "second"].map((id) => PasswordInputField.render({
+      id, label: id, value: `${id}-secret`, autoComplete: "new-password",
+      showPasswordLabel: "Show password", hidePasswordLabel: "Hide password",
+    }, null));
+  };
+  let [first, second] = render();
+  assert.equal(first.props.type, "password");
+  assert.equal(second.props.type, "password");
+  assert.equal(first.props.endAdornment.props.type, "button");
+  assert.equal(first.props.endAdornment.props["aria-label"], "Show password");
+  first.props.endAdornment.props.onClick();
+  [first, second] = render();
+  assert.equal(first.props.type, "text");
+  assert.equal(first.props.value, "first-secret");
+  assert.equal(first.props.autoComplete, "new-password");
+  assert.equal(first.props.endAdornment.props["aria-label"], "Hide password");
+  assert.equal(second.props.type, "password");
+  second.props.endAdornment.props.onClick();
+  [first, second] = render();
+  assert.equal(first.props.type, "text");
+  assert.equal(second.props.type, "text");
 });
 
 test("stale Terms reset consent and block the old form until current Terms are opened", async () => {

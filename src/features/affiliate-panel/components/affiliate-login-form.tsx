@@ -6,6 +6,7 @@ import type { Locale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
 import { InputField } from "@/components/ui/input";
+import { PasswordInputField } from "@/components/ui/password-input-field";
 import { loginAffiliate } from "@/features/affiliate-panel/actions/login-affiliate";
 import { affiliateStepPath } from "@/features/affiliate-panel/utils/affiliate-next-step";
 import { useRouter } from "@/i18n/navigation";
@@ -13,6 +14,8 @@ import { useRouter } from "@/i18n/navigation";
 type LoginCopy = {
   email: string;
   password: string;
+  showPassword: string;
+  hidePassword: string;
   submit: string;
   submitting: string;
   required: string;
@@ -94,10 +97,11 @@ export function AffiliateLoginForm({ copy, locale }: { copy: LoginCopy; locale: 
             setFormError(undefined);
           }}
         />
-        <InputField
+        <PasswordInputField
           id="affiliate-password"
           name="password"
-          type="password"
+          showPasswordLabel={copy.showPassword}
+          hidePasswordLabel={copy.hidePassword}
           autoComplete="current-password"
           dir="ltr"
           required

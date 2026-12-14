@@ -63,6 +63,8 @@ export default async function AffiliateLoginPage({
             copy={{
               email: t("login.email"),
               password: t("login.password"),
+              showPassword: t("passwordVisibility.show"),
+              hidePassword: t("passwordVisibility.hide"),
               submit: t("login.submit"),
               submitting: t("login.submitting"),
               required: t("errors.required"),

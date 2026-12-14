@@ -5,7 +5,7 @@ import type { Locale } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { FieldFeedback } from "@/components/ui/field";
-import { InputField } from "@/components/ui/input";
+import { PasswordInputField } from "@/components/ui/password-input-field";
 import { changeAffiliatePassword } from "@/features/affiliate-panel/actions/change-affiliate-password";
 import { updateAffiliatePassword } from "@/features/affiliate-panel/actions/update-affiliate-password";
 import { affiliateStepPath } from "@/features/affiliate-panel/utils/affiliate-next-step";
@@ -26,6 +26,8 @@ type PasswordCopy = {
   invalidInput: string;
   rateLimited: string;
   success: string;
+  showPassword: string;
+  hidePassword: string;
 };
 
 export function ChangePasswordForm({ copy, locale, mode }: { copy: PasswordCopy; locale: Locale; mode: "mandatory" | "normal" }) {
@@ -90,10 +92,11 @@ export function ChangePasswordForm({ copy, locale, mode }: { copy: PasswordCopy;
   return (
     <form method="post" className="flex flex-col gap-4" noValidate onSubmit={submit}>
       <fieldset className="contents" disabled={pending}>
-        {mode === "normal" && <InputField
+        {mode === "normal" && <PasswordInputField
           id="affiliate-current-password"
           name="currentPassword"
-          type="password"
+          showPasswordLabel={copy.showPassword}
+          hidePasswordLabel={copy.hidePassword}
           autoComplete="current-password"
           dir="ltr"
           required
@@ -108,10 +111,11 @@ export function ChangePasswordForm({ copy, locale, mode }: { copy: PasswordCopy;
             setSuccess(false);
           }}
         />}
-        <InputField
+        <PasswordInputField
           id="affiliate-new-password"
           name="password"
-          type="password"
+          showPasswordLabel={copy.showPassword}
+          hidePasswordLabel={copy.hidePassword}
           autoComplete="new-password"
           dir="ltr"
           required
@@ -127,10 +131,11 @@ export function ChangePasswordForm({ copy, locale, mode }: { copy: PasswordCopy;
             setSuccess(false);
           }}
         />
-        <InputField
+        <PasswordInputField
           id="affiliate-password-confirmation"
           name="passwordConfirmation"
-          type="password"
+          showPasswordLabel={copy.showPassword}
+          hidePasswordLabel={copy.hidePassword}
           autoComplete="new-password"
           dir="ltr"
           required

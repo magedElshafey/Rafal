@@ -33,11 +33,12 @@ export interface InputFieldProps extends Omit<InputProps, "aria-describedby"> {
   error?: ReactNode;
   descriptionId?: string;
   feedbackMessages?: readonly string[];
+  endAdornment?: ReactNode;
 }
 
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(
   (
-    { className, descriptionId, error, feedbackMessages, helperText, id, label, ...props },
+    { className, descriptionId, endAdornment, error, feedbackMessages, helperText, id, label, ...props },
     ref,
   ) => {
     const message = error ?? helperText;
@@ -53,14 +54,10 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(
         >
           {label}
         </FieldLabel>
-        <Input
-          ref={ref}
-          id={id}
-          invalid={Boolean(error)}
-          aria-describedby={messageId}
-          className={className}
-          {...props}
-        />
+        {endAdornment ? <div dir={props.dir} className="relative">
+          <Input ref={ref} id={id} invalid={Boolean(error)} aria-describedby={messageId} className={cn("pe-12", className)} {...props} />
+          {endAdornment}
+        </div> : <Input ref={ref} id={id} invalid={Boolean(error)} aria-describedby={messageId} className={className} {...props} />}
         <FieldFeedback
           id={messageId}
           reserve={[...(typeof helperText === "string" ? [helperText] : []), ...(feedbackMessages ?? [])]}

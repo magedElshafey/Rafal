@@ -40,6 +40,8 @@ export default async function AffiliateChangePasswordPage({
             mode={mode}
             copy={{
               current: t("changePassword.current"),
+              showPassword: t("passwordVisibility.show"),
+              hidePassword: t("passwordVisibility.hide"),
               required: t("errors.required"),
               password: t("changePassword.password"),
               confirmation: t("changePassword.confirmation"),
