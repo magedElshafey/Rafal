@@ -105,7 +105,7 @@ export type ProductDetails = {
   currency?: string;
   vatRate?: number | null;
   availableCountries?: readonly string[];
-  /** Absent uses selected warehouse stock; zero is an explicit limit. */
+  /** Optional product limit; public store settings also cap purchase quantity. */
   maxCartItemQuantity?: number;
   isWishlisted: boolean;
   id: string;

@@ -37,6 +37,7 @@ function harness(overrides = {}) {
   const slot = (value) => { const index = cursor++; if (!(index in slots)) slots[index] = value; return index; };
   const stubs = {
     "@/lib/vat-presentation": vatModule.exports,
+    "@/lib/api/api-error": { ApiError: class ApiError extends Error {} },
     react: { ...React, useCallback: (fn) => fn, useEffect: () => {}, useLayoutEffect: () => {},
       useRef: (value) => slots[slot({ current: value })],
       useState: (value) => { const index = slot(value); return [slots[index], (next) => { slots[index] = next; }]; },
@@ -85,6 +86,25 @@ function nodes(tree) {
   return [tree, ...React.Children.toArray(tree.props.children).flatMap(nodes)];
 }
 const checkout = (tree) => nodes(tree).filter((node) => node.type === "button" && node.props.children === copy.checkout);
+
+test("cart increase controls count all lines for the same variant", () => {
+  const snapshot = structuredClone(cart);
+  snapshot.lines = [
+    { ...snapshot.lines[0], variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
+    { ...snapshot.lines[0], id: "2", variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
+  ];
+  const renderButtons = () => nodes(harness({ cart: snapshot, projectedCart: snapshot }).render({
+    maxQuantity: 4,
+    copy: { ...copy, increase: "Increase", decrease: "Decrease" },
+  })).filter(node => node.type === "button" && node.props["aria-label"] === "Increase");
+  assert.equal(renderButtons().length, 2);
+  assert.ok(renderButtons().every(button => button.props.disabled));
+  snapshot.lines[1].quantity = 1;
+  assert.ok(renderButtons().every(button => !button.props.disabled));
+  snapshot.lines[0].availability.available = 3;
+  snapshot.lines[1].availability.available = 3;
+  assert.ok(renderButtons().every(button => button.props.disabled));
+});
 
 test("zero-VAT cart omits the VAT row without changing backend totals", () => {
   const snapshot = structuredClone(cart);

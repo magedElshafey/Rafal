@@ -87,6 +87,7 @@ const { getResolvedVariantAvailability } = loadSource("src/features/products/ser
 const { resolveProductVariant } = loadSource("src/features/products/utils/product-variant-resolver");
 const { ProductPurchasePanel } = loadSource("src/features/products/components/product-details/product-purchase-panel");
 const { ProductPurchaseExperience } = loadSource("src/features/products/components/product-details/product-purchase-experience");
+const { formatProductMessage } = loadSource("src/features/products/utils/format-product-message");
 
 function productDtoWithKeys(firstKey = "length") {
   return {
@@ -123,9 +124,12 @@ function productWithAttributes(attributes) {
   return mapProductDtoToProductDetails(dto);
 }
 
-async function renderOptions(product, warehouseId = 6, selectedOptions = product.variants[0]?.attributes ?? {}, showHeader = false) {
+async function renderOptions(product, warehouseId = 6, selectedOptions = product.variants[0]?.attributes ?? {}, showHeader = false, settingsLimit) {
   const availabilityByVariantId = await getResolvedVariantAvailability({
-    variants: product.variants, warehouseId, maxOrderQuantity: product.maxCartItemQuantity,
+    variants: product.variants, warehouseId,
+    maxOrderQuantity: settingsLimit === undefined ? product.maxCartItemQuantity
+      : product.maxCartItemQuantity === undefined ? settingsLimit
+        : Math.min(product.maxCartItemQuantity, settingsLimit),
   });
   const markup = renderToStaticMarkup(React.createElement(ProductPurchasePanel, {
     product, availabilityByVariantId, availability: availabilityByVariantId["49"],
@@ -348,10 +352,57 @@ test("existing selection clamps immediately when warehouse stock or product limi
   assert.equal(render(product, zero.availabilityByVariantId).panel.canAddToCart, false);
 });
 
-test("PDP reads Product Details limit and has no Settings dependency", () => {
+test("PDP and Quick Add cap optional product limits with country public settings", () => {
   const page = readFileSync(path.join(root, "src/app/[locale]/(storefront)/products/[slug]/page.tsx"), "utf8");
-  assert.match(page, /maxOrderQuantity: product\.maxCartItemQuantity/);
-  assert.doesNotMatch(page, /getPublicSettings|publicSettings/);
+  const quickAdd = readFileSync(path.join(root, "src/features/products/server/quick-add-selection-boundary.ts"), "utf8");
+  for (const source of [page, quickAdd]) {
+    assert.match(source, /getPublicSettings\(locale\)/);
+    assert.match(source, /Math\.min\(product\.maxCartItemQuantity, settings\.maxCartItemQuantity\)/);
+  }
+  assert.match(page, /maxOrderQuantity,\s*variants: product\.variants/);
+  assert.match(quickAdd, /maxOrderQuantity: product\.maxCartItemQuantity/);
+  const cartPage = readFileSync(path.join(root, "src/app/[locale]/(storefront)/cart/page.tsx"), "utf8");
+  assert.match(cartPage, /maxQuantity=\{settings\.maxCartItemQuantity\}/);
+});
+
+test("QA11 stock 20 uses store cap 4 for messages, controls and cart-held remainder", async () => {
+  try {
+    const product = productWithKeys("length", null);
+    product.variants[0].warehouseStocks[0].quantity = 20;
+    const { availabilityByVariantId, markup } = await renderOptions(product, 6, undefined, false, 4);
+    assert.equal(availabilityByVariantId["49"].maxOrderQuantity, 4);
+    assert.match(markup, /Available 4/);
+    const render = createExperienceRenderer(product, availabilityByVariantId);
+    for (let count = 0; count < 8; count++) render().panel.onIncreaseQuantity();
+    assert.equal(render().panel.quantity, 4);
+    assert.equal(render().panel.remainingAddable, 4);
+    addedLine = null;
+    render().panel.onAddToCart({ currentTarget: { closest: () => null } });
+    assert.equal(addedLine.quantity, 4);
+    cartLines = [{ product: { id: product.id }, variant: { id: "49" }, quantity: 2 }];
+    assert.equal(render().panel.remainingAddable, 2);
+    assert.equal(render().panel.quantity, 2);
+    cartLines = [{ product: { id: product.id }, variant: { id: "49" }, quantity: 4 }];
+    assert.equal(render().panel.remainingAddable, 0);
+    assert.equal(render().panel.canAddToCart, false);
+
+    for (const locale of ["en", "ar"]) {
+      const messages = JSON.parse(readFileSync(path.join(root, `src/messages/${locale}/common.json`), "utf8"));
+      const copy = messages.productDetails;
+      assert.match(formatProductMessage(copy.availability.available, { max: 4 }), /4/);
+      assert.match(formatProductMessage(copy.quantity.remainingHint, { max: 2 }), /2/);
+    }
+  } finally { cartLines = []; }
+});
+
+test("store cap preserves lower stock and optional product-specific limit", async () => {
+  const product = productWithKeys("length", null);
+  product.variants[0].warehouseStocks[0].quantity = 3;
+  const lowStock = await renderOptions(product, 6, undefined, false, 4);
+  assert.equal(lowStock.availabilityByVariantId["49"].maxOrderQuantity, 3);
+  const lowerProductLimit = { ...product, maxCartItemQuantity: 2 };
+  const productCapped = await renderOptions(lowerProductLimit, 6, undefined, false, 4);
+  assert.equal(productCapped.availabilityByVariantId["49"].maxOrderQuantity, 2);
 });
 
 test("Size selectors render each customer value once, with no SKU in text or accessible names", async () => {

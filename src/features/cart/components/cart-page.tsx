@@ -453,6 +453,10 @@ export function CartPage({
       <ul className="overflow-hidden rounded-lg border border-gray-200 bg-gray-0 divide-y divide-gray-200">
         {cart.lines.map((line) => {
           const attributes = getVariantAttributeEntries(line.variant.attributes);
+          const variantQuantity = cart.lines.reduce(
+            (total, candidate) => total + (candidate.variant.id === line.variant.id ? candidate.quantity : 0),
+            0,
+          );
           const projectedAvailability = projectedCart?.lines.find(
             (candidate) => candidate.id === line.id,
           )?.availability;
@@ -617,10 +621,10 @@ export function CartPage({
                       aria-label={copy.increase}
                       disabled={
                         cityTransitionLocked ||
-                        line.quantity >= maxQuantity ||
+                        variantQuantity >= maxQuantity ||
                         unavailable ||
                         (!!availability &&
-                          line.quantity >= availability.available)
+                          variantQuantity >= availability.available)
                       }
                       onClick={() => mutateQuantity(line.id, 1)}
                       className="size-11 shrink-0 text-lg hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:text-gray-300"

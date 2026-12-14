@@ -381,9 +381,16 @@ export function useCartPageMutations({
 
       const cart = currentCartDisplayData(queryClient, locale, fulfillmentCityId);
       const line = cart?.lines.find((candidate) => candidate.id === lineId);
-      if (!line) return;
+      if (!cart || !line) return;
       const quantity = (quantitiesRef.current.get(lineId)?.desired ?? line.quantity) + delta;
-      if (quantity < 1 || (delta > 0 && quantity > maxQuantity)) return;
+      if (quantity < 1) return;
+      const variantQuantity = cart.lines.reduce(
+        (total, candidate) => candidate.variant.id === line.variant.id
+          ? total + (candidate.id === lineId ? quantity : candidate.quantity)
+          : total,
+        0,
+      );
+      if (delta > 0 && variantQuantity > maxQuantity) return;
       // Canonical responses omit availability; retain the fulfillment city's last
       // confirmed projection as a control ceiling, never as Checkout eligibility.
       const projectedLine = queryClient.getQueryData<CartSnapshot>(
@@ -392,7 +399,7 @@ export function useCartPageMutations({
       const availability = projectedLine?.availability ?? line.availability;
       if (fulfillmentCityId !== null && availability?.cityId === fulfillmentCityId) {
         if (!availability.inStock || availability.available <= 0) return;
-        if (delta > 0 && quantity > availability.available) return;
+        if (delta > 0 && variantQuantity > availability.available) return;
       }
 
       // TanStack cancels/reverts synchronously before returning its completion promise.

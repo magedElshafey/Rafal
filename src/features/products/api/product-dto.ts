@@ -35,7 +35,7 @@ export type ProductDto = {
   vat_rate?: number | null;
   available_countries?: readonly string[];
   id: number;
-  /** Null or omitted means stock-only; zero prevents adding quantity. */
+  /** Null or omitted uses public store settings; zero prevents adding quantity. */
   max_cart_item_quantity?: number | null;
   sku: string;
   name: string;

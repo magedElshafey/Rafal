@@ -32,6 +32,7 @@ import { ProductReviewsSection } from "@/features/reviews/components/product-rev
 import { ProductReviewsSkeleton } from "@/features/reviews/components/product-reviews-skeleton";
 import { ProductRecommendationsSection } from "@/features/products/components/recommendations/product-recommendations-section";
 import { RecommendationRowSkeleton } from "@/features/products/components/recommendations/recommendation-row";
+import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
 import { getLocalizedAlternates } from "@/lib/seo/alternates";
 import { getStoreLocale, getStoreRoute, mainStoreCode } from "@/i18n/routing";
 import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
@@ -130,6 +131,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     t,
     locationT,
     user,
+    settings,
   ] =
     await Promise.all([
       getProductPageData(slug, locale),
@@ -142,6 +144,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         namespace: "Common.headerUtility",
       }),
       getCurrentUser(),
+      getPublicSettings(locale),
     ]);
   if (!product) notFound();
   if ("unavailable" in product) {
@@ -161,14 +164,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product,
     configuration,
   );
+  const maxOrderQuantity = product.maxCartItemQuantity === undefined
+    ? settings.maxCartItemQuantity
+    : Math.min(product.maxCartItemQuantity, settings.maxCartItemQuantity);
   const availabilityByVariantId: VariantAvailabilityById = product.countryCode
     ? Object.fromEntries(product.variants.map((variant) => [variant.id, variant.inStock
-      ? { status: "available", maxOrderQuantity: product.maxCartItemQuantity ?? 1 }
+      ? { status: "available", maxOrderQuantity }
       : { status: "unavailable_at_location" }]))
     : resolvedLocation?.inCoverage && resolvedLocation.warehouseId !== null
       ? await getResolvedVariantAvailability({
           configuration,
-          maxOrderQuantity: product.maxCartItemQuantity,
+          maxOrderQuantity,
           variants: product.variants,
           warehouseId: resolvedLocation.warehouseId,
         })

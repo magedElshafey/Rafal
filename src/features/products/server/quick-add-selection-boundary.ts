@@ -72,7 +72,9 @@ export async function getQuickAddSelectionData({
   const availabilityByVariantId =
     location.inCoverage && location.warehouseId !== null
       ? await getResolvedVariantAvailability({
-          maxOrderQuantity: settings.maxCartItemQuantity,
+          maxOrderQuantity: product.maxCartItemQuantity === undefined
+            ? settings.maxCartItemQuantity
+            : Math.min(product.maxCartItemQuantity, settings.maxCartItemQuantity),
           variants: product.variants,
           warehouseId: location.warehouseId,
         })
