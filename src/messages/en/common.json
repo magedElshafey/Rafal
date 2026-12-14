@@ -1,5 +1,9 @@
 {
   "storePicker": {
+    "nextDestination": "Your next destination",
+    "destinationStore": "{country} store",
+    "preparingStore": "We’re tailoring your shopping experience to your destination.",
+    "saving": "Saving your selection…",
     "changeMarket": "Country and city",
     "chooseMarket": "Choose a store to browse. Select a delivery city if one is available.",
     "directoryError": "Delivery locations couldn’t be loaded. Try again.",

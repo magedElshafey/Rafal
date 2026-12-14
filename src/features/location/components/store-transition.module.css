@@ -1,0 +1,39 @@
+.surface {
+  background: linear-gradient(to bottom, var(--color-gray-0), var(--color-gold-50));
+  animation: arrive var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.gold {
+  animation: glide calc(3 * var(--motion-duration-reveal)) ease-in-out infinite alternate;
+}
+
+.exit {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  animation: depart var(--motion-duration-default) ease-out forwards;
+}
+
+@keyframes arrive {
+  from { opacity: 0; }
+}
+
+@keyframes depart {
+  to { opacity: 0; }
+}
+
+@keyframes glide {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(160%); }
+}
+
+.gold:dir(rtl) {
+  animation-direction: alternate-reverse;
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface, .gold { animation: none; }
+  .surface .gold { margin-inline: auto; }
+}

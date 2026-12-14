@@ -1,5 +1,9 @@
 {
   "storePicker": {
+    "nextDestination": "وجهتك القادمة",
+    "destinationStore": "متجر {country}",
+    "preparingStore": "نُهيّئ لك تجربة تسوّق تناسب وجهتك",
+    "saving": "جارٍ حفظ اختيارك…",
     "changeMarket": "الدولة والمدينة",
     "chooseMarket": "اختر متجرًا للتصفح، ثم اختر مدينة التوصيل إن توفرت.",
     "directoryError": "تعذّر تحميل مواقع التوصيل. حاول مرة أخرى.",
