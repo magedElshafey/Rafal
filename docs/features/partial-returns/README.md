@@ -1,5 +1,7 @@
 # Partial Returns
 
+For Laravel integration, start with the [shared guide, current checkpoint and approved plan](laravel-integration/README.md).
+
 Documentation package: **PR-DOC-0.1.0** · Canonical shared requirements: **PR-REQ-0.1.0** · 2026-12-08.
 
 **Phase 01-E is accepted for local frontend development and simulation.**
