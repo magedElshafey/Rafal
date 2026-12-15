@@ -63,3 +63,9 @@ Independent browser QA executed 46 of 227 cases (42 passed, four failed across t
 | PR-QA-03 | Order 195 returned `in_progress` without the documented `returns[]`. Authorized staff now have a country-scoped link filtered by the actual order number when compact history is absent or empty. Supplied compact records retain their detail links. Orders VAT percentage presentation is unchanged. |
 
 Local verification passed in both repositories (TypeScript and changed-file ESLint). Storefront passed 17 tracking tests including Arabic/English rendered historical records. Dashboard passed 15 Laravel workflow and 30 order-detail tests with mocked transport. Independent browser retesting of the deployed corrections is pending. No live refund or payment command was executed during this batch.
+
+## Bug Fixing Batch 02 · ADV-QA-01 (J01)
+
+The successful Expected Returns response supplies `current_page`, `per_page`, `total` and `last_page`. The Dashboard service rejected it because it required the normal Returns list’s `has_more_pages` flag. The service now preserves an explicit flag and derives it from `current_page < last_page` only for the warehouse queue when the flag is absent.
+
+Dashboard TypeScript and changed-file ESLint passed. Five focused mocked tests passed, covering the supplied empty queue, populated pages, forward/back navigation, request failure and both explicit flag values on the normal list. Independent browser retesting of J01 through warehouse navigation is pending, including assigned warehouse employee access and country/warehouse scope.
