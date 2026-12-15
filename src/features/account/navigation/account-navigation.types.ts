@@ -1,5 +1,6 @@
 export type AccountNavigationKey =
   | "profile"
+  | "returns"
   | "orders"
   | "addresses"
   | "wishlist"

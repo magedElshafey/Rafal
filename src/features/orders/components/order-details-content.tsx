@@ -78,7 +78,7 @@ export function OrderDetailsHeader({
   locale,
   order,
 }: OrderDetailsHeaderProps) {
-  const customerStatus = normalizedStatus(order.returnSummary ? order.status : order.customerStatus);
+  const customerStatus = normalizedStatus(order.returnSummary || order.returnLabel ? order.status : order.customerStatus);
   const Heading = headingLevel;
 
   return (
@@ -98,7 +98,7 @@ export function OrderDetailsHeader({
         </p>
       </div>
       <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
-        {order.returnSummary ? <ReturnOrderLabel summary={order.returnSummary} /> : null}
+        {(order.returnLabel || order.returnSummary) && <ReturnOrderLabel label={order.returnLabel} summary={order.returnSummary} />}
         <OrderStatusBadge
           status={customerStatus}
           label={statusLabel(customerStatus, copy.statusLabels)}

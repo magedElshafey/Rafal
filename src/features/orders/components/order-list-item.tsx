@@ -46,7 +46,7 @@ export function OrderListItem({
         </div>
 
         <div className="sm:col-start-2 sm:row-start-1">
-          {order.returnSummary ? <ReturnOrderLabel summary={order.returnSummary} /> : null}
+          {(order.returnLabel || order.returnSummary) && <ReturnOrderLabel label={order.returnLabel} summary={order.returnSummary} />}
           <OrderStatusBadge
             label={
               order.statusLabel.trim().toLowerCase() === "confirmed"

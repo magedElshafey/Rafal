@@ -1,3 +1,4 @@
+import type { CustomerReturn } from "@/features/order-returns/api/laravel-returns";
 import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { Language } from "@/i18n/routing";
@@ -70,6 +71,7 @@ export type Order = {
 };
 
 export type OrderListItem = Readonly<{
+  returnLabel?: string | null;
   returnSummary?: ReturnType<typeof parseReturnAggregate>;
   countryCode?: string;
   orderNumber: string;
@@ -98,6 +100,9 @@ export type OrdersPage = Readonly<{
 }>;
 
 export type OrderDetails = Readonly<{
+  guestReturns?: CustomerReturn[];
+  returnWindowEndsAt?: string | null;
+  returnLabel?: string | null;
   returnSummary?: ReturnType<typeof parseReturnAggregate>;
   returnLines?: ReturnType<typeof parseReturnLineAggregates>;
   countryCode?: string;
@@ -119,6 +124,7 @@ export type OrderDetails = Readonly<{
   requiresVerification: boolean | null;
   placedAt: string;
   items: readonly Readonly<{
+    qtyReturned?: number;
     orderItemId: string;
     productId: string | null;
     productName: string;
@@ -188,5 +194,6 @@ export const orderFilterValues = [
   "in-progress",
   "completed",
   "cancelled",
+  "returned",
 ] as const;
 export type OrderFilter = (typeof orderFilterValues)[number];

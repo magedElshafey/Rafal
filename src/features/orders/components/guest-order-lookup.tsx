@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReturnHistoryData } from "@/features/order-returns/server/partial-returns.server";
 import { useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -35,9 +34,6 @@ export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?
   const [responseError, setResponseError] = useState<"rateLimited" | "mismatch" | "service">();
   const [pending, setPending] = useState(false);
   const [order, setOrder] = useState<OrderDetails>();
-  const [returnHistoryUnavailable, setReturnHistoryUnavailable] = useState(false);
-  const [returnHistory, setReturnHistory] = useState<ReturnHistoryData>();
-  const [returnEligible, setReturnEligible] = useState(false);
 
   const detailCopy: OrderDetailsContentCopy = {
     orderLabel: details("orderLabel"),
@@ -149,10 +145,7 @@ export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?
         );
         return;
       }
-      setReturnHistoryUnavailable(result.returnHistoryUnavailable === true);
-      setReturnHistory(result.returnHistory);
       setOrder(result.order);
-      setReturnEligible(result.returnEligible === true);
       requestAnimationFrame(() => resultHeadingRef.current?.focus());
     } catch {
       setResponseError("service");
@@ -165,18 +158,13 @@ export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?
   if (order) {
     return (
       <GuestOrderResult
-        returnHistoryUnavailable={returnHistoryUnavailable}
-        returnHistory={returnHistory}
         focusId={order.orderNumber === initialOrder ? focusId : undefined}
-        onRefresh={async () => { const result = await lookupGuestOrderFromBrowser(locale, { orderNumber: order.orderNumber, method, identity: identities[method] }, undefined, focusId); if (result.ok) { setOrder(result.order); setReturnHistoryUnavailable(result.returnHistoryUnavailable === true); setReturnHistory(result.returnHistory); setReturnEligible(result.returnEligible === true); } else { setReturnHistory(undefined); setReturnEligible(false); } }}
-        returnEligible={returnEligible}
         order={order}
         locale={locale}
         copy={detailCopy}
         headingRef={resultHeadingRef}
         changeDetailsLabel={t("changeDetails")}
         onChangeDetails={() => {
-          setReturnHistory(undefined);
           setOrder(undefined);
           setResponseError(undefined);
           requestAnimationFrame(() => orderNumberRef.current?.focus());

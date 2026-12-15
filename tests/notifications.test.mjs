@@ -35,6 +35,8 @@ test("populated, empty and out-of-range pages retain their meaning", () => {
 test("optional data, dates and event destinations never grant arbitrary navigation", () => {
   const row = patch => parser.parseNotifications(list({...sample,...patch})).items[0];
   assert.equal(notificationDestination(row({})).href,"/account/orders/RF-10047?return_id=31#return-31");
+  assert.equal(notificationDestination(row({type:"return.received"})).href,"/account/orders/RF-10047?return_id=31#return-31");
+  assert.equal(notificationDestination(row({type:"return.received",data:null})).href,null);
   assert.equal(notificationDestination(row({data:null})).href,"/account/orders/RF-10047");
   assert.equal(notificationDestination(row({type:"order.confirmed"})).href,"/account/orders/RF-10047");
   for(const patch of [{type:"order.future"}, {type:"wishlist.low_stock",data:{product_id:55,url:"https://example.invalid/"}}, {order_number:null},{order_number:"../settings"}]) {

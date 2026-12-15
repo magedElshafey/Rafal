@@ -3,7 +3,7 @@ import type {
   OrderStatus,
 } from "@/features/orders/types/order.types";
 
-export type OrderCustomerStatus = "processing" | "completed" | "cancelled";
+export type OrderCustomerStatus = "processing" | "completed" | "cancelled" | "returned";
 
 const customerStatusesByFilter: Record<
   OrderFilter,
@@ -13,6 +13,7 @@ const customerStatusesByFilter: Record<
   "in-progress": ["processing"],
   completed: ["completed"],
   cancelled: ["cancelled"],
+  returned: ["returned"],
 };
 
 export function getOrderCustomerStatuses(
@@ -28,6 +29,7 @@ const legacyDomainStatusesByFilter: Record<
   "in-progress": ["new", "confirmed", "processing", "shipped"],
   completed: ["delivered"],
   cancelled: ["cancelled"],
+  returned: ["returned"],
 };
 
 export function matchesOrderFilter(

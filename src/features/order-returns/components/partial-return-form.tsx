@@ -1,145 +1,459 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { formatOrderMoney } from "@/features/orders/utils/order-formatters";
 import Image from "next/image";
-import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
-import { useRouter } from "@/i18n/navigation";
-import type { CreateReturnInput, CustomerQuote, ReturnContext, ReturnReason } from "../api/partial-return-dto";
-import { loadReturnContext, quoteCustomerReturn, submitCustomerReturn } from "../server/partial-return-actions";
-import { quoteMatches, selectionIdentity, selectionOf, validateReturnDraft, type ReturnDraft } from "../utils/partial-return-form";
+import { Textarea } from "@/components/ui/textarea";
+import { Link, useRouter } from "@/i18n/navigation";
+import {
+  faultReasons,
+  isCustomerReturn,
+  type Eligibility,
+  type Estimate,
+  type Selection,
+} from "../api/laravel-returns";
+import {
+  loadCustomerHistory,
+  loadReturnContext,
+  quoteCustomerReturn,
+} from "../server/partial-return-actions";
 import { ReturnEvidenceInput } from "./return-evidence-input";
 
-const conflicts = new Set(["STALE_ORDER_VERSION", "STALE_RETURN_VERSION", "STALE_QUOTE", "INVALID_QUOTE", "OPEN_RETURN_EXISTS", "RETURN_WINDOW_EXPIRED", "QUANTITY_UNAVAILABLE", "INVALID_QUANTITY"]);
-export function PartialReturnForm({ initial, basePath }: { initial: ReturnContext; basePath: string }) {
-  const t = useTranslations("Account.partialReturns"), locale = useLocale(), router = useRouter();
-  const [context, setContext] = useState(initial), [draft, setDraft] = useState<ReturnDraft>({}), [bank, setBank] = useState({ iban: "", account_holder: "" });
-  const [quote, setQuote] = useState<CustomerQuote | null>(null), [quoting, setQuoting] = useState(false), [quoteFailed, setQuoteFailed] = useState(false);
-  const [confirmed, setConfirmed] = useState(false), [pending, setPending] = useState(false), [ambiguous, setAmbiguous] = useState(false), [sessionLost, setSessionLost] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({}), [notice, setNotice] = useState("");
-  const generation = useRef(0), busy = useRef(false), command = useRef<{ key: string; body: CreateReturnInput } | null>(null), errorFocus = useRef<HTMLDivElement>(null);
-  const identity = selectionIdentity(selectionOf(draft));
-  const completeSelection = Object.values(draft).filter(l => l.quantity > 0).every(l => !!l.reason);
-  const selected = selectionOf(draft);
-  const locked = pending || ambiguous || sessionLost;
-  const money = (value: string) => new Intl.NumberFormat(locale, { style: "currency", currency: context.currency }).format(Number(value));
-  function invalidate(financial = false) { setConfirmed(false); setErrors({}); command.current = null; if (financial) { generation.current++; setQuote(null); setQuoting(false); } }
-  function changeLine(id: number, update: Partial<ReturnDraft[number]>, financial = false) {
-    invalidate(financial);
-    setDraft(current => ({ ...current, [id]: { ...(current[id] ?? { quantity: 0, reason: "", note: "", evidence: [], unresolved: false }), ...update } }));
-  }
-  async function reconcile() {
-    const fresh = await loadReturnContext(locale, context.order_number);
-    if (fresh.ok) { setContext(fresh.data); setQuote(null); generation.current++; }
-    else if (fresh.status === 401 || fresh.status === 403) { setBank({ iban: "", account_holder: "" }); command.current = null; setSessionLost(true); }
-  }
-  async function getQuote() {
-    const current = ++generation.current; setQuoting(true); setQuoteFailed(false); setConfirmed(false);
-    try {
-      const result = await quoteCustomerReturn(locale, context.order_number, context.order_version, selected);
-      if (current !== generation.current) return;
-      if (result.ok && quoteMatches(result.data, context, draft)) setQuote(result.data);
-      else {
-        setQuote(null); setQuoteFailed(true); setQuoting(false);
-        if (!result.ok && (conflicts.has(result.code) || result.status === 409 || result.status === 401 || result.status === 403)) { setNotice(result.status === 401 || result.status === 403 ? "sessionLost" : "changed"); await reconcile(); }
-      }
-    } catch { if (current === generation.current) { setQuote(null); setQuoteFailed(true); } }
-    finally { if (current === generation.current) setQuoting(false); }
+type Draft = { quantity: number; reason: string; notes: string; files: File[] };
+const empty: Draft = { quantity: 0, reason: "", notes: "", files: [] };
+export function PartialReturnForm({
+  initial,
+  order,
+}: {
+  initial: Eligibility;
+  order: string;
+}) {
+  const locale = useLocale(),
+    t = useTranslations("Account.partialReturns"),
+    router = useRouter();
+  const [context, setContext] = useState(initial),
+    [rows, setRows] = useState<Record<number, Draft>>({});
+  const [quote, setQuote] = useState<{ key: string; data: Estimate } | null>(
+      null,
+    ),
+    [quoteFailed, setQuoteFailed] = useState(false);
+  const [revision, setRevision] = useState(0),
+    [confirmed, setConfirmed] = useState(false),
+    [pending, setPending] = useState(false);
+  const [locked, setLocked] = useState(false),
+    [notice, setNotice] = useState(""),
+    busy = useRef(false);
+  const [invalidLines, setInvalidLines] = useState<number[]>([]);
+  const lines = context.lines.filter((line) => line.returnable > 0);
+  const selected = lines.filter(
+    (line) => rows[line.order_item_id]?.quantity > 0,
+  );
+  const key = JSON.stringify(
+    selected.map(({ order_item_id }) => ({
+      order_item_id,
+      quantity: rows[order_item_id].quantity,
+    })),
+  );
+  const estimate = quote?.key === key ? quote.data : null;
+  const canRequest = context.can_request && !locked;
+  function edit(id: number, change: Partial<Draft>) {
+    setRows((old) => ({ ...old, [id]: { ...(old[id] ?? empty), ...change } }));
+    setConfirmed(false);
+    setNotice("");
+    setInvalidLines([]);
   }
   useEffect(() => {
-    if (!completeSelection || identity === "[]" || !context.eligibility.can_create || context.financial_data_status !== "available") return;
-    const timer = setTimeout(() => void getQuote(), 250);
-    const counter = generation;
-    return () => { clearTimeout(timer); counter.current++; };
-    // Calculation depends only on authoritative version and financial selection, not notes, files or banking.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity, context.order_version, completeSelection]);
-  useEffect(() => () => { generation.current++; command.current = null; }, []);
-  function report(next: Record<string, string>) { setErrors(next); requestAnimationFrame(() => errorFocus.current?.focus()); }
+    if (key === "[]" || !canRequest) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await quoteCustomerReturn(
+          locale,
+          order,
+          JSON.parse(key) as Selection[],
+        );
+        if (!active) return;
+        if (result.ok) {
+          setQuote({ key, data: result.data });
+          setQuoteFailed(false);
+        } else {
+          setQuote(null);
+          setQuoteFailed(true);
+          if ([401, 403].includes(result.status)) {
+            setLocked(true);
+            setRows({});
+            setNotice("sessionLost");
+          }
+        }
+      } catch {
+        if (active) {
+          setQuote(null);
+          setQuoteFailed(true);
+        }
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [canRequest, key, locale, order, revision]);
+  const base = "/account/orders/" + encodeURIComponent(order);
   async function submit() {
-    if (busy.current) return;
-    if (!ambiguous) {
-      const next = validateReturnDraft(context, draft, bank);
-      if (!quoteMatches(quote, context, draft) || !confirmed) next.form = "confirmRequired";
-      if (Object.keys(next).length) { report(next); return; }
-      command.current = { key: crypto.randomUUID(), body: { expected_order_version: context.order_version, quote_token: quote!.quote_token!,
-        lines: selected.map(l => ({ ...l, note: draft[l.order_line_id].note.trim() || null, evidence_ids: draft[l.order_line_id].evidence })),
-        bank_details: context.refund_method.kind === "bank_transfer" ? { iban: bank.iban.replace(/\s/g, "").toUpperCase(), account_holder: bank.account_holder.trim() } : null } };
-    }
-    if (!command.current) return;
-    busy.current = true; setPending(true); setNotice("");
-    try {
-      const result = await submitCustomerReturn(locale, context.order_number, command.current.key, command.current.body);
-      if (result.ok) {
-        setBank({ iban: "", account_holder: "" }); command.current = null; setAmbiguous(false);
-        router.replace(`${basePath}/${result.data.return_id}/submitted`);
+    if (
+      busy.current ||
+      !canRequest ||
+      !confirmed ||
+      !estimate ||
+      !selected.length
+    )
+      return;
+    const body = new FormData();
+    for (const [index, line] of selected.entries()) {
+      const row = rows[line.order_item_id];
+      if (
+        row.quantity > line.returnable ||
+        !line.allowed_reasons.some((r) => r.value === row.reason)
+      ) {
+        setNotice("reasonRequired");
         return;
       }
-      if (result.status === 0 || result.status >= 500 || result.status === 408) { setAmbiguous(true); setNotice("ambiguous"); return; }
-      setAmbiguous(false); setConfirmed(false); command.current = null;
-      if (result.status === 401 || result.status === 403) { setBank({ iban: "", account_holder: "" }); setSessionLost(true); setNotice("sessionLost"); }
-      else {
-        const next: Record<string, string> = {};
-        for (const id of result.lineIds) if (context.lines.some(l => l.order_line_id === id)) next[id] = "lineInvalid";
-        if (!result.lineIds.length) for (const field of result.fields) { const match = /^lines\.(\d+)\./.exec(field); if (match && selected[Number(match[1])]) next[selected[Number(match[1])].order_line_id] = "lineInvalid"; }
-        setErrors(next); setNotice(result.code === "RETURN_WINDOW_EXPIRED" ? "expired" : result.status === 409 || conflicts.has(result.code) ? "changed" : "validationFailed");
-        if (result.status === 409 || conflicts.has(result.code)) await reconcile();
+      if (faultReasons.has(row.reason) && !row.files.length) {
+        setNotice("evidenceRequired");
+        return;
       }
-    } catch { setAmbiguous(true); setNotice("ambiguous"); }
-    finally { busy.current = false; setPending(false); requestAnimationFrame(() => errorFocus.current?.focus()); }
+      const prefix = "lines[" + index + "]";
+      body.set(prefix + "[order_item_id]", String(line.order_item_id));
+      body.set(prefix + "[quantity]", String(row.quantity));
+      body.set(prefix + "[reason]", row.reason);
+      if (row.notes.trim()) body.set(prefix + "[notes]", row.notes.trim());
+      for (const file of row.files) body.append(prefix + "[photos][]", file);
+    }
+    busy.current = true;
+    setPending(true);
+    setNotice("");
+    try {
+      const response = await fetch(
+        "/api/orders/" + encodeURIComponent(order) + "/returns",
+        { method: "POST", headers: { "Accept-Language": locale }, body },
+      );
+      if (response.ok) {
+        const record = await response.json();
+        if (!isCustomerReturn(record) || record.order_number !== order)
+          throw new Error("Invalid acknowledgement");
+        setLocked(true);
+        setRows({});
+        router.replace(base + "/returns/" + record.id + "/submitted");
+        return;
+      }
+      if (response.status === 408 || response.status >= 500)
+        throw new Error("Uncertain acknowledgement");
+      setConfirmed(false);
+      if ([401, 403].includes(response.status)) {
+        setRows({});
+        setLocked(true);
+        setNotice("sessionLost");
+        return;
+      }
+      if (response.status === 409) {
+        setQuote(null);
+        const fresh = await loadReturnContext(locale, order);
+        if (fresh.ok) {
+          setContext(fresh.data);
+          setRows({});
+        } else setLocked(true);
+        setNotice("changed");
+        return;
+      }
+      if (response.status === 422) {
+        const detail = await response.json().catch(() => null);
+        setInvalidLines(
+          (Array.isArray(detail?.fields) ? detail.fields : []).flatMap(
+            (field: string) => {
+              const index = Number(field.split(".")[1]);
+              return selected[index] ? [selected[index].order_item_id] : [];
+            },
+          ),
+        );
+      }
+      setNotice(response.status === 413 ? "fileLimit" : "validationFailed");
+    } catch {
+      setLocked(true);
+      setConfirmed(false);
+      setNotice("checkHistory");
+      const history = await loadCustomerHistory(locale, order).catch(
+        () => null,
+      );
+      if (
+        history?.ok &&
+        history.data.some((r) =>
+          ["requested", "approved", "partially_approved", "received"].includes(
+            r.status.value,
+          ),
+        )
+      )
+        router.replace(base + "#returns");
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   }
-  return <form noValidate onSubmit={e => { e.preventDefault(); void submit(); }} className="space-y-6">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-h2 font-bold text-gray-1000">{t("title", { order: context.order_number })}</h1><p className="mt-3 type-body-sm text-gray-600">{t("intro")}</p></div>
-      {context.window_closes_at ? <p className="type-caption text-gray-500">{t("deadline", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(context.window_closes_at)) })}</p> : null}</div>
-    <div ref={errorFocus} tabIndex={-1} role="alert" className="type-body-sm text-red-600">
-      {notice ? t(notice) : null}{Object.keys(errors).length ? <p>{t(errors.form ?? "fixFields")}</p> : null}
-      {!context.eligibility.can_create ? <p>{t(context.eligibility.open_return_id ? "openReturn" : !context.eligibility.window_open ? "expired" : "unavailable")}</p> : null}
-    </div>
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <fieldset disabled={locked} className="min-w-0 space-y-6 rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-7">
-        <legend className="sr-only">{t("choose")}</legend><h2 className="type-label font-bold">{t("choose")}</h2>
-        <label className="flex items-center gap-3 type-body-sm"><input type="checkbox" className="size-5 accent-black" checked={context.lines.some(l => l.quantities.available_quantity > 0) && context.lines.filter(l => l.quantities.available_quantity > 0).every(l => draft[l.order_line_id]?.quantity === l.quantities.available_quantity)} disabled={!context.eligibility.can_create} onChange={e => {
-          const checked = e.target.checked; invalidate(true); setDraft(current => Object.fromEntries(context.lines.map(line => [line.order_line_id, { ...(current[line.order_line_id] ?? { reason: "", note: "", evidence: [], unresolved: false }), quantity: checked ? line.quantities.available_quantity : 0 }])));
-        }} />{t("selectAll")}</label>
-        {context.lines.map(line => {
-          const row = draft[line.order_line_id], chosen = !!row?.quantity, available = line.quantities.available_quantity;
-          return <section key={line.order_line_id} className="space-y-4 border-t border-gray-200 pt-5" aria-label={line.name}>
-            <div className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
-              <input aria-label={t("selectProduct", { name: line.name })} type="checkbox" className="mt-2 size-5 shrink-0 accent-black" checked={chosen} disabled={!available || !context.eligibility.can_create} onChange={e => changeLine(line.order_line_id, { quantity: e.target.checked ? available : 0 }, true)} />
-              {line.image_url ? <Image src={line.image_url} alt="" width={64} height={64} className="size-16 rounded-md object-cover" /> : <div aria-hidden className="size-16 shrink-0 rounded-md bg-gray-100" />}
-              <div className="min-w-0 flex-1 space-y-1"><h3 className="type-body-sm font-bold">{line.name}</h3>{line.variant ? <p className="type-caption">{line.variant}</p> : null}{line.engraving_text ? <p className="type-caption text-gold-600">{t("engraving", { text: line.engraving_text })}</p> : null}
-                <p className="type-caption text-gray-500">{t("quantities", { delivered: line.delivered_quantity, available })}</p>{!available ? <p className="type-caption">{t("noQuantity")}</p> : null}
-                {line.paid_line_amount ? <p className="type-caption">{t("paidLine", { amount: money(line.paid_line_amount) })}</p> : null}
-              </div>
-            </div>
-            {chosen ? <div className="space-y-4">
-              <div className="flex items-center gap-3"><Button type="button" variant="ghost" aria-label={t("decrease", { name: line.name })} disabled={row.quantity <= 1} onClick={() => changeLine(line.order_line_id, { quantity: row.quantity - 1 }, true)}>−</Button><output aria-label={t("quantity")}>{row.quantity}</output><Button type="button" variant="ghost" aria-label={t("increase", { name: line.name })} disabled={row.quantity >= available} onClick={() => changeLine(line.order_line_id, { quantity: row.quantity + 1 }, true)}>+</Button></div>
-              <label className="block space-y-2 type-body-sm"><span>{t("reason")}</span><NativeSelect aria-label={t("reason")} value={row.reason} aria-describedby={errors[line.order_line_id] ? `line-error-${line.order_line_id}` : undefined} onChange={e => changeLine(line.order_line_id, { reason: e.target.value as ReturnReason }, true)}><option value="">{t("chooseReason")}</option>{line.allowed_reason_codes.map(reason => <option key={reason} value={reason}>{t(`reasons.${reason}`)}</option>)}</NativeSelect></label>
-              <label className="block space-y-2 type-body-sm"><span>{t("notes")}</span><Textarea aria-describedby={errors[line.order_line_id] ? `line-error-${line.order_line_id}` : undefined} maxLength={500} value={row.note} onChange={e => changeLine(line.order_line_id, { note: e.target.value })} /></label>
-            </div> : null}
-            <div hidden={!chosen}><ReturnEvidenceInput onSessionLoss={() => { setBank({ iban: "", account_holder: "" }); command.current = null; setSessionLost(true); setConfirmed(false); setNotice("sessionLost"); }} order={context.order_number} line={line.order_line_id} disabled={locked || !chosen} onChange={(evidence, unresolved) => changeLine(line.order_line_id, { evidence, unresolved })} /></div>
-            {line.is_personalized ? <p className="rounded-md bg-gray-50 p-3 type-caption">{t("personalized")}</p> : null}
-            {errors[line.order_line_id] ? <p id={`line-error-${line.order_line_id}`} role="alert" className="type-body-sm text-red-600">{t(errors[line.order_line_id])}</p> : null}
-          </section>;
-        })}
-      </fieldset>
-      <aside className="space-y-5 rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-6" aria-label={t("summary")}>
-        <h2 className="type-label font-bold">{t("summary")}</h2>
-        <div aria-live="polite" aria-busy={quoting} className="min-h-24 space-y-3">
-          {quoting ? <p>{t("quoting")}</p> : null}
-          {quote && quoteMatches(quote, context, draft) ? <>{quote.lines.map(l => <div key={l.order_line_id} className="flex justify-between gap-3 type-body-sm"><span>{context.lines.find(h => h.order_line_id === l.order_line_id)?.name} × {l.quantity}<small className="block text-gray-500">{t(`reasons.${selected.find(s => s.order_line_id === l.order_line_id)!.reason_code}`)}</small></span><bdi>{money(l.amount)}</bdi></div>)}<p className="flex justify-between gap-3 border-t border-gray-200 pt-4 type-body-sm font-bold"><span>{t("estimated")}</span><bdi>{money(quote.amount)}</bdi></p><p className="type-caption text-gray-500">{t("quotedAt", { time: new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(quote.quoted_at)) })}</p></> : !quoting ? <p className="type-body-sm text-gray-500">{t(quoteFailed ? "quoteFailed" : "selectForQuote")}</p> : null}
-        </div>
-        {quoteFailed ? <Button type="button" variant="outline" disabled={locked || quoting || !selected.length} onClick={() => void getQuote()}>{t("retryQuote")}</Button> : null}
-        <p className="rounded-md bg-gray-50 p-3 type-caption">{t("estimateNotice")}</p><p className="type-caption">{t("feesNotice")}</p>
-        {quote ? <p className="type-caption">{t(`feeEligibility.${quote.fees_eligibility}`)}</p> : null}
-        <h3 className="type-body-sm font-bold">{t("method")}</h3><p className="rounded-md bg-gray-50 p-3 type-body-sm">{context.refund_method.kind === "bank_transfer" ? t("bankTransfer") : [context.refund_method.provider_label ?? t("originalPayment"), context.refund_method.masked_destination].filter(Boolean).join(" ")}</p>
-        {context.refund_method.kind === "bank_transfer" ? <fieldset disabled={locked} className="space-y-3"><legend className="sr-only">{t("bankTransfer")}</legend><label className="block space-y-2 type-body-sm"><span>{t("iban")}</span><Input dir="ltr" autoComplete="off" value={bank.iban} maxLength={34} aria-invalid={!!errors.iban} aria-describedby={errors.iban ? "return-iban-error" : undefined} onChange={e => { invalidate(); setBank({ ...bank, iban: e.target.value }); }} /></label>{errors.iban ? <p id="return-iban-error" role="alert">{t(errors.iban)}</p> : null}<label className="block space-y-2 type-body-sm"><span>{t("holder")}</span><Input autoComplete="off" value={bank.account_holder} maxLength={70} aria-invalid={!!errors.holder} aria-describedby={errors.holder ? "return-holder-error" : undefined} onChange={e => { invalidate(); setBank({ ...bank, account_holder: e.target.value }); }} /></label>{errors.holder ? <p id="return-holder-error" role="alert">{t(errors.holder)}</p> : null}</fieldset> : null}
-        <label className="flex items-start gap-3 type-body-sm"><input type="checkbox" className="mt-1 size-5 shrink-0 accent-black" checked={confirmed} disabled={locked || !quoteMatches(quote, context, draft)} onChange={e => { const next = validateReturnDraft(context, draft, bank); if (Object.keys(next).length) { report(next); return; } setConfirmed(e.target.checked); }} />{t("confirm")}</label>
-        <Button type="submit" className="w-full" size="lg" loading={pending} disabled={sessionLost || (!ambiguous && (!confirmed || !quoteMatches(quote, context, draft)))}>{t(ambiguous ? "retrySubmission" : "submit")}</Button>
-        {context.policy.review_business_days !== null ? <p className="text-center type-caption text-gray-500">{t("reviewDays", { days: context.policy.review_business_days })}</p> : null}
-      </aside>
-    </div>
-  </form>;
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <h1 className="text-h2 font-bold">{t("title", { order })}</h1>
+      <p>{t("intro")}</p>
+      {context.window_ends_at && (
+        <p>
+          {t("deadline", {
+            date: new Date(context.window_ends_at).toLocaleDateString(locale, {
+              timeZone: "Asia/Riyadh",
+            }),
+          })}
+        </p>
+      )}
+      {!context.can_request && (
+        <p role="status">{context.blocked_reason || t("unavailable")}</p>
+      )}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.45fr)]">
+        <fieldset
+          disabled={!canRequest || pending}
+          className="min-w-0 space-y-6 rounded-lg border border-gray-200 bg-gray-0 p-5 sm:p-7"
+        >
+          <legend>{t("choose")}</legend>
+          {!!lines.length && (
+            <label>
+              <input
+                type="checkbox"
+                checked={lines.every(
+                  (l) => rows[l.order_item_id]?.quantity === l.returnable,
+                )}
+                onChange={(e) => {
+                  setRows(
+                    e.target.checked
+                      ? Object.fromEntries(
+                          lines.map((l) => [
+                            l.order_item_id,
+                            {
+                              ...(rows[l.order_item_id] ?? empty),
+                              quantity: l.returnable,
+                            },
+                          ]),
+                        )
+                      : {},
+                  );
+                  setConfirmed(false);
+                  setQuote(null);
+                }}
+              />{" "}
+              {t("selectAll")}
+            </label>
+          )}
+          {lines.map((line) => {
+            const id = line.order_item_id,
+              row = rows[id] ?? empty;
+            return (
+              <section
+                key={id}
+                className="space-y-3 border-t border-gray-200 pt-4"
+              >
+                <label className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
+                  <input
+                    type="checkbox"
+                    checked={row.quantity > 0}
+                    onChange={(e) => {
+                      edit(
+                        id,
+                        e.target.checked
+                          ? { quantity: line.returnable }
+                          : empty,
+                      );
+                      setQuote(null);
+                    }}
+                  />
+                  {line.image_url && (
+                    <Image
+                      src={line.image_url}
+                      width={64}
+                      height={64}
+                      alt=""
+                      className="size-16 rounded-md object-cover"
+                    />
+                  )}
+                  <span className="type-body-sm font-bold">
+                    {line.product_name}
+                  </span>
+                </label>
+                {invalidLines.includes(id) && (
+                  <p role="alert">{t("lineInvalid")}</p>
+                )}
+                <p>
+                  {Object.values(line.variant_attributes ?? {}).join(" · ")}
+                </p>
+                {line.engraving_text && (
+                  <p>{t("engraving", { text: line.engraving_text })}</p>
+                )}
+                {line.engraved_notice && <p>{line.engraved_notice}</p>}
+                <p>
+                  {t("quantities", {
+                    delivered: line.delivered,
+                    available: line.returnable,
+                  })}
+                </p>
+                <p>{t("unitPaid", { amount: line.unit_paid_amount })}</p>
+                {row.quantity > 0 && (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={t("decrease", { name: line.product_name })}
+                        disabled={row.quantity <= 1}
+                        onClick={() => {
+                          edit(id, { quantity: row.quantity - 1 });
+                          setQuote(null);
+                        }}
+                      >
+                        −
+                      </Button>
+                      <output aria-label={t("quantity")}>{row.quantity}</output>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={t("increase", { name: line.product_name })}
+                        disabled={row.quantity >= line.returnable}
+                        onClick={() => {
+                          edit(id, { quantity: row.quantity + 1 });
+                          setQuote(null);
+                        }}
+                      >
+                        +
+                      </Button>
+                    </div>
+                    <label className="block">
+                      {t("reason")}
+                      <NativeSelect
+                        required
+                        value={row.reason}
+                        onChange={(e) => edit(id, { reason: e.target.value })}
+                      >
+                        <option value="">{t("chooseReason")}</option>
+                        {line.allowed_reasons.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                    <label className="block">
+                      {t("optionalNotes")}
+                      <Textarea
+                        maxLength={500}
+                        value={row.notes}
+                        onChange={(e) => edit(id, { notes: e.target.value })}
+                      />
+                    </label>
+                    <ReturnEvidenceInput
+                      files={row.files}
+                      onChange={(files) => edit(id, { files })}
+                    />
+                  </>
+                )}
+              </section>
+            );
+          })}
+        </fieldset>
+        <aside className="space-y-4 rounded-lg border border-gray-200 p-5">
+          <h2 className="font-bold">{t("summary")}</h2>
+          <div aria-live="polite">
+            {estimate ? (
+              <>
+                <ul>
+                  {estimate.lines.map((l) => (
+                    <li key={l.order_item_id}>
+                      {
+                        lines.find((x) => x.order_item_id === l.order_item_id)
+                          ?.product_name
+                      }{" "}
+                      × {l.units} ·{" "}
+                      <bdi>
+                        {formatOrderMoney(locale, l.amount, estimate.currency)}
+                      </bdi>
+                    </li>
+                  ))}
+                </ul>
+                <dl>
+                  {(
+                    [
+                      ["estimated", estimate.total],
+                      ["vat", estimate.vat],
+                      ["fees", estimate.fees],
+                      ["feeVat", estimate.fees_vat],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="flex justify-between">
+                      <dt>{t(label)}</dt>
+                      <dd>
+                        <bdi>
+                          {formatOrderMoney(locale, value, estimate.currency)}
+                        </bdi>
+                      </dd>
+                    </div>
+                  ))}
+                  <dt>{t("points")}</dt>
+                  <dd>{estimate.points}</dd>
+                  <dt>{t("method")}</dt>
+                  <dd>{estimate.refund_method.label}</dd>
+                </dl>
+                {estimate.fees_note && <p>{t("conditionalFees")}</p>}
+              </>
+            ) : selected.length > 0 && canRequest ? (
+              quoteFailed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setQuoteFailed(false);
+                    setRevision((r) => r + 1);
+                  }}
+                >
+                  {t("retryQuote")}
+                </Button>
+              ) : (
+                t("quoting")
+              )
+            ) : null}
+          </div>
+          <p>{t("estimateNotice")}</p>
+          {Number.isSafeInteger(context.review_days) && (
+            <p>{t("reviewDuration", { days: context.review_days })}</p>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={!estimate || pending || !canRequest}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />{" "}
+            {t("confirm")}
+          </label>
+          <Button
+            type="submit"
+            loading={pending}
+            disabled={!canRequest || !confirmed || !estimate || pending}
+          >
+            {t("submit")}
+          </Button>
+          {notice && <p role="alert">{t(notice)}</p>}
+          {locked && <Link href={base}>{t("viewOrder")}</Link>}
+        </aside>
+      </div>
+    </form>
+  );
 }

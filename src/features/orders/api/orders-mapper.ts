@@ -11,6 +11,7 @@ export function mapOrdersPage(response: OrdersPageResponseDto): OrdersPage {
   return {
     orders: response.data.map((order) => ({
       ...(order.country_code ? { countryCode: order.country_code } : {}),
+      returnLabel: order.return_label,
       ...(order.return_summary ? { returnSummary: order.return_summary } : {}),
       orderNumber: order.order_number,
       displayNumber: order.display_number,
@@ -41,6 +42,8 @@ export function mapOrderDetails(
   const order = response.data;
   return {
     id: order.id,
+    returnWindowEndsAt: order.return_window_ends_at,
+    guestReturns: order.guestReturns,
     ...(order.return_lines ? { returnLines: order.return_lines } : {}),
     loyalty: order.loyalty ? {
       pointsEarned: order.loyalty.points_earned,
@@ -53,6 +56,7 @@ export function mapOrderDetails(
       pointsReturned: order.loyalty.points_returned,
     } : null,
     ...(order.country_code ? { countryCode: order.country_code } : {}),
+    returnLabel: order.return_label,
     ...(order.return_summary ? { returnSummary: order.return_summary } : {}),
     orderNumber: order.order_number,
     displayNumber: order.display_number,
@@ -61,6 +65,7 @@ export function mapOrderDetails(
     requiresVerification: order.requires_verification,
     placedAt: order.placed_at,
     items: order.items.map((item) => ({
+      qtyReturned: item.qty_returned,
       orderItemId: String(item.id),
       productId:
         item.product_id === null ? null : String(item.product_id),

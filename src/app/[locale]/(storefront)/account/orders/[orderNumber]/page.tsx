@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { OrderReturnHistory } from "@/features/order-returns/components/order-return-history";
+import { PartialReturnEntry } from "@/features/order-returns/components/partial-return-entry";
 import { CustomerReturnHistory } from "@/features/order-returns/components/customer-return-history";
 import {
   OrderDetailsView,
@@ -173,10 +173,10 @@ export default async function OrderDetailsPage({
       order={result.order}
       locale={locale}
       copy={copy}
-      returnEntry={null}
+      returnEntry={result.order.capabilities.canRequestReturn ? <PartialReturnEntry order={result.order.orderNumber}/> : null}
       returnHistory={
         <Suspense fallback={null}>
-          {result.order.returnSummary ? <CustomerReturnHistory locale={locale} order={result.order.orderNumber} focusId={focusId} /> : <OrderReturnHistory copy={copy.returnRequest} locale={locale} order={result.order} />}
+          <CustomerReturnHistory locale={locale} order={result.order.orderNumber} focusId={focusId} />
         </Suspense>
       }
     />

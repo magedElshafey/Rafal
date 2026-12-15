@@ -187,8 +187,10 @@ function parseDetails(
 
   return {
     id: positiveInteger(source.id, `${path}.id`),
+    ...(typeof source.return_window_ends_at === "string" ? {return_window_ends_at:source.return_window_ends_at} : {}),
     ...(source.return_lines === undefined ? {} : { return_lines: parseReturnLineAggregates(source.return_lines) }),
     loyalty: parseOrderLoyalty(source.loyalty, `${path}.loyalty`),
+    ...(typeof source.return_label === "string" || source.return_label === null ? {return_label:source.return_label} : {}),
     ...(source.return_summary === undefined ? {} : { return_summary: parseReturnAggregate(source.return_summary) }),
     ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(
@@ -217,6 +219,7 @@ function parseDetails(
       }
       return {
         id: positiveInteger(itemSource.id, `${itemPath}.id`),
+        ...(typeof itemSource.qty_returned === "number" ? {qty_returned:itemSource.qty_returned} : {}),
         product_id: optionalPositiveInteger(itemSource.product_id, `${itemPath}.product_id`),
         product_name: parseNonEmptyString(
           itemSource.product_name,
@@ -410,6 +413,7 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {
+    ...(typeof source.return_label === "string" || source.return_label === null ? {return_label:source.return_label} : {}),
     ...(source.return_summary === undefined ? {} : { return_summary: parseReturnAggregate(source.return_summary) }),
     ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),
     order_number: parseNonEmptyString(

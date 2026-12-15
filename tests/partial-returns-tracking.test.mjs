@@ -114,7 +114,7 @@ test("canonical field errors retain line identity through shared HTTP transport 
   try {
     const l = sourceLoader({ "@/features/auth/server/auth-session": { getAccessToken: async () => "fixture" }, "./return-guest-fixture": {}, "@/lib/api/server-api": {} });
     const client = l("src/lib/api/http-client").createHttpClient({ baseUrl: new URL("http://localhost") });
-    try { await client.request({ path: "/test", method: "POST" }); assert.fail(); } catch (error) { const safe = l("src/features/order-returns/server/partial-returns.server").returnFailure(error); assert.deepEqual(Array.from(safe.lineIds), [102]); assert.equal(JSON.stringify(safe).includes("PRIVATE"), false); }
+    try { await client.request({ path: "/test", method: "POST" }); assert.fail(); } catch (error) { const safe = l("src/features/order-returns/server/partial-returns.server").validationFields(error); assert.deepEqual(Array.from(safe), ["lines.0.quantity"]); assert.equal(JSON.stringify(safe).includes("PRIVATE"), false); }
   } finally { globalThis.fetch = original; }
 });
 test("notification destinations are order scoped and never accept server URLs or credentials", () => {
@@ -126,8 +126,8 @@ test("notification destinations are order scoped and never accept server URLs or
 test("C6 preserves explicit country authorization in the existing transport gate", () => {
   const { backendRequest } = load("src/lib/api/backend-request");
   for (const locale of ["en-SA", "ar-AE"]) {
-    const request = backendRequest(locale, { path: "/orders/RF-10517/returns/201/cancel", method: "POST" }, undefined, true);
-    assert.equal(new Headers(request.headers).get("X-Country-Code"), locale.slice(3));
+    const request = backendRequest(locale, { path: "/orders/RF-10517/returns/RF-10517-R1/cancel", method: "POST" }, undefined, true);
+    assert.equal(new Headers(request.headers).get("X-Country"), locale.slice(3));
   }
 });
 

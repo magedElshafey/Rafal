@@ -23,6 +23,7 @@ export default async function AccountLayout({ children }: AccountLayoutProps) {
     unavailable: t("unavailable"),
     items: {
       profile: t("profile"),
+      returns: t("returns"),
       orders: t("orders"),
       addresses: t("addresses"),
       wishlist: t("wishlist"),

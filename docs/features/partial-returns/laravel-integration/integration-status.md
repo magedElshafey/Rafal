@@ -1,6 +1,6 @@
 # Laravel integration checkpoint · 15 December 2026
 
-**I0 is ACCEPTED.** The delivery policy is approved. The next implementation authorization is for the Storefront batch in the [shared plan](implementation-plan.md). Runtime work has not started.
+**Storefront corrections and the independent Dashboard workflows are implemented.** I0 is accepted. Batch 04 covers the production builds, cross-application journey and staging QA.
 
 | Baseline | Identity |
 |---|---|
@@ -15,8 +15,8 @@
 | Batch | Historical increments | Status | Evidence or next action |
 |---|---|---|---|
 | 1 · Documentation | I0 | ACCEPTED | Shared documentation baseline |
-| 2 · Storefront | Applicable I1, I2, I5-A/B | NOT_STARTED | Ready for batch authorization; start with eligibility and the existing order entry |
-| 3 · Dashboard | Applicable I1, I3, I4, I5-A, I6, I7 | NOT_STARTED | Documented review, receipt, preview and refund workflows; isolate unsupported commands |
+| 2 · Storefront | Applicable I1, I2, I5-A/B | LOCALLY_VERIFIED | Customer request, per-order tracking, My Returns, cancellation, order projections and guest read-only presentation implemented |
+| 3 · Dashboard | Applicable I1, I3, I4, I5-A, I6, I7 | LOCALLY_VERIFIED | List, detail, review, warehouse receipt, preview, initial refund and Orders presentation. Refund retry awaits QA evidence. |
 | 4 · Verification and QA handoff | I8 | NOT_STARTED | Focused checks and final production builds; record actual environment and results |
 
 NOT_STARTED means no Laravel implementation under this plan. IN_PROGRESS means authorized work is underway. IMPLEMENTED means the change exists. LOCALLY_VERIFIED means recorded fixture or simulator checks passed. BACKEND_VERIFIED requires actual authorized backend evidence for the named operation and revision. ACCEPTED requires scoped acceptance criteria, evidence and owner disposition; compilation alone is insufficient. BLOCKED records a specific unmet gate independently of implementation progress.
@@ -24,10 +24,26 @@ NOT_STARTED means no Laravel implementation under this plan. IN_PROGRESS means a
 ## Evidence and open gates
 
 - I0 evidence comprises repository identity and status, source inspection from the read-only audit, five-page guide extraction and documentation integrity checks. No runtime fixes, application QA, live API requests, payment commands or staging verification in I0.
-- [Q1–Q13](backend-clarifications.md) are OPEN. Record answers there and link dated evidence here when a gate changes. No current Laravel operation is BACKEND_VERIFIED.
+- [Q1–Q13](backend-clarifications.md) are OPEN. Record answers there and link dated evidence here when a gate changes. Owner-provided observations for eligibility, estimate and submission are recorded below. End-to-end frontend verification against Laravel is pending.
 - Backend internals are tracked for backend/QA verification. Missing essential wire details affect the dependent branch only. Ask the project owner for one specific sample when needed. Record backend defects separately for QA assignment.
 - Implementation completion, actual backend verification, QA handoff and production acceptance are distinct. Financial mutation testing requires an authorized test environment; settlement requires backend confirmation.
 
+## Batch 02 Storefront handoff
+
+- Based on Storefront revision `7c771b2`. Account order detail now uses the backend request capability. The form obeys eligibility, hides exhausted lines, uses backend reason labels and refreshes the server estimate on quantity changes. The authenticated same-origin multipart route keeps valid photos outside the Server Action limit and bounds streamed input using the eligible line count and per-line file limits. Global transport/configuration remains unchanged.
+- Submitted receipts and focused links resolve through per-order history. Cancellation uses the reference, refreshes authoritative history and retains the pending lock. My Returns provides localized account navigation, filters and pagination. Orders expose return labels, quantities and the returned filter; guest lookup displays only embedded authorized history. No staged uploads, guest mutation or COD banking in the Laravel path.
+- The owner observed successful eligibility, estimate and multipart submission responses in Postman before implementation. These requests were not repeated. Local checks: TypeScript passed; changed TypeScript/TSX/test files passed ESLint; 93 tests passed in the customer, tracking, guest lookup, notifications and order filters/timeline suites. These include historical regression coverage and mocked Laravel transport tests.
+- Notification links use the existing notification parser and validated order/return identity. For QA confirmation of newer events, the specific outstanding sample is one redacted populated **return received (A-13)** inbox row with its actual event type and destination fields. No backend defect observed during local checks. No speculative financial or guest commands enabled.
+
+## Batch 03 handoff
+
+- Storefront restored product selection, quantity controls, history cards, backend-driven tracker, submitted screen and localized money presentation where currency is available. An HTTP 408 locks submission and triggers an authoritative history read. Storefront TypeScript, changed-file ESLint and 32 focused tests passed.
+- Dashboard private navigation now opens the Laravel list and detail. The owner observed a nullable estimated total, an empty customer name, a value/label status and pagination with `current_page`, `per_page` and `has_more_pages`. The list preserves missing values and follows the server's next-page flag.
+- Review sends every return item. Assigned warehouse staff can receive against approved quantities with inline photo evidence. Refund preview uses line exclusions and backend amounts. Initial Tabby/Tamara execution and recording a completed external Tap refund require confirmation. Commands refresh scoped reads. An ambiguous financial response locks resubmission in the current workspace.
+- Orders display the return label and compact history using the Laravel percentage representation for VAT. Existing country and session boundaries apply to the staff workflow.
+- Refund retry alone awaits QA verification of the request and eligible failure state. The test list had no failed refund records. No failure was induced and no retry endpoint was exercised. COD banking, reconciliation and close-without-refund commands remain outside the documented integration.
+- Dashboard TypeScript and changed-file ESLint passed. All 51 focused tests passed across Laravel return workflows, private routes and Orders detail. Local verification used mocked transport. No live return or payment mutation was executed, and no backend defect was observed. Actual settlement, staging acceptance and production builds remain Batch 04 checks.
+
 ## Remaining manual QA
 
-All Laravel staging, browser and provider-sandbox QA is outstanding. Check normal and direct customer/staff/warehouse entry, cold receipts, guest read-only behavior, notification links, multi-warehouse pagination, returned versus cancelled orders, Arabic/English, RTL, desktop/mobile, keyboard/focus, screen-reader feedback and reduced motion. Exercise slow multipart transfer, offline/lost acknowledgement, expiry, concurrent tabs and authorized financial recovery. Record tested revisions, redacted evidence, environment and owner acceptance.
+Frontend staging, browser and provider-sandbox QA is outstanding. Check normal and direct customer/staff/warehouse entry, cold receipts, guest read-only behavior, notification links, multi-warehouse pagination, returned versus cancelled orders, Arabic/English, RTL, desktop/mobile, keyboard/focus, screen-reader feedback and reduced motion. Exercise slow multipart transfer, offline/lost acknowledgement, expiry, concurrent tabs and authorized financial recovery. Record tested revisions, redacted evidence, environment and owner acceptance.

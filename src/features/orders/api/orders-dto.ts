@@ -1,3 +1,4 @@
+import type { CustomerReturn } from "@/features/order-returns/api/laravel-returns";
 import type { CurrencyDto } from "@/lib/api/currency-dto";
 import type { parseReturnAggregate, parseReturnLineAggregates } from "@/features/order-returns/api/partial-return-dto";
 import type { VariantAttributes } from "@/lib/variant-attributes";
@@ -14,6 +15,7 @@ export type OrderLoyaltyDto = {
 };
 
 export type OrderListItemDto = {
+  return_label?: string | null;
   return_summary?: ReturnType<typeof parseReturnAggregate>;
   country_code?: string;
   order_number: string;
@@ -43,7 +45,10 @@ export type OrdersPageResponseDto = {
 };
 
 export type OrderDetailsDto = {
+  guestReturns?: CustomerReturn[];
+  return_window_ends_at?: string | null;
   id: number;
+  return_label?: string | null;
   return_summary?: ReturnType<typeof parseReturnAggregate>;
   return_lines?: ReturnType<typeof parseReturnLineAggregates>;
   country_code?: string;
@@ -56,6 +61,7 @@ export type OrderDetailsDto = {
   placed_at: string;
   items: Array<{
     id: number;
+    qty_returned?: number;
     product_id: number | null;
     product_name: string;
     variant_sku: string | null;

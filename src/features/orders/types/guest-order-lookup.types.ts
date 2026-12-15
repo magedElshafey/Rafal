@@ -1,4 +1,3 @@
-import type { ReturnHistoryData } from "@/features/order-returns/server/partial-returns.server";
 import type { OrderDetails } from "@/features/orders/types/order.types";
 
 export type GuestOrderLookupMethod = "email" | "phone";
@@ -16,5 +15,5 @@ export type GuestOrderLookupErrorCode =
   | "service-unavailable";
 
 export type GuestOrderLookupResult =
-  | Readonly<{ ok: true; order: OrderDetails; returnEligible?: boolean; returnHistory?: ReturnHistoryData; returnHistoryUnavailable?: boolean }>
+  | Readonly<{ ok: true; order: OrderDetails }>
   | Readonly<{ ok: false; code: GuestOrderLookupErrorCode }>;

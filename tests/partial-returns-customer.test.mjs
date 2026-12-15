@@ -183,20 +183,66 @@ test("evidence parser rejects warehouse data and preserves protected metadata wi
   assert.equal(dto.parseReturnEvidence(JSON.parse(JSON.stringify(dto.parseReturnEvidence(e)))).id, 801);
   assert.throws(() => dto.parseReturnEvidence({ ...e, purpose: "warehouse_receipt" }));
 });
-test("server boundary isolates account credentials, rejects anonymous requests and verifies response identity", async () => {
-  let token = null, fixture = {}, seen;
-  const l = sourceLoader({
-    "@/features/auth/server/auth-session": { getAccessToken: async () => token },
-    "./return-guest-fixture": { returnGuestFixtureHeaders: async () => fixture },
-    "@/lib/api/server-api": { serverApi: { request: async config => { seen = config; return { success: true, data: rawContext() }; } } },
+test("Laravel customer reads and commands preserve authentication, selection and return identity", async () => {
+  let token=null,seen;
+  let data={can_request:false,blocked_reason:"An open return exists",lines:[{order_item_id:296,returnable:1}]};
+  const load=sourceLoader({
+    "@/features/auth/server/auth-session":{getAccessToken:async()=>token},
+    "@/lib/api/server-api":{serverApi:{request:async config=>{seen=config;return {success:true,data};}}},
   });
-  const api = l("src/features/order-returns/server/partial-returns.server");
-  await assert.rejects(api.readReturnContext("en-SA", "RF-10517"));
-  fixture = { "X-Rafal-Return-Fixture-Session": "synthetic-proof" }; await api.readReturnContext("en-SA", "RF-10517");
-  assert.equal(seen.headers.get("X-Rafal-Return-Fixture-Session"), "synthetic-proof");
-  token = "synthetic-account"; await api.readReturnContext("en-SA", "RF-10517");
-  assert.equal(seen.headers.get("Authorization"), "Bearer synthetic-account"); assert.equal(seen.headers.has("X-Rafal-Return-Fixture-Session"), false);
-  assert.equal(seen.cache, "no-store"); assert.equal(seen.retry, false);
-  await assert.rejects(api.readReturnContext("en-SA", "RF-OTHER")); await assert.rejects(api.readReturnContext("en-AE", "RF-10517"));
+  const reads=load("src/features/order-returns/server/partial-returns.server");
+  const actions=load("src/features/order-returns/server/partial-return-actions");
+  await assert.rejects(reads.readReturnContext("en-SA","RF-10517"));
+  token="synthetic-account";
+  assert.equal((await reads.readReturnContext("en-SA","RF-10517")).can_request,false);
+  assert.equal(seen.path,"/orders/RF-10517/returns/eligibility");
+  assert.equal(new Headers(seen.headers).get("Authorization"),"Bearer synthetic-account");
+  assert.equal(seen.retry,false);
+  data={total:"127.65",currency:"SAR",vat:"16.65",fees:"0.00",fees_vat:"0.00",points:0,refund_method:{value:"card",label:"Card"},lines:[{order_item_id:296,units:1}]};
+  assert.equal((await actions.quoteCustomerReturn("en-SA","RF-10517",[{order_item_id:296,quantity:1,reason:"other"}])).ok,true);
+  assert.equal(seen.path,"/orders/RF-10517/returns/estimate");
+  assert.equal(JSON.stringify(seen.body),'{"lines":[{"order_item_id":296,"quantity":1}]}');
+  data=[{id:10,reference:"RF-10517-R1",order_number:"RF-10517",status:{value:"requested",label:"Awaiting review"}}];
+  assert.equal((await reads.readReturnHistory("en-SA","RF-10517"))[0].id,10);
+  await assert.rejects(reads.readReturnHistory("en-SA","RF-OTHER"));
+  await actions.cancelCustomerReturn("en-SA","RF-10517","RF-10517-R1");
+  assert.equal(seen.path,"/orders/RF-10517/returns/RF-10517-R1/cancel");assert.equal(seen.body,undefined);
+});
+test("multipart submission authenticates, enforces origin, and forwards indexed files and notes", async () => {
+  let token=null, forwarded;
+  const record={id:10,reference:"RF-TEST-R1",order_number:"RF-TEST",status:{value:"requested",label:"Awaiting review"}};
+  const load=sourceLoader({
+    "@/features/auth/server/auth-session":{getAccessToken:async()=>token},
+    "@/lib/api/server-api":{serverApi:{request:async options=>{
+      if(options.path.endsWith("/eligibility"))return {success:true,data:{can_request:true,lines:[{returnable:1}]}};
+      forwarded=options;return {success:true,data:record};
+    }}}
+  },{File,TransformStream});
+  const {POST}=load("src/app/api/orders/[orderNumber]/returns/route");
+  const target="https://store.invalid", params={params:Promise.resolve({orderNumber:"RF-TEST"})};
+  const make=(origin=target)=>{
+    const body=new FormData();
+    body.append("lines[0][order_item_id]","296");body.append("lines[0][quantity]","1");body.append("lines[0][reason]","damaged");
+    body.append("lines[0][photos][]",new File(["image"],"photo.png",{type:"image/png"}));
+    return new Request(target+"/api/orders/RF-TEST/returns",{method:"POST",headers:{origin,"Accept-Language":"en-SA"},body});
+  };
+  assert.equal((await POST(make(),params)).status,401);
+  token="synthetic-account";
+  assert.equal((await POST(make("https://other.invalid"),params)).status,403);
+  const response=await POST(make(),params);
+  assert.equal(response.status,201);assert.equal((await response.json()).reference,record.reference);
+  assert.equal(forwarded.path,"/orders/RF-TEST/returns");
+  assert.equal(forwarded.body.get("lines[0][photos][]").name,"photo.png");
+  assert.equal(forwarded.body.has("quote_token"),false);
+});
+test("My Returns requests the account collection and preserves server pagination",async()=>{
+  let seen;
+  const load=sourceLoader({
+    "@/features/auth/server/auth-session":{getAccessToken:async()=>"synthetic-account"},
+    "@/lib/api/server-api":{serverApi:{request:async options=>{seen=options;return {success:true,data:[],meta:{current_page:2,last_page:3}};}}},
+  });
+  const result=await load("src/features/order-returns/server/partial-returns.server").readAccountReturns("ar-SA","closed",2);
+  assert.equal(seen.path,"/returns");assert.equal(seen.query.filter,"closed");assert.equal(seen.query.per_page,20);
+  assert.equal(seen.query.page,2);assert.equal(result.meta.last_page,3);assert.equal(result.items.length,0);
 });
 

@@ -1,33 +1,74 @@
 "use server";
 import type { Locale } from "next-intl";
-import { parseCustomerQuote, parseReturnCommand, unwrapReturn, type CreateReturnInput, type QuoteSelection } from "../api/partial-return-dto";
-import { readReturnContext, readReturnHistory, returnFailure, returnRequest } from "./partial-returns.server";
+import {
+  estimateMatches,
+  type Estimate,
+  type Selection,
+} from "../api/laravel-returns";
+import {
+  customerRequest,
+  failureStatus,
+  readReturnContext,
+  readReturnHistory,
+  returnsPath,
+} from "./partial-returns.server";
 
+export async function quoteCustomerReturn(
+  locale: Locale,
+  order: string,
+  selection: Selection[],
+) {
+  try {
+    const lines = selection.map(({ order_item_id, quantity }) => ({
+      order_item_id,
+      quantity,
+    }));
+    const result = await customerRequest<{ success: boolean; data: Estimate }>(
+      locale,
+      returnsPath(order) + "/estimate",
+      { method: "POST", body: { lines } },
+    );
+    if (!result.success || !estimateMatches(result.data, lines))
+      throw new Error("Invalid estimate");
+    return { ok: true as const, data: result.data };
+  } catch (error) {
+    return { ok: false as const, status: failureStatus(error) };
+  }
+}
+export async function loadCustomerHistory(locale: Locale, order: string) {
+  try {
+    return { ok: true as const, data: await readReturnHistory(locale, order) };
+  } catch (error) {
+    return { ok: false as const, status: failureStatus(error) };
+  }
+}
 export async function loadReturnContext(locale: Locale, order: string) {
-  try { return { ok: true as const, data: await readReturnContext(locale, order) }; } catch (error) { return returnFailure(error); }
-}
-export async function quoteCustomerReturn(locale: Locale, order: string, expected_order_version: number, lines: QuoteSelection[]) {
   try {
-    const data = parseCustomerQuote(unwrapReturn(await returnRequest(locale, order, "returns/quote", { method: "POST", body: { expected_order_version, lines } })));
-    return { ok: true as const, data };
-  } catch (error) { return returnFailure(error); }
+    return { ok: true as const, data: await readReturnContext(locale, order) };
+  } catch (error) {
+    return { ok: false as const, status: failureStatus(error) };
+  }
 }
-export async function submitCustomerReturn(locale: Locale, order: string, key: string, body: CreateReturnInput) {
+export async function cancelCustomerReturn(
+  locale: Locale,
+  order: string,
+  reference: string,
+) {
   try {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) return { ok: false as const, code: "INVALID_REQUEST", status: 400, fields: [], lineIds: [] };
-    const data = parseReturnCommand(unwrapReturn(await returnRequest(locale, order, "returns", { method: "POST", headers: { "Idempotency-Key": key }, body })));
-    return { ok: true as const, data };
-  } catch (error) { return returnFailure(error); }
-}
-
-export async function loadCustomerHistory(locale: Locale, order: string, page = 1, focusId?: number) {
-  try { return { ok: true as const, data: await readReturnHistory(locale, order, page, focusId) }; } catch (error) { return returnFailure(error); }
-}
-export async function cancelCustomerReturn(locale: Locale, order: string, id: number, key: string, body: { expected_order_version: number; expected_return_version: number }) {
-  try {
-    if (!Number.isSafeInteger(id) || id < 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key) || !Number.isSafeInteger(body.expected_order_version) || !Number.isSafeInteger(body.expected_return_version)) throw new Error("Invalid cancellation");
-    const data = parseReturnCommand(unwrapReturn(await returnRequest(locale, order, `returns/${id}/cancel`, { method: "POST", headers: { "Idempotency-Key": key }, body: { expected_order_version: body.expected_order_version, expected_return_version: body.expected_return_version } })));
-    if (data.return_id !== id) throw new Error("Invalid cancellation result");
-    return { ok: true as const, data };
-  } catch (error) { return returnFailure(error); }
+    if (
+      !reference ||
+      reference.includes("/") ||
+      reference === "." ||
+      reference === ".."
+    )
+      return { ok: false, status: 400 };
+    const result = await customerRequest<{ success: boolean } | undefined>(
+      locale,
+      returnsPath(order) + "/" + encodeURIComponent(reference) + "/cancel",
+      { method: "POST" },
+    );
+    return { ok: result == null || result.success === true, status: 200 };
+  } catch (error) {
+    return { ok: false, status: failureStatus(error) };
+  }
 }

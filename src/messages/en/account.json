@@ -1,5 +1,6 @@
 {
   "navigation": {
+    "returns": "My returns",
     "label": "Account navigation",
     "summaryFallback": "My account",
     "profile": "Personal information",
@@ -442,6 +443,12 @@
     }
   },
   "returnTracking": {
+    "photo": "Photo {number}",
+    "myReturns": "My returns",
+    "all": "All",
+    "open": "Open",
+    "closed": "Closed",
+    "returnedUnits": "Returned {count} of {total}",
     "title": "Returns", "requestMore": "Request another return", "empty": "No return requests yet.",
     "labels": { "processing": "Return in progress", "partial": "Partially returned", "full": "Fully returned" },
     "statuses": { "requested": "Awaiting review", "pending": "Awaiting review", "approved": "Approved", "partially_approved": "Partially approved", "received": "Products received", "refunded": "Refunded", "rejected": "Rejected", "cancelled": "Cancelled", "unknown": "Status unavailable" },
@@ -463,6 +470,15 @@
     "pagination": "Return history pages", "previous": "Previous", "next": "Next", "page": "Page {page} of {pages}", "refresh": "Refresh returns"
   },
   "partialReturns": {
+    "reviewDuration": "Expected review time: {days, plural, one {# day} other {# days}}.",
+    "optionalNotes": "Optional notes (up to 500 characters)",
+    "unitPaid": "Paid per unit: {amount}",
+    "vat": "VAT",
+    "fees": "Fees",
+    "feeVat": "VAT on fees",
+    "points": "Points returned",
+    "conditionalFees": "Shipping and gift wrap are refundable when the whole order is returned due to Rafal’s fault.",
+    "checkHistory": "Submission could not be confirmed. Check your return history before trying again.",
     "title": "Return request — {order}",
     "intro": "Return all or some of the units in your order. Refunds follow receipt and inspection.",
     "deadline": "Request before {date} (Riyadh)",

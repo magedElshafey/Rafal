@@ -419,14 +419,15 @@ test("Guest result never renders Cancel even when capability is true", () => {
   assert.ok(!html.includes("requestReturn"));
 });
 
-test("Guest return entry requires separately verified eligibility, never ordinary lookup capabilities", () => {
+test("Guest lookup only renders embedded return history with mutations disabled", () => {
   const source = readFileSync(
     path.join(root, "src/features/orders/components/guest-order-result.tsx"),
     "utf8",
   );
   assert.ok(!/reorder|canRequestReturn/i.test(source));
-  assert.match(source, /returnEligible = false/);
-  assert.match(source, /returnEligible && !returnHistory \? <Link/);
+  assert.match(source, /order\.guestReturns/);
+  assert.match(source, /<ReturnHistoryView[^>]*\bguest\b/s);
+  assert.doesNotMatch(source, /returns\/new|returnEligible/);
 });
 
 test("Guest historical attributes retain the shared swatch presentation path", () => {

@@ -501,3 +501,7 @@ test("Cancelled all-false/null timeline renders only backend stages safely", () 
   assert.ok(!html.includes("Cancelled"));
   assert.ok(!html.includes("<time"));
 });
+test("Returned uses the scalar Laravel filter without changing other buckets", () => {
+  assert.equal(getOrderCustomerStatuses("returned")[0],"returned");
+  assert.equal(buildOrdersListQuery(2,getOrderCustomerStatuses("returned")).status,"returned");
+});

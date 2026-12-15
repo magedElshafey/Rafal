@@ -1,3 +1,4 @@
+import { isCustomerReturn } from "@/features/order-returns/api/laravel-returns";
 import { parseGuestCompatibleOrderDetailsResponse } from "@/features/orders/api/parse-orders-dto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -34,7 +35,7 @@ export function parseGuestOrderLookupResponse(value: unknown) {
       )
     : data.timeline;
 
-  return parseGuestCompatibleOrderDetailsResponse({
+  const parsed = parseGuestCompatibleOrderDetailsResponse({
     ...value,
     data: {
       ...data,
@@ -44,4 +45,6 @@ export function parseGuestOrderLookupResponse(value: unknown) {
       timeline,
     },
   });
+  if (Array.isArray(data.returns)) parsed.data.guestReturns = data.returns.filter(isCustomerReturn).filter(r=>r.order_number===parsed.data.order_number);
+  return parsed;
 }

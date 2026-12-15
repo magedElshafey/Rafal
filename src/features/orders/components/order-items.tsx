@@ -56,6 +56,7 @@ export function OrderItems({
                 {item.productId === null && attributes.length === 0 && item.variantSku ? (
                   <p className="mt-1 type-caption text-gray-500"><bdi>{item.variantSku}</bdi></p>
                 ) : null}
+                {item.qtyReturned != null && item.qtyReturned > 0 && <p className="type-caption">{t("returnedUnits",{count:item.qtyReturned,total:item.quantity})}</p>}
                 {returnLines?.find(l => String(l.order_line_id) === item.orderItemId)?.refunded_quantity ? <p className="mt-1 type-caption text-gold-600">{t("returnedLine", { count: returnLines.find(l => String(l.order_line_id) === item.orderItemId)!.refunded_quantity, total: item.quantity })}</p> : null}
                 {attributes.length > 0 ? (
                   <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 type-caption text-gray-500">

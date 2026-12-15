@@ -41,6 +41,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
           activeFilter={filter}
           label={t("filters.label")}
           labels={{
+            returned: t("status.returned"),
             all: t("filters.all"),
             "in-progress": t("filters.inProgress"),
             completed: t("filters.completed"),
