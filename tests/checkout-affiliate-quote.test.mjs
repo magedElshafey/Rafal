@@ -178,6 +178,26 @@ test("recoverable Quote 409 makes one fresh read, shows the updated total, and n
   await assert.rejects(options.queryFn({ signal: new AbortController().signal }));
   assert.equal(calls, 4); // A second conflict is surfaced, never retried again.
 });
+test("localized Quote 409 with valid totals recovers without English message classification", async () => {
+  const evidence = JSON.parse(readFileSync("tests/fixtures/checkout-affiliate-conflicts.json", "utf8"));
+  const updated = map(fixture(false));
+  updated.totals.total = evidence.after.total;
+  updated.totals.amountDue = evidence.after.amount_due;
+  const h = boundaryHarness(false);
+  h.state.status = 409;
+  h.state.payload = { success: false, message: "تم تحديث الإجمالي، يرجى المراجعة", errors: { totals: evidence.after } };
+  const first = await h.POST(new Request("https://store.invalid/api/checkout/quote?locale=ar-SA", { method: "POST", body: JSON.stringify(request) }));
+  const firstBody = await first.json();
+  assert.equal(firstBody.code, "checkout-changed");
+  const responses = [Response.json(firstBody, { status: 409 }), Response.json(updated)];
+  let calls = 0;
+  const load = loader({}, { fetch: async () => { calls++; return responses.shift(); } });
+  const quote = await load("src/features/checkout/api/checkout-query").checkoutQuoteQueryOptions("ar-SA", request).queryFn({ signal: new AbortController().signal });
+  assert.equal(calls, 2);
+  assert.equal(quote.recoveredConflict, true);
+  assert.equal(quote.totals.total, evidence.after.total);
+  assert.equal(quote.coupon, null);
+});
 test("returning from Cart/coupon changes refetches; conflict rejects stale data and explicit retry preserves request", async () => {
   const replies = []; const calls = [];
   const load = loader({}, { fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return replies.shift(); } });

@@ -60,9 +60,9 @@ async function fetchCheckoutQuote(locale: Locale, request: CheckoutQuoteRequest,
   try {
     return await fetchCheckoutQuoteOnce(locale, request, signal);
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409 || error.code !== "order-total-updated" || !error.details) throw error;
-    // This confirmed conflict removes the stale coupon upstream. Read once more
-    // for a complete authoritative Quote; never replay Place or loop on errors.
+    if (!(error instanceof ApiError) || error.status !== 409 || !parseCheckoutConflictTotals(error.details)) throw error;
+    // Read once more for the complete authoritative Quote after a validated
+    // conflict; never replay Place or loop on errors.
     const quote = await fetchCheckoutQuoteOnce(locale, request, signal);
     return { ...quote, recoveredConflict: true };
   }

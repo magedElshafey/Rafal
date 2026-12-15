@@ -163,7 +163,7 @@ export function CheckoutPage({
     : null;
   const quoteQuery = useCheckoutQuote(locale, request);
   const retryQuote = () => {
-    if (quoteQuery.error instanceof ApiError && quoteQuery.error.code === "order-total-updated") {
+    if (quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && parseCheckoutConflictTotals(quoteQuery.error.details)) {
       removeCurrentCartQueries(queryClient);
     }
     void quoteQuery.refetch();
@@ -501,7 +501,7 @@ export function CheckoutPage({
         <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
           <CheckoutSummary
             quoteConflict={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409}
-            conflictTotals={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.code === "order-total-updated" ? parseCheckoutConflictTotals(quoteQuery.error.details) : null}
+            conflictTotals={quoteError && quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 ? parseCheckoutConflictTotals(quoteQuery.error.details) : null}
             onRetry={retryQuote}
             loyaltyLabels={isAuthenticated ? { applied: loyaltyT("tender"), due: loyaltyT("due") } : undefined}
             loyaltyCard={isAuthenticated ? <CheckoutLoyalty

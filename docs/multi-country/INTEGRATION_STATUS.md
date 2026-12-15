@@ -8,6 +8,18 @@ Final QA correction: an unapplied invalid coupon is now informational because Ca
 
 GET `/checkout/payment-methods` advertised card, Apple Pay, bank transfer, TAP, Tabby and Tamara. Tabby and Tamara supplied the same BNPL availability, range and installment shape; the discovery response's installment amount was null. Checkout Quote supplied installment amounts. Bank transfer remains excluded from the storefront. Provider availability, eligibility and financial totals remain backend owned. A live Tamara hosted return URL and order completion still need authorized QA; the frontend accepts only HTTPS Tamara-domain hosted handoffs plus the existing TAP and Tabby hosts.
 
+## Final QA handover, 2026-12-15
+
+| Area | Status | Evidence / remaining work |
+| --- | --- | --- |
+| Multi-country frontend | IMPLEMENTED | Country-aware routes, Cart identity, Checkout context and safeguards remain intact; 16 focused country/guest-cart tests passed. AE/KW delivery-city checkout is BLOCKED on backend location provisioning. |
+| RAF-779 | VERIFIED for QA | Inactive Affiliate coupon is removed from discount presentation; authoritative Cart totals and a quiet notice appear without manual retry. Recoverable Quote 409 with validated totals gets one fresh read independent of backend message language. Product owner accepted the Cart and Checkout recovery manually. |
+| RAF-780 | VERIFIED for QA | Place 409 with validated `errors.totals` displays the backend message, reconciles Quote and requires an explicit second customer action. The existing confirmed backend contract guarantees no order was created on Place HTTP 409; invalid/missing totals, transport and other ambiguous outcomes remain locked. Product owner accepted self-referral recovery manually. |
+| Payment discovery / Tamara | VERIFIED for QA | Backend-advertised methods and Tamara selection passed reported manual smoke; hosted handoff, Tabby and Guest verification have fixture regression coverage. Live Tamara payment completion and return remain DEFERRED to authorized deployed QA. |
+| Automated gate | VERIFIED | 273/273 affected Cart, coupon, Quote, Place, payment and result tests plus 16/16 country/guest-cart tests passed. TypeScript, changed-file ESLint, staged and unstaged `git diff --check`, and `next build --webpack` passed. Counts are separate runs. |
+
+Backend/deployed dependencies: retain the documented Place 409 no-order guarantee; provide eligible AE/KW delivery cities and real provider handoff outcomes for end-to-end verification. Exact Arabic self-referral upstream text was not captured, but the frontend presents the returned message without language matching. Deployed QA still needs authenticated and Guest affiliate rejection/reconfirmation, unavailable or changed coupon totals, country-specific Cart/Checkout, Tamara/Tabby return and payment reconciliation, and network/uncertain-order safeguards. No live order or payment was created in this handover.
+
 ## QA-12 personalization VAT
 
 Live Postman verification for AE product 51, variant 77, city 35, quantity one showed a VAT-exclusive public `personalization_fee` of AED 7.25. The cart added the same `personalization_total` to an AED 80.00 subtotal, giving a taxable amount of 87.25. At 5% VAT, tax was 4.36 and both total and amount due were 91.61, with no other charges or discounts. PDP and Quick Add therefore display AED 7.61 per unit. Laravel owns payable amounts.
