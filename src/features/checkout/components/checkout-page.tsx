@@ -152,7 +152,7 @@ export function CheckoutPage({
   const [shippingMethodId, setShippingMethodId] = useState<number | null>(null);
   const [usePoints, setUsePoints] = useState<0 | 1>(0);
   const [reviewQuote, setReviewQuote] = useState(false);
-  const [conflictFeedback, setConflictFeedback] = useState<"order-total-updated" | "self-referral" | null>(null);
+  const [conflictFeedback, setConflictFeedback] = useState<string | null>(null);
   const [preparingPlace, setPreparingPlace] = useState(false);
   const request: CheckoutQuoteRequest | null = destination
     ? {
@@ -351,7 +351,7 @@ export function CheckoutPage({
       // Every explicit attempt must revalidate the quote the customer reviewed.
       const fresh = await quoteQuery.refetch();
       if (!fresh.isSuccess || submittedInputsVersion !== quoteInputsVersionRef.current) return;
-      if (JSON.stringify(fresh.data) !== JSON.stringify(quote)) {
+      if (JSON.stringify({ ...fresh.data, recoveredConflict: undefined }) !== JSON.stringify({ ...quote, recoveredConflict: undefined })) {
         setReviewQuote(true);
         return;
       }
@@ -398,8 +398,8 @@ export function CheckoutPage({
       if (requestStarted && createdOrderNumber === null) {
         if (isDefinitivePrePlaceRejection(error)) {
           placeAttemptLockedRef.current = false;
-          if (error instanceof ApiError && (error.code === "order-total-updated" || error.code === "self-referral")) {
-            setConflictFeedback(error.code);
+          if (error instanceof ApiError && (error.code === "order-total-updated" || error.code === "self-referral" || error.code === "checkout-changed")) {
+            setConflictFeedback(error.code === "checkout-changed" ? error.message : error.code === "self-referral" ? copy.place.selfReferral : copy.summary.changed);
             setReviewQuote(true);
             removeCurrentCartQueries(queryClient);
             try { await quoteQuery.refetch(); } catch { /* Keep the quote unavailable for explicit retry. */ }
@@ -477,6 +477,7 @@ export function CheckoutPage({
               copy={copy.payment}
               step={isAuthenticated ? "3" : "4"}
               selectedCode={paymentReady ? selectedPaymentCode : null}
+              selectionInvalid={selectedPaymentDiscovery !== null && !paymentReady}
               onSelect={(code, available = true, label) => {
                 if (canSelectCheckoutPayment(code, true, available)) {
                   quoteInputsVersionRef.current++;
@@ -531,7 +532,7 @@ export function CheckoutPage({
             placeAction={
               <div>
                 {isAuthenticated && quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 ? <p id="checkout-loyalty-place-blocked" role="status" className="mb-3 type-body-sm text-gray-700">{loyaltyT("zeroDue")}</p> : null}
-                {reviewQuote ? <p role="status" className="mb-3 type-body-sm text-gray-700">{conflictFeedback === "self-referral" ? copy.place.selfReferral : conflictFeedback === "order-total-updated" ? copy.summary.changed : loyaltyT("reviewQuote")}</p> : null}
+                {reviewQuote ? <p role="status" className="mb-3 type-body-sm text-gray-700">{conflictFeedback ?? loyaltyT("reviewQuote")}</p> : null}
                 {placeMutation.error instanceof ApiError && placeMutation.error.code === "checkout-email-required" ? (
                   <p role="alert" className="mb-3 type-body-sm text-destructive">{copy.place.emailRequired}</p>
                 ) : null}
@@ -571,17 +572,12 @@ export function CheckoutPage({
                     {uncertainPlaceError ? copy.place.outcomeUnknown : copy.place.error}
                   </p>
                 ) : null}
-                <p id="checkout-submitted-payment" className="mb-3 type-body-sm text-gray-600">
-                  {copy.payment.submissionNotice.replace("{method}", paymentReady ? selectedPaymentDiscovery?.label ?? copy.payment.selectionUnavailable : copy.payment.selectionUnavailable)}
-                </p>
-                {!paymentReady ? (
-                  <div className="mb-3">
-                    <p role="alert" className="type-body-sm text-destructive">{copy.payment.selectionUnavailable}</p>
-                  </div>
-                ) : null}
+                {paymentReady ? <p id="checkout-submitted-payment" className="mb-3 type-body-sm text-gray-600">
+                  {copy.payment.submissionNotice.replace("{method}", selectedPaymentDiscovery?.label ?? copy.payment.selectionUnavailable)}
+                </p> : null}
                 <Button
                   size="lg"
-                  aria-describedby={quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 && isAuthenticated ? "checkout-submitted-payment checkout-loyalty-place-blocked" : "checkout-submitted-payment"}
+                  aria-describedby={[paymentReady ? "checkout-submitted-payment" : null, quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 && isAuthenticated ? "checkout-loyalty-place-blocked" : null].filter(Boolean).join(" ") || undefined}
                   className="w-full"
                   disabled={!placeReady}
                   loading={preparingPlace || placeMutation.isPending}

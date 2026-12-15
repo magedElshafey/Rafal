@@ -157,6 +157,17 @@ test("applied Affiliate displays code, percentage and amount; both same-case and
   for (const code of ["rafaltesta26", "OTHER"]) { h.slots[0] = code; h.find(h.render(), n => n.type === "form").props.onSubmit({ preventDefault() {} }); }
   assert.equal(h.events.length, 0); assert.equal(h.slots[1].message, h.copy.oneCode);
 });
+test("invalid Affiliate coupon shows a quiet updated-total notice without retry or discount", () => {
+  const h = uiHarness({ code: "ALI50", applied: false, reason: "Coupon not found." });
+  const tree = h.render();
+  const html = renderToStaticMarkup(tree);
+  assert.ok(html.includes(h.copy.invalidated));
+  assert.ok(html.includes('role="status"'));
+  assert.equal(html.includes(h.copy.applied), false);
+  assert.equal(h.find(tree, n => n.props?.children === h.copy.refresh), undefined);
+  assert.ok(h.find(tree, n => n.type === "form"));
+  assert.deepEqual(h.events, []);
+});
 test("double submit sends one POST; uncertain mutation reconciles and remains locked even if GET succeeds", async () => {
   for (const readFails of [true, false]) {
     const h = uiHarness(null, { ok: false, error: { code: "service-unavailable" } }, readFails);

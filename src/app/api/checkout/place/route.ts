@@ -1,6 +1,5 @@
 import { hasLocale } from "next-intl";
 import { parseCheckoutConflictTotals, type CheckoutConflictTotals } from "@/features/checkout/api/parse-checkout-conflict-totals";
-import { checkoutConflictKind } from "@/features/checkout/api/checkout-conflict-kind";
 
 import { parseCheckoutUnavailableLines } from "@/features/checkout/api/parse-checkout-dto";
 import {
@@ -22,9 +21,10 @@ function errorResponse(
   status: number,
   unavailableLines?: readonly CheckoutUnavailableLine[],
   totals?: CheckoutConflictTotals | null,
+  message?: string,
 ) {
   return Response.json(
-    { code, ...(unavailableLines ? { unavailableLines } : {}), ...(totals ? { totals } : {}) },
+    { code, ...(unavailableLines ? { unavailableLines } : {}), ...(totals ? { totals } : {}), ...(message ? { message } : {}) },
     { status, headers: PRIVATE_NO_STORE_HEADERS },
   );
 }
@@ -108,8 +108,11 @@ export async function POST(request: Request) {
         const details = error.details;
         const totals = details && typeof details === "object" && "totals" in details
           ? parseCheckoutConflictTotals(details.totals) : null;
-        const kind = checkoutConflictKind(error.status, error.message);
-        return errorResponse(kind && totals ? kind : "checkout-conflict-uncertain", 409, undefined, totals);
+        // The confirmed Place 409 contract guarantees no order was created.
+        // Require validated financial details before allowing review and reconfirmation.
+        return totals
+          ? errorResponse("checkout-changed", 409, undefined, totals, error.message)
+          : errorResponse("checkout-conflict-uncertain", 409);
       }
       if (error.status === 422) return errorResponse("checkout-rejected", 422);
     }

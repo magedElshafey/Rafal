@@ -148,6 +148,8 @@ export type CheckoutUnavailableLine = Readonly<{
 }>;
 
 export type CheckoutQuote = Readonly<{
+  /** Client-only marker after one bounded recovery read; not a Laravel field. */
+  recoveredConflict?: true;
   totals: CheckoutQuoteTotals;
   shippingOptions: readonly CheckoutShippingOption[];
   fulfillable: boolean;

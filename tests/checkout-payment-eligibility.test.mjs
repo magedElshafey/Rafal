@@ -75,7 +75,7 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
             catch (caught) { error = caught; }
           } else if (failure.code) {
             const { ApiError } = load("src/lib/api/api-error");
-            error = new ApiError({ ...failure, message: "Synthetic private diagnostic" });
+            error = new ApiError({ ...failure, message: failure.message ?? "Synthetic private diagnostic" });
           } else {
             error = new Error("Synthetic private diagnostic");
           }
@@ -210,10 +210,10 @@ for (const guest of [false, true]) {
   });
 }
 
-for (const code of ["order-total-updated", "self-referral"]) {
+for (const code of ["order-total-updated", "self-referral", "checkout-changed"]) {
   test(`${code} refreshes the authoritative quote and requires a new customer click`, async () => {
     const evidence = JSON.parse(read("tests/fixtures/checkout-affiliate-conflicts.json"));
-    const h = harness({ discovery: ready(["card"]), failure: { status: 409, code, details: evidence.after } });
+    const h = harness({ discovery: ready(["card"]), failure: { status: 409, code, details: evidence.after, message: code === "checkout-changed" ? "رسالة تضارب من الخادم" : undefined } });
     h.quote.totals.affiliateDiscount = evidence.before.affiliate_discount;
     let reads = 0;
     h.setRefresh(async () => {
@@ -227,7 +227,7 @@ for (const code of ["order-total-updated", "self-referral"]) {
     assert.equal(h.quote.totals.affiliateDiscount, "0.00");
     assert.equal(h.effects.cleanup, 1); // Cached Cart is dropped; no coupon DELETE is sent.
     const view = h.snapshot();
-    assert.ok(renderToStaticMarkup(view.actions).includes(code === "self-referral" ? h.copy.place.selfReferral : h.copy.summary.changed));
+    assert.ok(renderToStaticMarkup(view.actions).includes(code === "checkout-changed" ? "رسالة تضارب من الخادم" : code === "self-referral" ? h.copy.place.selfReferral : h.copy.summary.changed));
     assert.equal(view.button.props.disabled, false);
     await view.button.props.onClick(); await tick();
     assert.equal(h.calls.length, 2); // Explicit second click only.
@@ -516,8 +516,8 @@ for (const [name, discovery] of cases) {
     const h = harness({ discovery: discovery() });
     const offered = name === "card discovered";
     assert.equal(h.button.props.disabled, !offered);
-    assert.equal(h.button.props["aria-describedby"], "checkout-submitted-payment");
-    assert.ok(renderToStaticMarkup(h.actions).includes(h.copy.payment.submissionNotice.replace("{method}", offered ? "card" : h.copy.payment.selectionUnavailable)));
+    assert.equal(h.button.props["aria-describedby"], offered ? "checkout-submitted-payment" : undefined);
+    assert.equal(renderToStaticMarkup(h.actions).includes(h.copy.payment.submissionNotice.replace("{method}", "card")), offered);
     h.button.props.onClick();
     await tick();
     assert.equal(h.calls.length, offered ? 1 : 0);
@@ -535,12 +535,12 @@ for (const [name, discovery] of cases) {
 }
 
 for (const locale of ["ar", "en"]) {
-  test(`${locale} identifies the submitted method even on discovery failure and explains a blocked selection`, async () => {
+  test(`${locale} keeps payment incomplete without a premature summary error on discovery failure`, async () => {
     const h = harness({ locale, discovery: Promise.resolve({ kind: "unavailable" }), selected: "apple_pay" });
     const html = renderToStaticMarkup(h.actions);
-    assert.ok(html.includes(h.copy.payment.submissionNotice.replace("{method}", h.copy.payment.selectionUnavailable)));
-    assert.ok(html.includes(h.copy.payment.selectionUnavailable));
-    assert.match(html, /role="alert"/);
+    assert.equal(html.includes(h.copy.payment.submissionNotice.replace("{method}", h.copy.payment.selectionUnavailable)), false);
+    assert.equal(html.includes(h.copy.payment.selectionUnavailable), false);
+    assert.equal(h.button.props.disabled, true);
     h.button.props.onClick(); await tick();
     assert.equal(h.calls.length, 0);
   });

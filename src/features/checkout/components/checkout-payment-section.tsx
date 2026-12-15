@@ -29,6 +29,7 @@ type Props = {
   copy: CheckoutPaymentCopy;
   step: string;
   selectedCode: CheckoutPaymentCode | null;
+  selectionInvalid?: boolean;
   onSelect: (code: CheckoutPaymentCode, bnplAvailable?: boolean, label?: string) => void;
 };
 
@@ -46,7 +47,7 @@ export function CheckoutPaymentLoading({ copy, step }: Pick<Props, "copy" | "ste
   );
 }
 
-export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, onSelect }: Props & { discovery: CheckoutPaymentDiscovery }) {
+export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, selectionInvalid = false, onSelect }: Props & { discovery: CheckoutPaymentDiscovery }) {
   const locale = useLocale();
   const id = useId();
   const methods = discovery.kind === "ready"
@@ -62,6 +63,7 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, on
       ) : (
         <fieldset aria-describedby={`${id}-notice`}>
           <legend className="sr-only">{copy.title}</legend>
+          {selectionInvalid ? <p role="alert" className="mb-3 type-body-sm text-destructive">{copy.selectionUnavailable}</p> : null}
           <div className="grid gap-3">
             {methods.map((method) => {
               const code = method.code;

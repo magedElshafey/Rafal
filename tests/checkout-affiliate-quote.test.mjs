@@ -158,6 +158,26 @@ test("confirmed inactive-Affiliate Quote conflict preserves safe updated totals 
   assert.ok(html.includes(copy("en").changed));
   assert.ok(html.includes("144.90"));
 });
+test("recoverable Quote 409 makes one fresh read, shows the updated total, and never loops", async () => {
+  const evidence = JSON.parse(readFileSync("tests/fixtures/checkout-affiliate-conflicts.json", "utf8"));
+  const updated = map(fixture(false));
+  updated.totals.total = evidence.after.total;
+  updated.totals.amountDue = evidence.after.amount_due;
+  const responses = [Response.json({ code: "order-total-updated", totals: evidence.after }, { status: 409 }), Response.json(updated)];
+  let calls = 0;
+  const load = loader({}, { fetch: async () => { calls++; return responses.shift(); } });
+  const options = load("src/features/checkout/api/checkout-query").checkoutQuoteQueryOptions("en-SA", request);
+  const quote = await options.queryFn({ signal: new AbortController().signal });
+  assert.equal(calls, 2);
+  assert.equal(quote.totals.total, "144.90");
+  assert.equal(quote.coupon, null);
+  assert.equal(quote.recoveredConflict, true);
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: copy("en"), hasDestination: true, isLoading: false, items: [], locale: "en", quote }));
+  assert.ok(html.includes(copy("en").changed));
+  responses.push(Response.json({ code: "order-total-updated", totals: evidence.after }, { status: 409 }), Response.json({ code: "checkout-changed" }, { status: 409 }));
+  await assert.rejects(options.queryFn({ signal: new AbortController().signal }));
+  assert.equal(calls, 4); // A second conflict is surfaced, never retried again.
+});
 test("returning from Cart/coupon changes refetches; conflict rejects stale data and explicit retry preserves request", async () => {
   const replies = []; const calls = [];
   const load = loader({}, { fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return replies.shift(); } });

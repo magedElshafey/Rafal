@@ -412,7 +412,7 @@
       "removing": "Removing coupon",
       "available": "Available coupons",
       "invalid": "This coupon is invalid or not available for this cart.",
-      "invalidated": "This discount is no longer available. Review the updated totals or apply another code.",
+      "invalidated": "This discount is no longer available. Your total has been updated.",
       "serviceError": "Coupons are temporarily unavailable. Please try again.",
       "discoveryError": "Available coupons could not be loaded right now.",
       "sessionExpired": "Your session has expired. Sign in again to use coupons.",

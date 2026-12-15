@@ -143,6 +143,19 @@ test("loading, failure and empty states remain local and explicit", () => {
   assert.doesNotMatch(html, /type="radio"/);
 });
 
+test("payment selection feedback appears only for an unavailable prior selection", () => {
+  const base = { ...props("en"), selectedCode: null };
+  const ready = { kind: "ready", methods: [{ code: "card", label: "Card", icon: "card" }] };
+  const initial = renderToStaticMarkup(React.createElement(CheckoutPaymentSection, { ...base, discovery: ready }));
+  assert.equal(initial.includes(copy("en").selectionUnavailable), false);
+  const stale = renderToStaticMarkup(React.createElement(CheckoutPaymentSection, { ...base, discovery: ready, selectionInvalid: true }));
+  assert.equal(stale.split(copy("en").selectionUnavailable).length - 1, 1);
+  assert.match(stale, /role="alert"/);
+  const failed = renderToStaticMarkup(React.createElement(CheckoutPaymentSection, { ...base, discovery: { kind: "unavailable" }, selectionInvalid: true }));
+  assert.ok(failed.includes(copy("en").unavailable));
+  assert.equal(failed.includes(copy("en").selectionUnavailable), false);
+});
+
 test("current server identity is used afresh for Guest and authenticated discovery without serializing credentials", async () => {
   const server = harness();
   const { readCurrentCheckoutPaymentMethods } = server.load("src/features/checkout/server/checkout-boundary");

@@ -316,9 +316,8 @@ export function CartCoupon({
         </div>
       ) : null}
       {coupon && !coupon.applied ? (
-        <div role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 type-body-sm text-destructive">
+        <div role="status" className="mt-3 rounded-md border border-gray-200 bg-gray-50 p-3 type-body-sm text-gray-600">
           <p>{copy.invalidated}</p>
-          <Button type="button" variant="ghost" size="sm" onClick={() => window.location.reload()}>{copy.refresh}</Button>
         </div>
       ) : null}
 

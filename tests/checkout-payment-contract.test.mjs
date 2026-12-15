@@ -50,6 +50,15 @@ const { mapCheckoutPlaceResult: legacy } = h.load("src/features/checkout/api/che
 const { parseCheckoutPaymentMethodsResponse: methods } = h.load("src/features/checkout/api/parse-checkout-payment-methods-dto");
 const outcome = (payload) => normalize(parse(payload));
 
+test("conflict classifier uses only confirmed upstream messages and HTTP 409", () => {
+  const classify = h.load("src/features/checkout/api/checkout-conflict-kind").checkoutConflictKind;
+  assert.equal(classify(409, "You cannot use your own code."), "self-referral");
+  assert.equal(classify(409, "Order total was updated, please review."), "order-total-updated");
+  assert.equal(classify(422, "You cannot use your own code."), null);
+  assert.equal(classify(409, "لا يمكنك استخدام كودك الخاص"), null); // UI copy is not captured upstream evidence.
+  assert.equal(classify(409, "Another conflict"), null);
+});
+
 const hostedFixture = () => JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-place-hosted.json"), "utf8"));
 
 test("supplied Tabby order structure uses existing hosted mapping, preserving money and pending state", () => {
@@ -115,7 +124,7 @@ test("known missing-email rejection survives the private boundary without leakin
     assert.equal(server.state.deleted, 0);
   }
 });
-test("confirmed self-referral Place conflict preserves public totals and establishes a rejected attempt", async () => {
+test("Place 409 with valid totals carries backend feedback and permits review without affiliate classification", async () => {
   const evidence = JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-affiliate-conflicts.json"), "utf8"));
   const server = harness();
   server.state.identity = { kind: "authenticated", bearerToken: "synthetic-account" };
@@ -123,16 +132,43 @@ test("confirmed self-referral Place conflict preserves public totals and establi
   server.state.error = new ApiError({ status: 409, message: evidence.selfReferral.message, details: { totals: { ...evidence.after, affiliate_commission_base: "PRIVATE" } } });
   const response = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
   const body = await response.json();
-  assert.equal(body.code, "self-referral");
+  assert.equal(body.code, "checkout-changed");
+  assert.equal(body.message, evidence.selfReferral.message);
   assert.equal(body.totals.affiliate_discount, "0.00");
   assert.equal(body.totals.total, "144.90");
   assert.equal(JSON.stringify(body).includes("PRIVATE"), false);
   assert.equal(server.state.deleted, 0);
   const { isDefinitivePrePlaceRejection } = server.load("src/features/checkout/utils/checkout-place-attempt");
   assert.equal(isDefinitivePrePlaceRejection(new ApiError({ status: 409, code: body.code, message: "safe", details: body.totals })), true);
-  server.state.error = new ApiError({ status: 409, message: "Unrelated conflict", details: { totals: evidence.after } });
-  const unknown = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
-  assert.equal((await unknown.json()).code, "checkout-conflict-uncertain");
+  assert.equal(isDefinitivePrePlaceRejection(new ApiError({ status: 409, code: body.code, message: "safe", details: [] })), false);
+  server.state.error = new ApiError({ status: 409, message: "رسالة تضارب من الخادم", details: { totals: evidence.after } });
+  const localized = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
+  assert.equal((await localized.json()).message, "رسالة تضارب من الخادم");
+  server.state.error = new ApiError({ status: 409, message: "Unrelated conflict", details: { totals: { total: "invalid" } } });
+  const uncertain = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("card"));
+  assert.deepEqual(await uncertain.json(), { code: "checkout-conflict-uncertain" });
+});
+
+test("browser Place boundary retains localized private conflict message in ApiError", async () => {
+  const { ApiError } = h.load("src/lib/api/api-error");
+  const filename = path.join(root, "src/features/checkout/api/checkout-place-mutation.ts");
+  const loadedModule = { exports: {} };
+  const source = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
+  } }).outputText;
+  vm.runInNewContext(source, {
+    module: loadedModule, exports: loadedModule.exports, Response, URLSearchParams,
+    fetch: async () => Response.json({ code: "checkout-changed", message: "رسالة تضارب من الخادم", totals: fixture("methods").data }, { status: 409 }),
+    require: (name) => name === "@/features/checkout/api/parse-checkout-conflict-totals"
+      ? { parseCheckoutConflictTotals: () => ({ total: "144.90" }) }
+      : name === "@/lib/api/api-error" ? { ApiError } : {},
+  }, { filename });
+  await assert.rejects(loadedModule.exports.placeCheckoutFromBrowser("ar-SA", {}), error => {
+    assert.equal(error.status, 409);
+    assert.equal(error.code, "checkout-changed");
+    assert.equal(error.message, "رسالة تضارب من الخادم");
+    return true;
+  });
 });
 
 for (const method of ["apple_pay", "tap", "tabby"]) {

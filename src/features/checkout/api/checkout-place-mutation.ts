@@ -11,6 +11,7 @@ import { parseCheckoutPlaceResult } from "@/features/checkout/api/parse-checkout
 
 type PlaceErrorBody = {
   code?: unknown;
+  message?: unknown;
   unavailableLines?: unknown;
   totals?: unknown;
 };
@@ -66,7 +67,7 @@ export async function placeCheckoutFromBrowser(
       status: response.status,
       code: typeof body.code === "string" ? body.code : undefined,
       details: parseCheckoutConflictTotals(body.totals) ?? unavailableLines,
-      message: "Checkout Place request failed.",
+      message: typeof body.message === "string" ? body.message : "Checkout Place request failed.",
     });
   }
 

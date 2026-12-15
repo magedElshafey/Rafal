@@ -99,11 +99,12 @@ function harness(env = "development", scenario = "paid", changePayload = () => {
   return { load, logs, state, run, runVerify };
 }
 
-test("real HTTP 409 preserves safe totals without promising no order; 422 remains distinct", async () => {
+test("real HTTP 409 preserves the backend message and safe totals for explicit review; 422 remains distinct", async () => {
   const conflict = harness("test", "conflict");
   const result = await conflict.run();
   assert.equal(result.status, 409);
-  assert.equal(result.body.code, "checkout-conflict-uncertain");
+  assert.equal(result.body.code, "checkout-changed");
+  assert.equal(result.body.message, JSON.parse(readFileSync(path.join(root, "src/docs/reference/loyalty/fixtures/quote-place-409-selected-fields.json"), "utf8")).message);
   assert.equal(result.body.totals.amount_due, "2088.00");
   assert.ok(!JSON.stringify(result.body).includes(secret));
   assert.equal(conflict.state.calls, 1);

@@ -17,7 +17,7 @@ export function checkoutQuoteQueryKey(
   return [...checkoutQuoteQueryKeyRoot, locale, request] as const;
 }
 
-async function fetchCheckoutQuote(
+async function fetchCheckoutQuoteOnce(
   locale: Locale,
   request: CheckoutQuoteRequest,
   signal: AbortSignal,
@@ -54,6 +54,18 @@ async function fetchCheckoutQuote(
   }
 
   return response.json() as Promise<CheckoutQuote>;
+}
+
+async function fetchCheckoutQuote(locale: Locale, request: CheckoutQuoteRequest, signal: AbortSignal): Promise<CheckoutQuote> {
+  try {
+    return await fetchCheckoutQuoteOnce(locale, request, signal);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409 || error.code !== "order-total-updated" || !error.details) throw error;
+    // This confirmed conflict removes the stale coupon upstream. Read once more
+    // for a complete authoritative Quote; never replay Place or loop on errors.
+    const quote = await fetchCheckoutQuoteOnce(locale, request, signal);
+    return { ...quote, recoveredConflict: true };
+  }
 }
 
 export function checkoutQuoteQueryOptions(

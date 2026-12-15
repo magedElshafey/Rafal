@@ -222,6 +222,7 @@ export function CheckoutSummary({
         </div>
       ) : (
         <>
+          {quote.recoveredConflict ? <p role="status" className="mt-4 type-body-sm text-gray-700">{copy.changed}</p> : null}
           <dl className="mt-5 space-y-4 border-t border-gray-200 pt-5 type-body text-gray-600">
             <SummaryRow
               label={copy.subtotal}
