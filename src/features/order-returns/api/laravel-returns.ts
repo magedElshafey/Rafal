@@ -70,8 +70,8 @@ export type CustomerReturn = {
   refund?: {
     amount: string;
     currency: string;
-    method: Label;
-    refunded_at: string;
+    method?: Label | null;
+    refunded_at?: string | null;
   } | null;
 };
 export function isCustomerReturn(value: unknown): value is CustomerReturn {

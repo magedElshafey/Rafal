@@ -455,6 +455,7 @@
     "steps": { "0": "Submitted", "1": "Review", "2": "Received", "3": "Refund" },
     "progress": "Return progress", "complete": "Completed", "notReached": "Not completed", "processing": "Your refund is being processed.",
     "requested": "Requested: {count}", "approved": "Approved: {count}", "rejected": "Rejected: {count}", "refundedUnits": "Refunded units: {count}",
+    "recordedRefundAmount": "Recorded refund amount: {amount}", "refundMethodUnavailable": "Refund method unavailable", "refundDateUnavailable": "Settlement date unavailable",
     "returnedLine": "Refunded {count} of {total}", "refundedTotal": "Total refunded", "instructions": "Return instructions",
     "receipt": "Received: {sellable} sellable, {damaged} damaged, {nonmatching} nonmatching. Missing: {missing}.",
     "excluded": "Excluded: {count} — {reason}", "exclusions": { "used": "Used product", "customer_damage": "Customer damage", "nonmatching": "Product does not match", "other": "Other reason" },

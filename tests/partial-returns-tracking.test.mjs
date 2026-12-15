@@ -130,4 +130,29 @@ test("C6 preserves explicit country authorization in the existing transport gate
     assert.equal(new Headers(request.headers).get("X-Country"), locale.slice(3));
   }
 });
+test("Laravel history preserves zero amounts and safely presents incomplete settlement in both languages", () => {
+  const {createElement} = require("react");
+  const {renderToStaticMarkup} = require("react-dom/server");
+  for (const lang of ["ar","en"]) {
+    const messages=JSON.parse(readFileSync(path.join(root,"src/messages",lang,"account.json"),"utf8")).returnTracking;
+    const locale=lang+"-SA";
+    const load=sourceLoader({
+      "next-intl":{useLocale:()=>locale,useTranslations:()=> (key,params)=>String(messages[key]??key).replace("{amount}",params?.amount??"")},
+      "@/i18n/navigation":{useRouter:()=>({})}, "@/components/ui/rafal-modal":{ConfirmDialog:()=>null},
+      "../server/partial-return-actions":{}, "@/components/ui/button":{Button:"button"}
+    });
+    const {ReturnHistoryView}=load("src/features/order-returns/components/return-history-view");
+    const {formatOrderMoney,formatOrderDate}=load("src/features/orders/utils/order-formatters");
+    const render=(method,refunded_at)=>renderToStaticMarkup(createElement(ReturnHistoryView,{initial:[{id:6,reference:"R6",order_number:"ORD",status:{value:"refunded",label:"Historical status"},refund:{amount:"0.00",currency:"SAR",method,refunded_at}}],order:"ORD",guest:true}));
+    for(const stamp of [null,undefined,"","invalid"]){
+      const html=render(null,stamp);
+      assert.ok(html.includes(messages.recordedRefundAmount.replace("{amount}",formatOrderMoney(locale,"0.00","SAR"))));
+      assert.ok(html.includes(messages.refundMethodUnavailable) && html.includes(messages.refundDateUnavailable));
+      assert.match(html,/Historical status/);assert.doesNotMatch(html,/1970|Invalid Date/);
+    }
+    const date="2026-10-27T21:30:49+03:00";
+    const html=render({value:"card",label:"Card"},date);
+    assert.ok(html.includes(formatOrderDate(locale,date)) && html.includes("Card"));
+  }
+});
 

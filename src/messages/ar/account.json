@@ -455,6 +455,7 @@
     "steps": { "0": "تم الإرسال", "1": "المراجعة", "2": "استلام المنتجات", "3": "الاسترداد" },
     "progress": "مراحل الإرجاع", "complete": "مكتمل", "notReached": "غير مكتمل", "processing": "جارٍ معالجة الاسترداد.",
     "requested": "مطلوب: {count}", "approved": "مقبول: {count}", "rejected": "مرفوض: {count}", "refundedUnits": "القطع المستردة: {count}",
+    "recordedRefundAmount": "مبلغ الاسترداد المسجل: {amount}", "refundMethodUnavailable": "طريقة الاسترداد غير متاحة", "refundDateUnavailable": "تاريخ التسوية غير متاح",
     "returnedLine": "تم إرجاع {count} من {total}", "refundedTotal": "المبلغ المسترد", "instructions": "تعليمات الإرجاع",
     "receipt": "المستلم: {sellable} سليم، {damaged} تالف، {nonmatching} غير مطابق. غير المستلم: {missing}.",
     "excluded": "مستبعد: {count} — {reason}", "exclusions": { "used": "منتج مستخدم", "customer_damage": "تلف بسبب العميل", "nonmatching": "منتج غير مطابق", "other": "سبب آخر" },

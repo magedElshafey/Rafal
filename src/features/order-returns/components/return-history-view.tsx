@@ -1,6 +1,9 @@
 "use client";
 import Image from "next/image";
-import { formatOrderMoney } from "@/features/orders/utils/order-formatters";
+import {
+  formatOrderDate,
+  formatOrderMoney,
+} from "@/features/orders/utils/order-formatters";
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -11,6 +14,30 @@ import {
   cancelCustomerReturn,
   loadCustomerHistory,
 } from "../server/partial-return-actions";
+
+function RefundDetails({
+  refund,
+}: {
+  refund: NonNullable<CustomerReturn["refund"]>;
+}) {
+  const t = useTranslations("Account.returnTracking"),
+    locale = useLocale();
+  const method = refund.method?.label?.trim();
+  const timestamp = refund.refunded_at?.trim();
+  const date =
+    timestamp && Number.isFinite(Date.parse(timestamp))
+      ? formatOrderDate(locale, timestamp)
+      : null;
+  return (
+    <p>
+      {t(method && date ? "refunded" : "recordedRefundAmount", {
+        amount: formatOrderMoney(locale, refund.amount, refund.currency),
+      })}{" "}
+      · {method || t("refundMethodUnavailable")} ·{" "}
+      {date || t("refundDateUnavailable")}
+    </p>
+  );
+}
 
 export function ReturnHistoryView({
   initial,
@@ -190,19 +217,7 @@ export function ReturnHistoryView({
             ].includes(r.status.value) && (
               <p>{t("estimate", { amount: r.estimated_amount })}</p>
             )}
-          {r.refund && (
-            <p>
-              {t("refunded", {
-                amount: formatOrderMoney(
-                  locale,
-                  r.refund.amount,
-                  r.refund.currency,
-                ),
-              })}{" "}
-              · {r.refund.method?.label} ·{" "}
-              {new Date(r.refund.refunded_at).toLocaleDateString(locale)}
-            </p>
-          )}
+          {r.refund && <RefundDetails refund={r.refund} />}
           {!guest &&
             r.can_cancel === true &&
             r.status.value === "requested" && (

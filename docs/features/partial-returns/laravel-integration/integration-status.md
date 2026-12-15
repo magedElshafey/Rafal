@@ -51,3 +51,15 @@ Storefront passed 86 focused tests. Dashboard passed 55. Both passed TypeScript,
 ## Remaining manual QA
 
 Frontend staging, browser and provider-sandbox QA is outstanding. Check normal and direct customer/staff/warehouse entry, cold receipts, guest read-only behavior, notification links, multi-warehouse pagination, returned versus cancelled orders, Arabic/English, RTL, desktop/mobile, keyboard/focus, screen-reader feedback and reduced motion. Exercise slow multipart transfer, offline/lost acknowledgement, expiry, concurrent tabs and authorized financial recovery. Record tested revisions, redacted evidence, environment and owner acceptance.
+
+## Bug Fixing Batch 01 · Independent QA
+
+Independent browser QA executed 46 of 227 cases (42 passed, four failed across three defects, 111 blocked, 70 untested). RF-10195-R1 advanced from requested through approved to received. Customer tracking reflected both changes in Arabic and English. Finance preview failed in that run and no settlement was performed.
+
+| Finding | Correction and evidence |
+|---|---|
+| PR-QA-01 | The owner confirmed that an empty exclusions array succeeds. Dashboard now reads `data.preview` inside the return detail, uses its string payment method and currency, and separates financial lines from receipt/exclusion items. The server's exceeded-cap flag blocks confirmation. Preview alone never records payment. |
+| PR-QA-02 | Storefront preserves the recorded zero, displays localized fallbacks for missing method/date and preserves backend status and tracker steps. Historical cases RF-10071-R1 and RF-10169-R1 need backend data review. The supplied response for RF-10071-R1 has refunded status, unreached received/refunded steps and null settlement method/date. |
+| PR-QA-03 | Order 195 returned `in_progress` without the documented `returns[]`. Authorized staff now have a country-scoped link filtered by the actual order number when compact history is absent or empty. Supplied compact records retain their detail links. Orders VAT percentage presentation is unchanged. |
+
+Local verification passed in both repositories (TypeScript and changed-file ESLint). Storefront passed 17 tracking tests including Arabic/English rendered historical records. Dashboard passed 15 Laravel workflow and 30 order-detail tests with mocked transport. Independent browser retesting of the deployed corrections is pending. No live refund or payment command was executed during this batch.
