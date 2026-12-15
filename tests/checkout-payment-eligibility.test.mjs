@@ -138,6 +138,7 @@ function harness({ discovery, selected = "card", locale = "en", fulfillable = tr
   };
   const render = () => { cursor = 0; refCursor = 0; return CheckoutPage(props); };
   let tree = render();
+  if (discovery?.codes?.some(code => code !== "bank_transfer")) find(tree, CheckoutPaymentRead).props.onSelectableDiscovery(discovery);
   if (selected === "card" && discovery?.codes?.includes("card")) find(tree, CheckoutPaymentRead).props.onSelect("card", true, "card");
   if (guest) find(tree, CheckoutBuyerSection).props.onCommit({ kind: "guest", name: "Test", email: "test@example.invalid", phone: "0501234567" });
   find(tree, CheckoutShippingSection).props.onSelect(1);
@@ -516,7 +517,9 @@ for (const [name, discovery] of cases) {
     const h = harness({ discovery: discovery() });
     const offered = name === "card discovered";
     assert.equal(h.button.props.disabled, !offered);
-    assert.equal(h.button.props["aria-describedby"], offered ? "checkout-submitted-payment" : undefined);
+    const needsChoice = name === "Tap without card" || name === "unknown methods only";
+    assert.equal(h.button.props["aria-describedby"], offered ? "checkout-submitted-payment" : needsChoice ? "checkout-payment-hint" : undefined);
+    assert.equal(renderToStaticMarkup(h.actions).includes(h.copy.payment.chooseMethod), needsChoice);
     assert.equal(renderToStaticMarkup(h.actions).includes(h.copy.payment.submissionNotice.replace("{method}", "card")), offered);
     h.button.props.onClick();
     await tick();

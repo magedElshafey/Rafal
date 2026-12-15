@@ -147,6 +147,7 @@ export function CheckoutPage({
     { kind: "unknown" } | { kind: "created"; orderNumber: string } | null
   >(null);
   // Only additional methods depend on the discovery snapshot that offered them.
+  const [selectableDiscovery, setSelectableDiscovery] = useState<Promise<CheckoutPaymentDiscovery> | null>(null);
   const [selectedPaymentCode, setSelectedPaymentCode] = useState<CheckoutPaymentCode>(legacyCheckoutPaymentMethod);
   const [selectedPaymentDiscovery, setSelectedPaymentDiscovery] = useState<{ source: Promise<CheckoutPaymentDiscovery>; code: string; label: string; available: boolean } | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState<number | null>(null);
@@ -304,13 +305,12 @@ export function CheckoutPage({
   const uncertainPlaceError =
     placeMutation.isError &&
     !isDefinitivePrePlaceRejection(placeMutation.error);
-  const placeReady = Boolean(
+  const otherPlaceRequirementsMet = Boolean(
     !preparingPlace &&
     (!isAuthenticated || (usePoints === 0
       ? !quote?.totals.loyalty || (quote.totals.loyalty.pointsUsed === 0 && Number(quote.totals.loyalty.amountApplied) === 0)
       : !!quote?.totals.loyalty && Number(quote.totals.amountDue) > 0 && quote.totals.loyalty.disabledReason === null && quote.totals.loyalty.usable > 0 && quote.totals.loyalty.pointsUsed > 0)) &&
     !cityTransitionLocked &&
-      paymentReady &&
       placeRequest &&
       quote &&
       quote.location.inCoverage &&
@@ -325,6 +325,9 @@ export function CheckoutPage({
       !uncertainPlaceError &&
       !placeMutation.isPending,
   );
+
+  const placeReady = otherPlaceRequirementsMet && paymentReady;
+  const needsPaymentChoice = otherPlaceRequirementsMet && selectedPaymentDiscovery === null && selectableDiscovery === paymentDiscovery;
 
   const placeOrder = async () => {
     if (
@@ -474,6 +477,7 @@ export function CheckoutPage({
           <Suspense fallback={<CheckoutPaymentLoading copy={copy.payment} step={isAuthenticated ? "3" : "4"} />}>
             <CheckoutPaymentRead
               discovery={paymentDiscovery}
+              onSelectableDiscovery={setSelectableDiscovery}
               copy={copy.payment}
               step={isAuthenticated ? "3" : "4"}
               selectedCode={paymentReady ? selectedPaymentCode : null}
@@ -572,12 +576,13 @@ export function CheckoutPage({
                     {uncertainPlaceError ? copy.place.outcomeUnknown : copy.place.error}
                   </p>
                 ) : null}
+                {needsPaymentChoice && <p id="checkout-payment-hint" className="mb-3 type-body-sm text-gray-600">{copy.payment.chooseMethod}</p>}
                 {paymentReady ? <p id="checkout-submitted-payment" className="mb-3 type-body-sm text-gray-600">
                   {copy.payment.submissionNotice.replace("{method}", selectedPaymentDiscovery?.label ?? copy.payment.selectionUnavailable)}
                 </p> : null}
                 <Button
                   size="lg"
-                  aria-describedby={[paymentReady ? "checkout-submitted-payment" : null, quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 && isAuthenticated ? "checkout-loyalty-place-blocked" : null].filter(Boolean).join(" ") || undefined}
+                  aria-describedby={[needsPaymentChoice ? "checkout-payment-hint" : null, paymentReady ? "checkout-submitted-payment" : null, quote?.totals.amountDue != null && Number(quote.totals.amountDue) === 0 && isAuthenticated ? "checkout-loyalty-place-blocked" : null].filter(Boolean).join(" ") || undefined}
                   className="w-full"
                   disabled={!placeReady}
                   loading={preparingPlace || placeMutation.isPending}

@@ -121,6 +121,7 @@ export default async function CheckoutRoute() {
     payment: {
       title: t("payment.title"),
       notice: t(getStoreRoute(locale).country === "SA" ? "payment.notice" : "payment.internationalNotice"),
+      chooseMethod: t("payment.chooseMethod"),
       submissionNotice: t("payment.submissionNotice", { method: "{method}" }),
       selectionUnavailable: t(getStoreRoute(locale).country === "SA" ? "payment.selectionUnavailable" : "payment.internationalSelection"),
       loading: t("payment.loading"),

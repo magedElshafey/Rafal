@@ -113,6 +113,7 @@ export function useCartPageMutations({
   const failuresRef = useRef(0);
   const revisionRef = useRef(0);
   const dirtyRef = useRef(false);
+  const [quantityErrors, setQuantityErrors] = useState<ReadonlyMap<string, CartMutationError>>(new Map());
   const [projectionDirty, setProjectionDirty] = useState(false);
   const [pendingOperationCount, setPendingOperationCount] = useState(0);
   const [attemptedProjection, setAttemptedProjection] = useState("");
@@ -142,9 +143,10 @@ export function useCartPageMutations({
     setDirty(true);
     notify();
   }, [notify, setDirty]);
-  const reportFailure = useCallback((error: CartMutationError) => {
+  const reportFailure = useCallback((error: CartMutationError, lineId?: string) => {
     failuresRef.current += 1;
-    onErrorRef.current(error);
+    if (lineId !== undefined) setQuantityErrors(previous => new Map(previous).set(lineId, error));
+    else onErrorRef.current(error);
   }, []);
   const cancelProjection = useCallback(() => queryClient.cancelQueries({
     queryKey: currentCartQueryKey(locale, fulfillmentCityId), exact: true,
@@ -286,6 +288,15 @@ export function useCartPageMutations({
     }
   }, [fulfillmentCityId, locale, queryClient, refreshProjection]);
 
+  const clearQuantityError = useCallback((lineId: string) => {
+    setQuantityErrors(previous => {
+      if (!previous.has(lineId)) return previous;
+      const next = new Map(previous);
+      next.delete(lineId);
+      return next;
+    });
+  }, []);
+
   const syncLine = useCallback(
     (lineId: string) => {
       const pending = quantitiesRef.current.get(lineId);
@@ -310,7 +321,7 @@ export function useCartPageMutations({
             });
             if (!result.ok) {
               succeeded = false;
-              reportFailure(result.error);
+              reportFailure(result.error, lineId);
               if (quantitiesRef.current.get(lineId)?.desired !== sentQuantity &&
                   quantitiesRef.current.has(lineId) && !clearPendingRef.current &&
                   !removedLineIdsRef.current.has(lineId)) {
@@ -333,6 +344,7 @@ export function useCartPageMutations({
             }
 
             if (latest.desired === sentQuantity) {
+              clearQuantityError(lineId);
               quantitiesRef.current.delete(lineId);
               applyCanonicalCart(result.cart);
               return succeeded;
@@ -341,7 +353,7 @@ export function useCartPageMutations({
             applyCanonicalCart(result.cart);
           } catch {
             succeeded = false;
-            reportFailure(serviceUnavailable);
+            reportFailure(serviceUnavailable, lineId);
             const latest = quantitiesRef.current.get(lineId);
             if (latest && latest.desired !== sentQuantity && !clearPendingRef.current &&
                 !removedLineIdsRef.current.has(lineId)) continue;
@@ -363,6 +375,7 @@ export function useCartPageMutations({
     [
       applyCanonicalCart,
       recoverAuthoritativeCart,
+      clearQuantityError,
       updateMutation,
       trackOperation,
       reportFailure,
@@ -402,6 +415,7 @@ export function useCartPageMutations({
         if (delta > 0 && variantQuantity > availability.available) return;
       }
 
+      clearQuantityError(lineId);
       // TanStack cancels/reverts synchronously before returning its completion promise.
       void cancelProjection();
       markDirty();
@@ -419,7 +433,7 @@ export function useCartPageMutations({
         overlayPendingIntent,
       );
       void syncLine(lineId);
-    }, [cancelProjection, cityTransitionLocked, fulfillmentCityId, locale, markDirty, maxQuantity, overlayPendingIntent, queryClient, syncLine],
+    }, [cancelProjection, cityTransitionLocked, clearQuantityError, fulfillmentCityId, locale, markDirty, maxQuantity, overlayPendingIntent, queryClient, syncLine],
   );
 
   const removeLine = useCallback(
@@ -545,6 +559,7 @@ export function useCartPageMutations({
   }, []);
 
   return {
+    quantityErrors,
     changeQuantity,
     clear,
     flushPendingMutations,

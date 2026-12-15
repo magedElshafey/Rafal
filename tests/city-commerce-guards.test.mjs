@@ -105,11 +105,11 @@ test("Checkout Place is guarded without coupling quote or destination to Browsin
   const serializer = source(
     "src/features/checkout/api/checkout-place-serializer.ts",
   );
-  const readiness = checkout.slice(checkout.indexOf("const placeReady = Boolean("), checkout.indexOf("const placeOrder = async"));
+  const readiness = checkout.slice(checkout.indexOf("const otherPlaceRequirementsMet = Boolean("), checkout.indexOf("const placeOrder = async"));
   assert.match(readiness, /!cityTransitionLocked &&/);
   assert.match(
     checkout,
-    /const placeOrder = async \(\) => \{[\s\S]*?cityTransitionLocked[\s\S]*?placeMutation\.mutateAsync\(placeRequest\)/,
+    /const placeOrder = async \(\) => \{[\s\S]*?cityTransitionLocked[\s\S]*?placeMutation\.mutateAsync\(\{ \.\.\.placeRequest, expectedTotal: fresh\.data\.totals\.total \}\)/,
   );
   assert.equal(quote.includes("useBrowsingCity"), false);
   assert.ok(serializer.includes("destination: input.destination"));

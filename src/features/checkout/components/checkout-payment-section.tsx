@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useId } from "react";
+import { use, useEffect, useId } from "react";
 import { useLocale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
 import { TabbyIcon, TamaraIcon, ApplePayIcon, BankIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
@@ -14,6 +14,7 @@ export type CheckoutPaymentCopy = {
   title: string;
   notice: string;
   submissionNotice: string;
+  chooseMethod: string;
   selectionUnavailable: string;
   loading: string;
   unavailable: string;
@@ -106,6 +107,15 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, se
   );
 }
 
-export function CheckoutPaymentRead({ discovery, ...props }: Props & { discovery: Promise<CheckoutPaymentDiscovery> }) {
-  return <CheckoutPaymentSection {...props} discovery={use(discovery)} />;
+export function CheckoutPaymentRead({ discovery, onSelectableDiscovery, ...props }: Props & {
+  discovery: Promise<CheckoutPaymentDiscovery>;
+  onSelectableDiscovery: (source: Promise<CheckoutPaymentDiscovery> | null) => void;
+}) {
+  const result = use(discovery);
+  useEffect(() => {
+    const selectable = result.kind === "ready" && result.methods.some(method =>
+      canSelectCheckoutPayment(method.code, true, method.bnpl === undefined || method.bnpl?.available === true));
+    onSelectableDiscovery(selectable ? discovery : null);
+  }, [discovery, result, onSelectableDiscovery]);
+  return <CheckoutPaymentSection {...props} discovery={result} />;
 }

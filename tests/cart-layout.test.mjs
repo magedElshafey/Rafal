@@ -30,7 +30,7 @@ function harness(overrides = {}) {
   const events = [], slots = [];
   let cursor = 0;
   const state = { cart, projectionReady: true, projectedCart: cart, fulfillmentCityId: 1, ...overrides };
-  const mutations = { projectionDirty: false, projectionPending: false,
+  const mutations = { quantityErrors: new Map(), projectionDirty: false, projectionPending: false,
     flushPendingMutations: async () => { events.push("flush"); return { ok: true }; },
     refreshProjection: async () => { events.push("refresh"); return state.cart; },
     canNavigate: () => true, ...overrides.mutations };
@@ -86,6 +86,15 @@ function nodes(tree) {
   return [tree, ...React.Children.toArray(tree.props.children).flatMap(nodes)];
 }
 const checkout = (tree) => nodes(tree).filter((node) => node.type === "button" && node.props.children === copy.checkout);
+
+test("quantity rejection is associated with the affected line only", () => {
+  const snapshot = structuredClone(cart);
+  snapshot.lines.push({ ...snapshot.lines[0], id: "2" });
+  const mutations = { quantityErrors: new Map([["2", { code: "validation-rejected", message: "Quantity unavailable" }]]) };
+  const tree = nodes(harness({ cart: snapshot, mutations }).render());
+  assert.deepEqual(tree.filter(node => node.type === "output").map(node => node.props["aria-describedby"]), [undefined, "quantity-error-2"]);
+  assert.equal(tree.filter(node => node.props.role === "alert" && node.props.id === "quantity-error-2").length, 1);
+});
 
 test("cart increase controls count all lines for the same variant", () => {
   const snapshot = structuredClone(cart);
@@ -159,7 +168,7 @@ test("Cart displays inclusive unit, line, subtotal and shipping while preserving
       const h = harness({ cart: snapshot });
       const values = nodes(h.render({ locale })).filter(node => node.type === "bdi").map(node => node.props.children);
       for (const amount of [230, 230 * quantity, quantity === 1 ? 171.35 : 0, quantity === 1 ? 52.35 : 180, quantity === 1 ? 401.35 : 1380]) {
-        assert.ok(values.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(amount)), `${locale}: ${amount}`);
+        assert.ok(values.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR", useGrouping: false }).format(amount)), `${locale}: ${amount}`);
       }
     }
     assert.equal(JSON.stringify(snapshot), before);
@@ -202,7 +211,7 @@ test("Affiliate summary displays one backend discount and authoritative VAT, gro
 test("stacking is scoped to mobile Cart and PDP and preserves main isolation", () => {
   // Structural guard only; real-browser hit-testing verifies painting and pointer targets.
   const layout = readFileSync(new URL("../src/app/[locale]/(storefront)/layout.tsx", import.meta.url), "utf8");
-  const mainClass = layout.match(/<main className="([^"]+)"/)[1];
+  const mainClass = layout.match(/<main\b[^>]*className="([^"]+)"/)[1];
   assert.ok(mainClass.split(" ").includes("isolate"));
   assert.deepEqual(mainClass.split(" ").filter((token) => token.includes("z-")), [
     "max-md:has-[[data-cart-page]]:z-10",

@@ -453,6 +453,7 @@ export function CartPage({
 
       <ul className="overflow-hidden rounded-lg border border-gray-200 bg-gray-0 divide-y divide-gray-200">
         {cart.lines.map((line) => {
+          const quantityError = mutations.quantityErrors.get(line.id);
           const attributes = getVariantAttributeEntries(line.variant.attributes);
           const variantQuantity = cart.lines.reduce(
             (total, candidate) => total + (candidate.variant.id === line.variant.id ? candidate.quantity : 0),
@@ -612,6 +613,7 @@ export function CartPage({
                     </button>
                     <output
                       aria-label={copy.quantity}
+                      aria-describedby={quantityError ? `quantity-error-${line.id}` : undefined}
                       aria-live="polite"
                       className="min-w-8 text-center type-body font-medium"
                     >
@@ -635,6 +637,9 @@ export function CartPage({
                   </div>
                 </div>
 
+                {quantityError && <p id={`quantity-error-${line.id}`} role="alert" className="col-span-full type-body-sm text-destructive">
+                  <span className="sr-only">{line.product.name}. </span>{errorMessage(quantityError, copy.errors)}
+                </p>}
                 <p
                   aria-live="polite"
                   className={cn(

@@ -36,7 +36,7 @@ export function OrderListItem({
           <h2 className="truncate type-body font-bold text-gray-1000">
             <bdi dir="ltr">{order.displayNumber}</bdi>
           </h2>
-          <p className="mt-1 type-caption text-gray-400">
+          <p className="mt-1 type-caption text-gray-600">
             <time dateTime={order.placedAt}>
               {formatOrderDate(locale, order.placedAt)}
             </time>

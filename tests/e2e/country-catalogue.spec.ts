@@ -158,3 +158,29 @@ test("dashboard sale and eligibility changes reach the rendered PDP", async ({ p
     await request.put(`${root}/country-sale-price`, { headers, data: { sale_price: null, sale_expires_at: null } });
   }
 });
+test("catalogue price drafts and history work at storefront breakpoints", async ({ page }) => {
+  for (const language of ["ar", "en"]) {
+    for (const width of [360, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/sa-${language}/products?min_price=0.001&sort=newest`);
+      await expect(page.locator("html")).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
+      const minimum = page.getByRole("textbox", { name: language === "ar" ? "من" : "From", exact: true });
+      if (width < 768) {
+        await page.getByRole("button", { name: language === "ar" ? "تصفية المنتجات" : "Filter products", exact: true }).click();
+        await minimum.fill("5");
+        await page.keyboard.press("Escape");
+        expect(new URL(page.url()).searchParams.get("min_price")).toBe("0.001");
+        await page.getByRole("button", { name: language === "ar" ? "تصفية المنتجات" : "Filter products", exact: true }).click();
+      }
+      await expect(minimum).toHaveValue("0.001");
+      await minimum.fill("1.230");
+      await minimum.press("Enter");
+      await expect(page).toHaveURL(/min_price=1\.230&sort=newest/);
+      await page.goBack();
+      await expect(page).toHaveURL(/min_price=0\.001&sort=newest/);
+      await page.goForward();
+      await expect(page).toHaveURL(/min_price=1\.230&sort=newest/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+});

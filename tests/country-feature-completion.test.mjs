@@ -13,7 +13,7 @@ function load(name, stubs = {}) {
   if (modules.has(file)) return modules.get(file).exports;
   const mod = { exports: {} }; modules.set(file, mod);
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, URL, Headers, process: { env: { RAFAL_MULTI_COUNTRY: "1" } }, AbortController, AbortSignal, setTimeout, clearTimeout,
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, URL, URLSearchParams, Headers, process: { env: { RAFAL_MULTI_COUNTRY: "1" } }, AbortController, AbortSignal, setTimeout, clearTimeout,
     require: id => id in stubs ? stubs[id] : id.startsWith("@/") ? load("src/" + id.slice(2)) : id.startsWith(".") ? load(path.resolve(path.dirname(file), id)) : require(id),
   });
   return mod.exports;
@@ -111,7 +111,7 @@ test("alternates use directory languages while preserving the current canonical"
 });
 
 test("catalogue price bounds are committed together without rounding KWD or dropping zero", () => {
-  const { parseCataloguePriceRange: parse, parseCatalogueListingSearchParams: parseUrl } = load("src/features/products/utils/catalogue-listing-search-params");
+  const { parseCataloguePriceRange: parse, parseCatalogueListingSearchParams: parseUrl, updateCatalogueListingSearchParams: update } = load("src/features/products/utils/catalogue-listing-search-params");
   for (const [min, max] of [["300", "100"], ["-1", ""], ["", "NaN"], ["1.2.3", "2"]]) {
     assert.equal(parse(min, max), null);
     const { filters } = parseUrl(new URLSearchParams({ min_price: min, max_price: max, on_discount: "true" }));
@@ -119,7 +119,14 @@ test("catalogue price bounds are committed together without rounding KWD or drop
     assert.equal(filters.maxPrice, undefined);
     assert.equal(filters.onDiscount, true);
   }
-  for (const [min, max, lower, upper] of [["0", "0", 0, 0], ["", "9.875", undefined, 9.875], ["0.001", "", 0.001, undefined]]) {
+  assert.equal(parse("9007199254740992.002", "9007199254740992.001"), null);
+  assert.equal(parse("", "Infinity"), null);
+  for (const [min, max, lower, upper] of [["0", "0", "0", "0"], ["", "9.875", undefined, "9.875"], ["0.001", "", "0.001", undefined], ["1.230", "1.23", "1.230", "1.23"]]) {
+    const context = new URLSearchParams("search=gift&sort=price_desc&on_discount=true&extra=1");
+    const applied = update(context, parse(min, max));
+    assert.equal(parseUrl(applied).filters.minPrice, lower);
+    assert.equal(parseUrl(applied).filters.maxPrice, upper);
+    assert.equal(update(applied, { minPrice: undefined, maxPrice: undefined }).toString(), context.toString());
     assert.equal(parse(min, max).minPrice, lower);
     assert.equal(parse(min, max).maxPrice, upper);
   }

@@ -53,6 +53,7 @@ export type CatalogueProductListingCopy = {
     invalidPriceRange: string;
     applyPrice: string;
     clearPrice: string;
+    resetFilters: string;
     maxPrice: string;
     minPrice: string;
     newArrival: string;
@@ -245,7 +246,6 @@ export function CatalogueProductListing({
   const navigate = useCallback(
     (
       update: CatalogueListingSearchUpdate,
-      history: "push" | "replace" = "push",
       resetPriceDraft = true,
     ) => {
       const current = new URLSearchParams(searchParams);
@@ -257,15 +257,14 @@ export function CatalogueProductListing({
         setPriceDraftResetRevision((revision) => revision + 1);
       }
       startNavigation(() => {
-        if (history === "replace") router.replace(href, { scroll: false });
-        else router.push(href, { scroll: false });
+        router.push(href, { scroll: false });
       });
     },
     [pathname, router, searchParams],
   );
   const commitPrice = useCallback(
     (updates: Pick<CatalogueProductFilters, "maxPrice" | "minPrice">) =>
-      navigate(updates, "replace", false),
+      navigate(updates, false),
     [navigate],
   );
 
@@ -353,16 +352,23 @@ export function CatalogueProductListing({
             onChange={(value) => navigate({ sort: value })}
           />
         </div>
-        {invalidUrlRange && <p role="status" className="mb-3 type-body text-destructive md:hidden">{copy.filters.invalidPriceRange}</p>}
+        {invalidUrlRange && <div className="mb-3">
+          <p role="status" className="type-body text-destructive">{copy.filters.invalidPriceRange}</p>
+          <Button variant="outline" onClick={() => navigate({ minPrice: undefined, maxPrice: undefined })}>{copy.filters.clearPrice}</Button>
+        </div>}
         {isNavigationPending ? (
           <div aria-busy="true" aria-label={copy.loading}>
             <ProductGridSkeleton className="md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />
           </div>
         ) : products.length === 0 ? (
-          <EmptyState
-            title={copy.emptyTitle}
-            description={copy.emptyDescription}
-          />
+          <div className="grid justify-items-center gap-3">
+            <EmptyState className="w-full" title={copy.emptyTitle} description={copy.emptyDescription} />
+            {(invalidUrlRange || filters.minPrice || filters.maxPrice || filters.subcategory || filters.onDiscount || filters.personalizable || filters.newArrival) &&
+              <Button variant="outline" onClick={() => navigate({
+                minPrice: undefined, maxPrice: undefined, subcategory: undefined,
+                onDiscount: false, personalizable: false, newArrival: false,
+              })}>{copy.filters.resetFilters}</Button>}
+          </div>
         ) : (
           <ProductGrid
             className="md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 [&_.product-card_h3]:line-clamp-2 [&_.product-card_h3]:min-h-8 [&_.product-card_h3]:whitespace-normal [&_.product-card_h3]:wrap-anywhere"

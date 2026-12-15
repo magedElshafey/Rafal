@@ -1,4 +1,3 @@
-import { isListingPriceRangeValid } from "./listing-price-range";
 import {
   catalogueListingSortValues,
   type CatalogueListingSort,
@@ -18,13 +17,18 @@ export type CatalogueListingSearchUpdate = Partial<CatalogueProductFilters> & {
 };
 
 export function parseCataloguePriceRange(min: string, max: string) {
-  const parse = (raw: string) => raw.trim() === "" ? undefined : Number(raw);
-  const minPrice = parse(min);
-  const maxPrice = parse(max);
+  const minPrice = min.trim() || undefined;
+  const maxPrice = max.trim() || undefined;
   if ([min, max].some(value => value.trim() && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim()))) return null;
-  if ([minPrice, maxPrice].some(value => value !== undefined && !Number.isFinite(value))) return null;
-  const range = { minPrice, maxPrice };
-  return isListingPriceRangeValid(range) ? range : null;
+  if ([minPrice, maxPrice].some(value => value && !Number.isFinite(Number(value)))) return null;
+  if (minPrice && maxPrice) {
+    const [minWhole, minFraction = ""] = minPrice.split(".");
+    const [maxWhole, maxFraction = ""] = maxPrice.split(".");
+    const lower = BigInt(minWhole || "0");
+    const upper = BigInt(maxWhole || "0");
+    if (lower > upper || (lower === upper && minFraction.replace(/0+$/, "") > maxFraction.replace(/0+$/, ""))) return null;
+  }
+  return { minPrice, maxPrice };
 }
 
 export function normalizeProductSearchQuery(
@@ -92,8 +96,7 @@ export function updateCatalogueListingSearchParams(
     if (
       value === undefined ||
       value === false ||
-      value === "" ||
-      (typeof value === "number" && (!Number.isFinite(value) || value < 0))
+      value === ""
     ) {
       next.delete(queryKey);
     } else {

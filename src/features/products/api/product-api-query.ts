@@ -3,8 +3,8 @@ import type { ProductApiSort } from "@/features/products/api/product-sort";
 export type ProductListQueryInput = {
   categoryId?: number;
   cityId?: number | null;
-  maxPrice?: number;
-  minPrice?: number;
+  maxPrice?: string;
+  minPrice?: string;
   newArrival?: boolean;
   onDiscount?: boolean;
   page?: number;

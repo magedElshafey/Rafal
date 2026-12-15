@@ -1,5 +1,13 @@
 # EPIC-12 storefront review checkpoint
 
+## Final storefront UX refinement — 2026-12-15
+
+On the `dev` baseline `1485eaa`, Products and Category now preserve decimal price strings through the URL and API. Applying a range creates a history entry. Invalid ranges can be cleared directly, and filtered empty states can clear listing filters while retaining market, search and sort.
+
+Cart quantity rejections appear at the affected line. Checkout shows a neutral payment hint only when discovery offers a selectable method and all other Place requirements are met. Mobile navigation, engraving counters and order metadata use higher-contrast tokens. Empty city directories and directory errors have wrapping text associated with the select.
+
+Verification: 304 focused regressions plus 9 active-country and guest-cart checks passed, as did TypeScript, changed-file ESLint and the webpack production build. The local Playwright fixture did not become ready within its 180-second startup budget. The Arabic/English 360, 390, 768 and 1440 px browser matrix, keyboard/touch interactions and screen-reader announcements remain manual QA items. No real orders or payments were created.
+
 ## Final QA delivery: RAF-779, RAF-780 and payment discovery
 
 Sanitized API evidence supplied for this batch: suspending an Affiliate changed GET `/cart` coupon `ALI50` from an applied 10% / 11.10 discount to `{code, applied:false, reason:"Coupon not found."}` with no discount metadata. Checkout Quote returned 409, `Order total was updated, please review.`, and updated totals; a subsequent Cart read had `coupon:null`. Guest self-referral Quote succeeded, but Place returned 409, `You cannot use your own code.`, with updated totals; subsequent Cart had `coupon:null` and `affiliate_discount:"0.00"`. The supplied shipping-inclusive Checkout total changed from SAR 132.14 to 144.90; refreshed Cart without shipping had amount due 127.65. No live mutations were performed in this patch.

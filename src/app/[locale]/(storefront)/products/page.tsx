@@ -101,6 +101,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               applyPrice: t("filters.applyPrice"),
               clearPrice: t("filters.clearPrice"),
               invalidPriceRange: t("filters.invalidPriceRange"),
+              resetFilters: t("filters.resetFilters"),
               maxPrice: t("filters.maxPrice"),
               minPrice: t("filters.minPrice"),
               newArrival: t("filters.newArrival"),

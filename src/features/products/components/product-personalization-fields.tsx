@@ -70,7 +70,7 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
           onChange={event => { setHasInteracted(true); onChangeText(event.target.value); }} onBlur={() => setHasInteracted(true)}
           aria-invalid={showError || undefined} aria-describedby={`${id}-counter${showError ? ` ${id}-error` : ""}`}
           className={`mt-2 h-11 w-full rounded-md border bg-gray-0 px-4 type-body text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${showError ? "border-destructive" : "border-gray-200"}`} />
-        <div className={cn("mt-2 flex flex-wrap justify-between gap-2 type-caption", compact ? "text-gray-600" : "text-gray-400")}>
+        <div className="mt-2 flex flex-wrap justify-between gap-2 type-caption text-gray-600">
           <span id={`${id}-counter`}>{t("characterCount", { count: personalizationInput.text.length, max: config.maxLength })}</span>
           {compact && fee && <span>{fee}</span>}
         </div>

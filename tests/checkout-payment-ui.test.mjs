@@ -211,7 +211,8 @@ test("submission checks discovery consistency and rejects bank transfer", () => 
   const page = source("src/features/checkout/components/checkout-page.tsx");
   const place = page.slice(page.indexOf("const placeRequest:"), page.indexOf("  return (", page.indexOf("const placeRequest:")));
   assert.match(place, /canSubmitCheckoutPayment\(selectedPaymentCode, selectedPaymentDiscovery\?\.source === paymentDiscovery/);
-  assert.match(place, /!cityTransitionLocked &&\s*paymentReady &&/);
+  assert.match(place, /const placeReady = otherPlaceRequirementsMet && paymentReady/);
+  assert.match(place, /const needsPaymentChoice = otherPlaceRequirementsMet && selectedPaymentDiscovery === null/);
   assert.match(page, /if \(canSelectCheckoutPayment\(code, true, available\)\)/);
   const { serializeCheckoutPlaceRequest } = h.load("src/features/checkout/api/checkout-place-serializer");
   const { parseCheckoutPlaceRequest } = h.load("src/features/checkout/server/parse-checkout-place-request");

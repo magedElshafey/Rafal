@@ -1,4 +1,5 @@
 import { hasLocale } from "next-intl";
+import { parseCataloguePriceRange } from "@/features/products/utils/catalogue-listing-search-params";
 
 import { getProductsDto } from "@/features/products/api/product-api.server";
 import type { ProductListQueryInput } from "@/features/products/api/product-api-query";
@@ -18,15 +19,10 @@ function parseQuery(params: URLSearchParams): ProductListQueryInput {
     }
     return Number(value);
   };
-  const price = (key: string): number | undefined => {
-    const value = params.get(key);
-    if (value === null) return undefined;
-    const number = Number(value);
-    if (!value.trim() || !Number.isFinite(number) || number < 0) {
-      throw new TypeError("Invalid query");
-    }
-    return number;
-  };
+  const prices = parseCataloguePriceRange(params.get("min_price") ?? "", params.get("max_price") ?? "");
+  if (!prices || ["min_price", "max_price"].some(key => params.has(key) && !params.get(key)?.trim())) {
+    throw new TypeError("Invalid query");
+  }
   const flag = (key: string): boolean | undefined => {
     const value = params.get(key);
     if (value === null) return undefined;
@@ -44,8 +40,7 @@ function parseQuery(params: URLSearchParams): ProductListQueryInput {
     cityId: positiveInteger("city_id"),
     page: positiveInteger("page"),
     perPage: positiveInteger("per_page"),
-    minPrice: price("min_price"),
-    maxPrice: price("max_price"),
+    ...prices,
     newArrival: flag("new_arrival"),
     onDiscount: flag("on_discount"),
     personalizable: flag("personalizable"),

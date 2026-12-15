@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -78,6 +79,8 @@ export function CityPickerDialog<Option extends CityPickerOption>({
   const [activeCityId, setActiveCityId] = useState<number | undefined>(
     selectedCityId,
   );
+  const guidanceId = useId();
+  const showGuidance = !isLoading && cities.length === 0;
   const titleId = "city-selection-title";
   const descriptionId = "city-selection-description";
   const listboxId = "city-selection-options";
@@ -216,18 +219,19 @@ export function CityPickerDialog<Option extends CityPickerOption>({
         {controls}
         <div className="min-h-24" aria-live="polite" aria-busy={isLoading || undefined}>
           {selectLabel ? (
-            <label className="grid gap-2 type-caption">
-              {selectLabel}
-              <NativeSelect loading={isLoading} disabled={isLoading || selectionDisabled || cities.length === 0}
+            <div className="grid gap-2 type-caption">
+              <label htmlFor={`${guidanceId}-select`}>{selectLabel}</label>
+              <NativeSelect id={`${guidanceId}-select`} aria-describedby={showGuidance ? guidanceId : undefined} loading={isLoading} disabled={isLoading || selectionDisabled || cities.length === 0}
                 value={!isLoading && cities.some((city) => city.id === selectedCityId) ? selectedCityId : ""}
                 onChange={(event) => {
                   const city = cities.find((item) => String(item.id) === event.target.value);
                   if (city) onSelect(city);
                 }}>
-                <option value="" disabled>{isLoading ? copy.loading : cities.length === 0 ? copy.empty : copy.searchPlaceholder}</option>
+                <option value="" disabled>{isLoading ? copy.loading : copy.searchPlaceholder}</option>
                 {!isLoading && cities.map((city) => <option key={city.id} value={city.id}>{getOptionLabel?.(city) ?? city.name}</option>)}
               </NativeSelect>
-            </label>
+              {showGuidance && <p id={guidanceId} className="wrap-anywhere type-body-sm text-gray-600">{copy.empty}</p>}
+            </div>
           ) : isLoading ? (
             <p className="py-8 text-center type-body text-gray-600">
               {copy.loading}

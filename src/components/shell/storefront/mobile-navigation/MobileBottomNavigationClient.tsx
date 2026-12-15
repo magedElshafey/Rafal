@@ -30,7 +30,7 @@ export interface MobileNavigationCopy {
 
 type Props = { copy: MobileNavigationCopy; categories: CategoryNavigationItem[] };
 type Surface = "categories" | "more" | null;
-const bottomItemClass = "mx-auto flex h-[var(--mobile-bottom-navigation-item-height)] w-[var(--mobile-bottom-navigation-item-width)] min-w-0 flex-col items-center justify-center gap-0.5 type-mobile-navigation-label text-gray-400 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+const bottomItemClass = "mx-auto flex h-[var(--mobile-bottom-navigation-item-height)] w-[var(--mobile-bottom-navigation-item-width)] min-w-0 flex-col items-center justify-center gap-0.5 type-mobile-navigation-label text-gray-600 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 const rowClass = "flex min-h-12 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-start type-body-lg text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 export default function MobileBottomNavigationClient(props: Props) {
@@ -120,19 +120,19 @@ function MobileNavigation({ copy, categories, pathname }: Props & { pathname: st
           return (
             <li key={item.href} className="min-w-0">
               {item.key === "cart" ? (
-                <CartNavigationLink mobile className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-500")} />
+                <CartNavigationLink mobile className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-700")} />
               ) : item.key === "categories" && categories.length > 0 ? (
-                <button id="mobile-categories-trigger" ref={categoryTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "categories"} className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-500")} onClick={() => open("categories")}>
+                <button id="mobile-categories-trigger" ref={categoryTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "categories"} className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-700")} onClick={() => open("categories")}>
                   {content}
                 </button>
               ) : (
-                <Link id={item.key === "categories" ? "mobile-categories-trigger" : undefined} href={item.href} aria-current={active ? "page" : undefined} aria-label={copy[item.key]} className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-500")}>{content}</Link>
+                <Link id={item.key === "categories" ? "mobile-categories-trigger" : undefined} href={item.href} aria-current={active ? "page" : undefined} aria-label={copy[item.key]} className={cn(bottomItemClass, active && "bg-gold-50 font-medium text-gold-700")}>{content}</Link>
               )}
             </li>
           );
         })}
         {<li className="min-w-0">
-          <button ref={moreTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "more"} aria-label={copy.more} className={cn(bottomItemClass, isMoreActive && "bg-gold-50 font-medium text-gold-500")} onClick={() => open("more")}>
+          <button ref={moreTriggerRef} type="button" aria-haspopup="dialog" aria-controls="mobile-navigation-sheet" aria-expanded={surface === "more"} aria-label={copy.more} className={cn(bottomItemClass, isMoreActive && "bg-gold-50 font-medium text-gold-700")} onClick={() => open("more")}>
             <MoreHorizontalIcon aria-hidden="true" className="size-[var(--mobile-bottom-navigation-icon-size)] shrink-0" />
             <span className="max-w-full truncate px-0.5">{copy.more}</span>
           </button>

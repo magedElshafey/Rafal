@@ -26,8 +26,8 @@ export const catalogueListingSortValues = [
 export type CatalogueListingSort = (typeof catalogueListingSortValues)[number];
 
 export type CatalogueProductFilters = {
-  maxPrice?: number;
-  minPrice?: number;
+  maxPrice?: string;
+  minPrice?: string;
   newArrival: boolean;
   onDiscount: boolean;
   personalizable: boolean;
