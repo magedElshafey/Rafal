@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { validPhoto } from "../api/laravel-returns";
@@ -51,11 +51,15 @@ function Photo({ file, remove }: { file: File; remove: () => void }) {
 }
 export function ReturnEvidenceInput({
   files,
+  required,
   onChange,
 }: {
   files: File[];
+  required: boolean;
   onChange: (files: File[]) => void;
 }) {
+  const hintId = useId();
+  const missing = required && files.length === 0;
   const t = useTranslations("Account.partialReturns"),
     [invalid, setInvalid] = useState(false);
   return (
@@ -64,6 +68,8 @@ export function ReturnEvidenceInput({
         {t("photos")}
         <input
           type="file"
+          aria-invalid={missing || invalid}
+          aria-describedby={missing ? hintId : undefined}
           multiple
           accept="image/jpeg,image/png,image/heic,.heic"
           onChange={(event) => {
@@ -76,6 +82,11 @@ export function ReturnEvidenceInput({
         />
       </label>
       <p className="type-caption">{t("photoHelp")}</p>
+      {missing && (
+        <p id={hintId} role="status">
+          {t("reasonPhotoRequired")}
+        </p>
+      )}
       {invalid && <p role="alert">{t("fileLimit")}</p>}
       <ul>
         {files.map((file, index) => (

@@ -9,6 +9,7 @@ import {
   readReturnContext,
 } from "@/features/order-returns/server/partial-returns.server";
 import {
+  faultReasons,
   isCustomerReturn,
   validPhoto,
 } from "@/features/order-returns/api/laravel-returns";
@@ -62,10 +63,21 @@ export async function POST(
         body.getAll(key).length > 4
       )
         return new Response(null, { status: 422 });
-    } else if (
-      !/^lines\[\d+\]\[(order_item_id|quantity|reason|notes)\]$/.test(key)
-    )
-      return new Response(null, { status: 422 });
+    } else {
+      const field =
+        /^lines\[(\d+)\]\[(order_item_id|quantity|reason|notes)\]$/.exec(key);
+      if (!field) return new Response(null, { status: 422 });
+      const [, index, name] = field;
+      if (
+        name === "reason" &&
+        faultReasons.has(value) &&
+        !body.has(`lines[${index}][photos][]`)
+      )
+        return Response.json(
+          { fields: [`lines.${index}.photos`] },
+          { status: 422 },
+        );
+    }
   }
   try {
     const result = await customerRequest<{ success: boolean; data: unknown }>(

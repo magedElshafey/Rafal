@@ -124,6 +124,18 @@ export const faultReasons = new Set([
   "not_as_described",
   "engraving_error",
 ]);
+export function isReturnLineReady(
+  line: Eligibility["lines"][number],
+  row: { quantity: number; reason: string; files: File[] },
+) {
+  return (
+    Number.isInteger(row.quantity) &&
+    row.quantity > 0 &&
+    row.quantity <= line.returnable &&
+    line.allowed_reasons.some((reason) => reason.value === row.reason) &&
+    (!faultReasons.has(row.reason) || row.files.length > 0)
+  );
+}
 export function validPhoto(file: File) {
   return (
     file.size > 0 &&

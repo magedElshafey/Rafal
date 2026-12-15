@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   faultReasons,
+  isReturnLineReady,
   isCustomerReturn,
   type Eligibility,
   type Estimate,
@@ -58,6 +59,11 @@ export function PartialReturnForm({
   );
   const estimate = quote?.key === key ? quote.data : null;
   const canRequest = context.can_request && !locked;
+  const ready =
+    canRequest &&
+    !!estimate &&
+    selected.length > 0 &&
+    selected.every((line) => isReturnLineReady(line, rows[line.order_item_id]));
   function edit(id: number, change: Partial<Draft>) {
     setRows((old) => ({ ...old, [id]: { ...(old[id] ?? empty), ...change } }));
     setConfirmed(false);
@@ -101,28 +107,10 @@ export function PartialReturnForm({
   }, [canRequest, key, locale, order, revision]);
   const base = "/account/orders/" + encodeURIComponent(order);
   async function submit() {
-    if (
-      busy.current ||
-      !canRequest ||
-      !confirmed ||
-      !estimate ||
-      !selected.length
-    )
-      return;
+    if (busy.current || !ready || !confirmed) return;
     const body = new FormData();
     for (const [index, line] of selected.entries()) {
       const row = rows[line.order_item_id];
-      if (
-        row.quantity > line.returnable ||
-        !line.allowed_reasons.some((r) => r.value === row.reason)
-      ) {
-        setNotice("reasonRequired");
-        return;
-      }
-      if (faultReasons.has(row.reason) && !row.files.length) {
-        setNotice("evidenceRequired");
-        return;
-      }
       const prefix = "lines[" + index + "]";
       body.set(prefix + "[order_item_id]", String(line.order_item_id));
       body.set(prefix + "[quantity]", String(row.quantity));
@@ -360,6 +348,7 @@ export function PartialReturnForm({
                       />
                     </label>
                     <ReturnEvidenceInput
+                      required={faultReasons.has(row.reason)}
                       files={row.files}
                       onChange={(files) => edit(id, { files })}
                     />
@@ -438,7 +427,7 @@ export function PartialReturnForm({
             <input
               type="checkbox"
               checked={confirmed}
-              disabled={!estimate || pending || !canRequest}
+              disabled={!ready || pending}
               onChange={(e) => setConfirmed(e.target.checked)}
             />{" "}
             {t("confirm")}
@@ -446,7 +435,7 @@ export function PartialReturnForm({
           <Button
             type="submit"
             loading={pending}
-            disabled={!canRequest || !confirmed || !estimate || pending}
+            disabled={!ready || !confirmed || pending}
           >
             {t("submit")}
           </Button>

@@ -498,6 +498,7 @@
     "notes": "Notes (required for Other, maximum 500 characters)",
     "personalized": "Personalized products can only be returned for a defect, description mismatch or engraving error.",
     "photos": "Photos",
+    "reasonPhotoRequired": "Attach at least one photo of this item for the selected reason.",
     "photoHelp": "Up to 4 JPG, PNG or HEIC files per line, maximum 5,000,000 bytes each.",
     "photoNumber": "Photo {number}",
     "uploading": "Uploading…",

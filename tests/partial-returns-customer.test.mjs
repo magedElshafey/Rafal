@@ -255,4 +255,54 @@ test("My Returns keeps records visible when pagination boundaries are unavailabl
   assert.equal(result.items[0].reference, "R-7");
   assert.equal(result.meta, null);
 });
+test("D12 readiness follows each selected item's current reason and attached photos", () => {
+  const { isReturnLineReady } = sourceLoader()("src/features/order-returns/api/laravel-returns");
+  const reasons = ["damaged", "not_as_described", "engraving_error", "no_longer_needed", "other"];
+  const line = { returnable: 1, allowed_reasons: reasons.map(value => ({value})) };
+  const file = new File(["test"], "test.png", {type:"image/png"});
+  const first = {quantity:1, reason:"damaged", files:[file]};
+  const second = {quantity:1, reason:"", files:[]};
+  const ready = () => [first,second].every(row => isReturnLineReady(line,row));
+  for(const reason of reasons.slice(0,3)){
+    second.reason = reason;
+    assert.equal(ready(),false);
+    second.files.push(file);
+    assert.equal(ready(),true);
+    second.files.pop();
+    assert.equal(ready(),false);
+  }
+  for(const reason of reasons.slice(3)){
+    second.reason = reason;
+    assert.equal(ready(),true);
+  }
+});
+test("D12 multipart route rejects a missing indexed photo before forwarding and accepts optional photos", async () => {
+  let commands = 0;
+  const load=sourceLoader({
+    "@/features/auth/server/auth-session":{getAccessToken:async()=>"synthetic"},
+    "@/lib/api/server-api":{serverApi:{request:async ({path})=>{
+      if(path.endsWith("/eligibility"))return {success:true,data:{can_request:true,lines:[{returnable:1},{returnable:1}]}};
+      commands++;
+      return {success:true,data:{id:1,reference:"RF-TEST-R1",order_number:"RF-TEST",status:{value:"requested",label:"Requested"}}};
+    }}}
+  },{File,TransformStream});
+  const {POST}=load("src/app/api/orders/[orderNumber]/returns/route");
+  const send=async reason=>{
+    const body=new FormData();
+    for(const [i,r] of ["damaged",reason].entries()){
+      body.set(`lines[${i}][order_item_id]`,String(i+1));
+      body.set(`lines[${i}][quantity]`,"1");
+      body.set(`lines[${i}][reason]`,r);
+    }
+    body.append("lines[0][photos][]",new File(["test"],"photo.png",{type:"image/png"}));
+    const origin="https://store.invalid";
+    return POST(new Request(origin+"/api/orders/RF-TEST/returns",{method:"POST",headers:{origin,"Accept-Language":"en-SA"},body}),{params:Promise.resolve({orderNumber:"RF-TEST"})});
+  };
+  const invalid=await send("engraving_error");
+  assert.equal(invalid.status,422);
+  assert.deepEqual((await invalid.json()).fields,["lines.1.photos"]);
+  assert.equal(commands,0);
+  assert.equal((await send("other")).status,201);
+  assert.equal(commands,1);
+});
 
