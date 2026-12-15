@@ -1,6 +1,6 @@
 # Laravel integration checkpoint · 15 December 2026
 
-**Storefront corrections and the independent Dashboard workflows are implemented.** I0 is accepted. Batch 04 covers the production builds, cross-application journey and staging QA.
+**Batch 04 local verification is complete. Both applications are ready for staging QA.** The owner accepted the implementation scope of Batches 02 and 03. Browser and backend acceptance remain pending.
 
 | Baseline | Identity |
 |---|---|
@@ -17,7 +17,7 @@
 | 1 · Documentation | I0 | ACCEPTED | Shared documentation baseline |
 | 2 · Storefront | Applicable I1, I2, I5-A/B | LOCALLY_VERIFIED | Customer request, per-order tracking, My Returns, cancellation, order projections and guest read-only presentation implemented |
 | 3 · Dashboard | Applicable I1, I3, I4, I5-A, I6, I7 | LOCALLY_VERIFIED | List, detail, review, warehouse receipt, preview, initial refund and Orders presentation. Refund retry awaits QA evidence. |
-| 4 · Verification and QA handoff | I8 | NOT_STARTED | Focused checks and final production builds; record actual environment and results |
+| 4 · Verification and QA handoff | I8 | LOCALLY_VERIFIED | Both production builds passed. The [QA handoff](qa-handoff.md) records execution order, local evidence, warnings and pending staging checks. |
 
 NOT_STARTED means no Laravel implementation under this plan. IN_PROGRESS means authorized work is underway. IMPLEMENTED means the change exists. LOCALLY_VERIFIED means recorded fixture or simulator checks passed. BACKEND_VERIFIED requires actual authorized backend evidence for the named operation and revision. ACCEPTED requires scoped acceptance criteria, evidence and owner disposition; compilation alone is insufficient. BLOCKED records a specific unmet gate independently of implementation progress.
 
@@ -43,6 +43,10 @@ NOT_STARTED means no Laravel implementation under this plan. IN_PROGRESS means a
 - Orders display the return label and compact history using the Laravel percentage representation for VAT. Existing country and session boundaries apply to the staff workflow.
 - Refund retry alone awaits QA verification of the request and eligible failure state. The test list had no failed refund records. No failure was induced and no retry endpoint was exercised. COD banking, reconciliation and close-without-refund commands remain outside the documented integration.
 - Dashboard TypeScript and changed-file ESLint passed. All 51 focused tests passed across Laravel return workflows, private routes and Orders detail. Local verification used mocked transport. No live return or payment mutation was executed, and no backend defect was observed. Actual settlement, staging acceptance and production builds remain Batch 04 checks.
+
+## Batch 04 verification
+
+Storefront passed 86 focused tests. Dashboard passed 55. Both passed TypeScript, changed-file lint and production builds. The Storefront build required process-local example URLs after the first attempt encountered a missing `SITE_URL`. Dashboard emitted a Vite chunk-size warning. Assigned-warehouse labeling and receipt evidence validation were corrected. Storefront My Returns preserves valid records if pagination boundaries are missing. Its customer-specific pagination metadata still needs staging evidence. See the [QA handoff](qa-handoff.md) for the remaining browser and provider-sandbox journey.
 
 ## Remaining manual QA
 

@@ -245,4 +245,14 @@ test("My Returns requests the account collection and preserves server pagination
   assert.equal(seen.path,"/returns");assert.equal(seen.query.filter,"closed");assert.equal(seen.query.per_page,20);
   assert.equal(seen.query.page,2);assert.equal(result.meta.last_page,3);assert.equal(result.items.length,0);
 });
+test("My Returns keeps records visible when pagination boundaries are unavailable", async () => {
+  const record = {id: 7, reference: "R-7", order_number: "ORD", status: {value: "requested", label: "New"}, items: []};
+  const load = sourceLoader({
+    "@/features/auth/server/auth-session": {getAccessToken: async () => "synthetic-account"},
+    "@/lib/api/server-api": {serverApi: {request: async () => ({success: true, data: [record], meta: {}})}},
+  });
+  const result = await load("src/features/order-returns/server/partial-returns.server").readAccountReturns("en-SA", "all", 1);
+  assert.equal(result.items[0].reference, "R-7");
+  assert.equal(result.meta, null);
+});
 

@@ -61,20 +61,20 @@ export default async function MyReturns({
               </li>
             ))}
           </ul>
-          {data.meta.last_page > 1 && (
+          {data.meta && data.meta.last_page > 1 && (
             <nav
               aria-label={t("pagination")}
               className="flex items-center gap-3"
             >
-              {page > 1 && (
-                <Link href={href(filter, page - 1)}>{t("previous")}</Link>
+              {data.meta.current_page > 1 && (
+                <Link href={href(filter, data.meta.current_page - 1)}>{t("previous")}</Link>
               )}
               {t("page", {
                 page: data.meta.current_page,
                 pages: data.meta.last_page,
               })}
-              {page < data.meta.last_page && (
-                <Link href={href(filter, page + 1)}>{t("next")}</Link>
+              {data.meta.current_page < data.meta.last_page && (
+                <Link href={href(filter, data.meta.current_page + 1)}>{t("next")}</Link>
               )}
             </nav>
           )}

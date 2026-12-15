@@ -59,15 +59,17 @@ export async function readAccountReturns(
   const result = await customerRequest<{
     success: boolean;
     data: unknown;
-    meta: { current_page: number; last_page: number };
+    meta?: { current_page?: number; last_page?: number } | null;
   }>(locale, "/returns", { query: { filter, page, per_page: 20 } });
-  if (
-    !result.success ||
-    !Number.isSafeInteger(result.meta?.current_page) ||
-    !Number.isSafeInteger(result.meta?.last_page)
-  )
-    throw new Error("Invalid pagination");
-  return { items: returnRows(result.data), meta: result.meta };
+  if (!result.success) throw new Error("Return history unavailable");
+  const current = result.meta?.current_page;
+  const last = result.meta?.last_page;
+  const meta =
+    typeof current === "number" && Number.isSafeInteger(current) && current > 0 &&
+    typeof last === "number" && Number.isSafeInteger(last) && last >= current
+      ? { current_page: current, last_page: last }
+      : null;
+  return { items: returnRows(result.data), meta };
 }
 export function failureStatus(error: unknown) {
   return error instanceof ApiError ? error.status || 503 : 503;
