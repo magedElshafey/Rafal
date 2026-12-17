@@ -1,3 +1,4 @@
+import type { Language } from "@/i18n/routing";
 import type {
   Banner,
   BannerDto,
@@ -27,24 +28,24 @@ function destinationHref(dto: BannerDto): string | null {
   }
 }
 
-export function mapBannerDto(dto: BannerDto): Banner {
+export function mapBannerDto(dto: BannerDto, language: Language): Banner {
   return {
     id: dto.id,
     title: dto.title,
-    imageUrl: dto.image_url,
+    imageUrl: language === "en" && dto.image_url_en?.trim() ? dto.image_url_en : dto.image_url,
     href: destinationHref(dto),
     sortOrder: dto.sort_order,
     position: dto.position,
   };
 }
 
-export function resolveBannerSlots(banners: readonly BannerDto[]): BannerSlots {
+export function resolveBannerSlots(banners: readonly BannerDto[], language: Language): BannerSlots {
   const slots: Record<BannerPosition, Banner[]> = {
     hero: [], men: [], gifts: [], loyalty: [],
   };
 
   for (const dto of banners) {
-    const banner = mapBannerDto(dto);
+    const banner = mapBannerDto(dto, language);
     slots[banner.position].push(banner);
   }
 

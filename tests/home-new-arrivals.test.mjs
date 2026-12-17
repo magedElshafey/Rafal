@@ -162,6 +162,27 @@ for (const [locale, heading, direction] of [["ar", "المضاف حديثاً", 
   });
 }
 
+for (const language of ["en", "ar"]) {
+  test(`Home selects ${language} banner assets while preserving destinations and order`, async () => {
+    const h = harness(language);
+    const payload = response();
+    const base = { title: "Hero", position: "hero", image_url: "/base.jpg", link_url: null };
+    payload.data.banners = [
+      { ...base, id: 1, sort_order: 2, image_url_en: "/en.jpg", product_id: 4, product_slug: "gift" },
+      { ...base, id: 2, sort_order: 1, image_url_en: null, category_id: 5, category_slug: "boxes" },
+      { ...base, id: 3, sort_order: 2, image_url_en: "  " },
+    ];
+    h.setResponse(payload);
+    const { banners } = await h.read();
+    assert.deepEqual(Array.from(banners.hero, b => [b.id, b.imageUrl, b.href]), [
+      [2, "/base.jpg", "/categories/boxes"],
+      [1, language === "en" ? "/en.jpg" : "/base.jpg", "/products/gift"],
+      [3, "/base.jpg", null],
+    ]);
+    assert.equal(h.calls.length, 1);
+  });
+}
+
 test("cards retain identity, decimal pricing, media, PDP navigation and legacy empty attributes", async () => {
   const h = harness("en");
   const payload = response();
