@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations, type Locale } from "next-intl";
 import { FieldFeedback } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
@@ -9,6 +9,7 @@ import { vatInclusiveAmount } from "@/lib/vat-presentation";
 import { catalogueMoneyFormatter } from "@/features/products/utils/catalogue-money";
 import type { PersonalizationLanguage, ProductDetails, ProductPersonalizationInput } from "@/features/products/types/product-details.types";
 import type { ProductPersonalizationValidationResult } from "@/features/products/utils/validate-product-personalization";
+import { countPersonalizationGraphemes, limitPersonalizationEdit } from "@/features/products/utils/personalization-graphemes";
 
 export function ProductPersonalizationFields({ locale, product, personalizationInput, personalizationValidation, onChangeText, onSelectLanguage, compact = false }: {
   compact?: boolean;
@@ -22,12 +23,34 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
   const t = useTranslations("Common.productDetails.personalization");
   const id = useId();
   const [hasInteracted, setHasInteracted] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+  const compositionBase = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (pendingCaret.current !== null && input && input === document.activeElement) {
+      input.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    }
+    pendingCaret.current = null;
+  }, [personalizationInput?.text]);
   if (!product.personalization.enabled) return null;
   if (product.personalization.allowedLanguages.length === 0) {
     return <p className="rounded-lg border border-gray-200 bg-gray-50 p-4 type-body-sm text-destructive sm:p-5" role="status">{t("configurationUnavailable")}</p>;
   }
   if (!personalizationInput || !personalizationValidation) return null;
   const config = product.personalization;
+  const updateText = (value: string, caret: number, previous: string, composing = false) => {
+    const next = composing ? { text: value, caret } : limitPersonalizationEdit(previous, value, config.maxLength, caret);
+    if (!composing && next.text !== value) {
+      if (next.text === personalizationInput.text) {
+        queueMicrotask(() => inputRef.current?.setSelectionRange(next.caret, next.caret));
+      } else {
+        pendingCaret.current = next.caret;
+      }
+    }
+    setHasInteracted(true);
+    onChangeText(next.text);
+  };
   const error = personalizationValidation.valid ? null : personalizationValidation.error;
   const showError = error !== null && (hasInteracted || personalizationInput.text.length > 0);
   const errorMessage = error?.code === "required" ? t("errors.required")
@@ -65,13 +88,20 @@ export function ProductPersonalizationFields({ locale, product, personalizationI
       </fieldset>
       <div className={compact ? "mt-3" : "mt-4"}>
         <label htmlFor={id} className="type-label text-gray-700">{t("inputLabel")}</label>
-        <input id={id} required value={personalizationInput.text} maxLength={config.maxLength} placeholder={t("placeholder")}
+        <input ref={inputRef} id={id} required value={personalizationInput.text} placeholder={t("placeholder")}
           dir={personalizationInput.language === "arabic" ? "rtl" : "ltr"}
-          onChange={event => { setHasInteracted(true); onChangeText(event.target.value); }} onBlur={() => setHasInteracted(true)}
+          onChange={event => updateText(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length,
+            personalizationInput.text, compositionBase.current !== null || (event.nativeEvent as InputEvent).isComposing)}
+          onCompositionStart={() => { compositionBase.current = personalizationInput.text; }}
+          onCompositionEnd={event => {
+            const previous = compositionBase.current ?? personalizationInput.text;
+            compositionBase.current = null;
+            updateText(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length, previous);
+          }} onBlur={() => setHasInteracted(true)}
           aria-invalid={showError || undefined} aria-describedby={`${id}-counter${showError ? ` ${id}-error` : ""}`}
           className={`mt-2 h-11 w-full rounded-md border bg-gray-0 px-4 type-body text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${showError ? "border-destructive" : "border-gray-200"}`} />
         <div className="mt-2 flex flex-wrap justify-between gap-2 type-caption text-gray-600">
-          <span id={`${id}-counter`}>{t("characterCount", { count: personalizationInput.text.length, max: config.maxLength })}</span>
+          <span id={`${id}-counter`}>{t("characterCount", { count: countPersonalizationGraphemes(personalizationInput.text), max: config.maxLength })}</span>
           {compact && fee && <span>{fee}</span>}
         </div>
         <FieldFeedback id={`${id}-error`} role={compact ? "status" : undefined} className={compact ? "mt-1" : "mt-2"} reserve={[t("errors.required"), t("errors.unsupportedLanguage"), t("errors.tooLong", { max: config.maxLength })]}>

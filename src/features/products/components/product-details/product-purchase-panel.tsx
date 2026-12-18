@@ -10,12 +10,9 @@ import { Button } from "@/components/ui/button";
 import { VariantColorSwatch } from "@/components/ui/variant-attribute-value";
 import {
   CheckIcon,
-  EyeIcon,
   MapPinIcon,
   ShieldCheckIcon,
-  ShoppingBagIcon,
 } from "@/components/ui/icons";
-import { AnimatedProductMetric } from "@/features/products/components/product-details/animated-product-metric";
 import { ProductPriceBlock } from "@/features/products/components/product-details/product-price-block";
 import { ProductHeaderRating } from "@/features/products/components/product-details/product-header-rating";
 import type {
@@ -79,10 +76,6 @@ export type ProductPurchasePanelCopy = {
   };
   ratingLabelTemplate: string;
   ratingSummaryTemplate: string;
-  socialProof: {
-    timesOrdered: string;
-    viewersNow: string;
-  };
   skuTemplate: string;
 };
 
@@ -117,7 +110,6 @@ type ProductPurchasePanelProps = {
     | "options"
     | "personalization"
     | "ratingSummary"
-    | "socialProof"
     | "variants"
   >;
   quantity: number;
@@ -264,48 +256,6 @@ function AvailabilityMessage({
   );
 }
 
-function ProductSocialProofSummary({
-  copy,
-  locale,
-  socialProof,
-}: {
-  copy: ProductPurchasePanelCopy["socialProof"];
-  locale: Locale;
-  socialProof: ProductDetails["socialProof"];
-}) {
-  const items = [
-    {
-      icon: EyeIcon,
-      label: copy.viewersNow,
-      value: socialProof.viewersNow,
-    },
-    {
-      icon: ShoppingBagIcon,
-      label: copy.timesOrdered,
-      value: socialProof.timesOrdered,
-    },
-  ] as const;
-
-  return (
-    <dl className="flex flex-wrap items-center gap-x-5 gap-y-2">
-      {items.map(({ icon: Icon, label, value }) => (
-        <div key={label} className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-6 shrink-0 items-center justify-center text-gold-700">
-            <Icon aria-hidden="true" className="size-4" />
-          </span>
-          <dt className="sr-only">{label}</dt>
-          <dd className="flex min-w-0 items-baseline gap-1.5">
-            <strong className="type-body font-bold text-gray-900">
-              <AnimatedProductMetric locale={locale} value={value} />
-            </strong>
-            <span className="type-caption text-gray-500">{label}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function ProductPurchasePanel({
   cartControls,
   addToCartErrorMessage,
@@ -387,12 +337,6 @@ export function ProductPurchasePanel({
         copy={copy.availability}
         locationInCoverage={locationInCoverage}
         locationName={locationName}
-      />
-
-      <ProductSocialProofSummary
-        copy={copy.socialProof}
-        locale={locale}
-        socialProof={product.socialProof}
       />
 
       <div className="space-y-4 rounded-lg border border-gray-200 bg-gray-0 p-4 sm:p-5">

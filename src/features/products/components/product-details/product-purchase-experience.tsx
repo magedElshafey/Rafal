@@ -60,6 +60,8 @@ import { useRouter } from "@/i18n/navigation";
 export type ProductPurchaseData = Pick<
   ProductDetails,
   | "id"
+  | "badgeKeys"
+  | "badges"
   | "maxCartItemQuantity"
   | "isWishlisted"
   | "images"
@@ -67,7 +69,6 @@ export type ProductPurchaseData = Pick<
   | "options"
   | "personalization"
   | "ratingSummary"
-  | "socialProof"
   | "variants"
 >;
 
@@ -578,6 +579,8 @@ export function ProductPurchaseExperience({
       <div className="mt-6 grid grid-cols-1 items-start gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-8 xl:gap-12">
         <div className="min-w-0 lg:order-2">
           <ProductGallery
+            badgeKeys={product.badgeKeys}
+            badgeLabels={product.badges}
             copy={copy.gallery}
             direction={locale.startsWith("ar") ? "rtl" : "ltr"}
             images={product.images}

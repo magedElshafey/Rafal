@@ -102,6 +102,8 @@ export type EnabledProductPersonalizationConfig = Extract<
 // availability. Initial variant selection is presentation behavior and uses
 // the first valid variant; it is not a backend/domain identity field.
 export type ProductDetails = {
+  badgeKeys?: readonly string[];
+  badges?: readonly string[];
   countryCode?: string;
   currency?: string;
   vatRate?: number | null;

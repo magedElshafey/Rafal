@@ -45,6 +45,7 @@ export type ProductDto = {
   discount_percentage: number | null;
   discount_end_at: string | null;
   badges: readonly string[];
+  badge_keys?: readonly string[];
   is_personalizable: boolean;
   is_wishlist: boolean;
   personalization_max_length: number | null;

@@ -46,7 +46,7 @@ function nonNegativeInteger(value: unknown, path: string): number {
 }
 
 function nullablePositiveInteger(value: unknown, path: string): number | null {
-  return value === null ? null : positiveInteger(value, path);
+  return value == null ? null : positiveInteger(value, path);
 }
 
 function decimalString(value: unknown, path: string): string {
@@ -266,6 +266,9 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
     badges: parseArray(source.badges, `${path}.badges`).map((badge, index) =>
       parseString(badge, `${path}.badges[${index}]`),
     ),
+    ...(Array.isArray(source.badge_keys) ? {
+      badge_keys: source.badge_keys.map(key => typeof key === "string" ? key : ""),
+    } : {}),
     is_personalizable: parseBoolean(
       source.is_personalizable,
       `${path}.is_personalizable`,

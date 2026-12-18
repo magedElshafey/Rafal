@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
 import { addCartLine } from "@/features/cart/actions/add-cart-line";
 import { updateCartLine } from "@/features/cart/actions/update-cart-line";
 import { removeCartLine } from "@/features/cart/actions/remove-cart-line";
@@ -21,7 +22,7 @@ import type {
   AddCartLineInput,
 } from "@/features/cart/types/cart.types";
 import { useBrowsingCity } from "@/features/location/components/browsing-city-provider";
-import { ProductQuickAddSheet, type QuickAddSuccessHandler } from "@/features/products/components/product-card/product-quick-add-sheet";
+import type { QuickAddSuccessHandler } from "@/features/products/components/product-card/product-quick-add-sheet";
 import type { ListingQuickAdd } from "@/features/products/types/product-listing.types";
 import {
   canStartQuickAdd,
@@ -87,6 +88,7 @@ export function ProductQuickAddControl({
   const queryClient = useQueryClient();
   const router = useRouter();
   const t = useTranslations("Common.productListing.quickAdd");
+  const listing = useTranslations("Common.productListing");
   const { committedCity, isChanging: cityTransitionLocked } = useBrowsingCity();
   const canonical = useQuery({
     ...currentCartQueryOptions(locale, null),
@@ -96,7 +98,6 @@ export function ProductQuickAddControl({
   const activationLockedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreTriggerFocus = useRef(false);
-  const [selectorOpen, setSelectorOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [isNavigating, startNavigation] = useTransition();
   const mutation = useMutation({
@@ -220,14 +221,9 @@ export function ProductQuickAddControl({
   };
   const triggerAccessibility = getQuickAddTriggerAccessibility(
     disabled || cityTransitionLocked || pending || directAddExhausted(cart.data),
-    selectorOpen,
+    false,
   );
-  const label =
-    quickAdd.kind === "direct"
-      ? t("add", { name: productName })
-      : quickAdd.kind === "customize"
-        ? t("customize", { name: productName })
-        : t("chooseOptions", { name: productName });
+  const label = t("add", { name: productName });
 
   const handleActivate = () => {
     if (
@@ -242,10 +238,7 @@ export function ProductQuickAddControl({
       return;
     }
 
-    const activation = getQuickAddActivation(
-      quickAdd,
-      committedCity?.id ?? null,
-    );
+    const activation = getQuickAddActivation(quickAdd);
     if (activation === "direct") {
       const input = getDirectQuickAddInput(productId, quickAdd);
       if (!input || directAddExhausted(queryClient.getQueryData(currentCartQueryKey(locale, null)))) return;
@@ -254,18 +247,13 @@ export function ProductQuickAddControl({
       return;
     }
 
-    if (activation === "selector") {
-      setSelectorOpen(true);
-      return;
-    }
-
     startNavigation(() => router.push(`/products/${slug}`));
   };
 
   return (
     <>
-      {line && !selectorOpen ? (
-        <div className="absolute end-2 bottom-[var(--product-card-quick-add-offset-block-end)] z-20 flex max-w-[calc(100%-1rem)] items-center gap-1" aria-busy={pending || undefined}>
+      {line ? (
+        <div className="flex min-w-0 items-center justify-center gap-1" aria-busy={pending || undefined}>
           <div className="flex h-8 min-w-0 items-center rounded-full bg-gold-500 text-gray-0 shadow-[var(--shadow-product-card-quick-add)]">
             <IconButton size="sm" className="text-inherit after:min-w-8 disabled:text-gray-0/50" variant="ghost" aria-label={t("decrease", { name: productName })}
               disabled={pending || cityTransitionLocked || canonical.isError || cart.isError || line.quantity <= 1}
@@ -283,34 +271,21 @@ export function ProductQuickAddControl({
             <button type="button" disabled={pending} className="absolute end-0 bottom-full mb-1 whitespace-nowrap rounded-sm bg-gray-0 px-2 type-caption underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { void reconcile().catch(() => rafalToast.error(t("errors.serviceUnavailable"))); }}>{t("sheet.retry")}</button>
           </>}
         </div>
-      ) : <IconButton
+      ) : <Button
         ref={triggerRef}
         aria-label={pending ? t("pending", { name: productName }) : label}
-        aria-busy={pending || undefined}
         aria-disabled={triggerAccessibility.ariaDisabled || undefined}
-        className="absolute end-2 bottom-[var(--product-card-quick-add-offset-block-end)] z-20 bg-gold-500 text-gray-0 shadow-[var(--shadow-product-card-quick-add)] aria-disabled:bg-gray-100 aria-disabled:text-gray-400"
+        className="w-full"
         disabled={triggerAccessibility.disabled}
         onClick={handleActivate}
         size="sm"
-        variant="filled"
+        variant="primary"
+        loading={pending}
+        loadingLabel={t("pending", { name: productName })}
       >
-        <span aria-hidden="true" className="type-body-lg font-bold leading-none">
-          +
-        </span>
-      </IconButton>}
+        {disabled ? listing("unavailable") : t("sheet.addToCart")}
+      </Button>}
       <span className="sr-only" role="status">{announcement}</span>
-      {selectorOpen && quickAdd.kind !== "direct" ? (
-        <ProductQuickAddSheet
-          onAdded={onAdded}
-          key={quickAdd.kind === "customize" ? slug : `${slug}:${committedCity?.id}`}
-          cityId={committedCity?.id ?? null}
-          locale={locale}
-          onOpenChange={setSelectorOpen}
-          productName={productName}
-          returnFocusRef={triggerRef}
-          slug={slug}
-        />
-      ) : null}
     </>
   );
 }

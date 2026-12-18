@@ -46,6 +46,8 @@ export function ListingProductCard({
   const commerce = true;
   const name = product.name;
   const cardProps = {
+    badgeKeys: product.badgeKeys,
+    badgeLabels: product.badges,
     badge: product.badges?.[0]
       ? { variant: "primary" as const, label: localizeProductBadge(product.badges[0], badgeLabels) }
       : product.badge

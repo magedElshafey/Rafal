@@ -47,6 +47,8 @@ export function HomeProductCard({
         />
         : undefined}
       badge={badge}
+      badgeKeys={product.badgeKeys}
+      badgeLabels={product.badges}
       href={`/products/${product.slug}`}
       image={product.imageUrl}
       secondaryImage={product.secondaryImageUrl}

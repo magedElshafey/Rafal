@@ -752,7 +752,12 @@
     "badges": {
       "discount": "Sale",
       "new": "New",
-      "personalization": "Personalized"
+      "personalization": "Personalized",
+      "out_of_stock": "Unavailable",
+      "free_shipping": "Free shipping",
+      "limited_offer": "Limited offer",
+      "best_seller": "Best seller",
+      "personalizable": "Personalized"
     },
     "sort": {
       "label": "Sort:",

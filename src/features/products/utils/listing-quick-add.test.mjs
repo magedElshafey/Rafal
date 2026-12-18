@@ -38,18 +38,17 @@ test("multiple variants require selection and never produce an Add input", () =>
   });
   assert.deepEqual(quickAdd, { kind: "select-options" });
   assert.equal(getDirectQuickAddInput("product-7", quickAdd), null);
-  assert.equal(getQuickAddActivation(quickAdd, 11), "selector");
-  assert.equal(getQuickAddActivation(quickAdd, null), "pdp");
+  assert.equal(getQuickAddActivation(quickAdd), "pdp");
 });
 
-test("customization opens the modal and never produces a direct Add input", () => {
+test("customization opens the PDP and never produces a direct Add input", () => {
   assert.equal(
     getDirectQuickAddInput("product-7", { kind: "customize" }),
     null,
   );
   assert.equal(
-    getQuickAddActivation({ kind: "customize" }, 11),
-    "selector",
+    getQuickAddActivation({ kind: "customize" }),
+    "pdp",
   );
 });
 

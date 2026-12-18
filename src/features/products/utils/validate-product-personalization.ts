@@ -3,6 +3,7 @@ import type {
   PersonalizationLanguage,
   ProductPersonalizationInput,
 } from "@/features/products/types/product-details.types";
+import { countPersonalizationGraphemes } from "@/features/products/utils/personalization-graphemes";
 
 export type ProductPersonalizationValidationError =
   | { code: "required" }
@@ -35,12 +36,13 @@ export function validateProductPersonalization(
     };
   }
 
-  if (input.text.length > config.maxLength) {
+  const actualLength = countPersonalizationGraphemes(input.text);
+  if (actualLength > config.maxLength) {
     return {
       valid: false,
       error: {
         code: "too-long",
-        actualLength: input.text.length,
+        actualLength,
         maxLength: config.maxLength,
       },
     };

@@ -83,17 +83,9 @@ function mapPersonalization(
   product: ProductDto,
 ): ProductPersonalizationConfig | null {
   if (!product.is_personalizable) return { enabled: false };
-  if (
-    product.personalization_max_length === null ||
-    !Number.isInteger(product.personalization_max_length) ||
-    product.personalization_max_length <= 0
-  ) {
-    return null;
-  }
-
   return {
     enabled: true,
-    maxLength: product.personalization_max_length,
+    maxLength: product.personalization_max_length ?? 15,
     allowedLanguages: product.personalization_languages?.flatMap(language =>
       language === "ar" ? ["arabic" as const] : language === "en" ? ["english" as const] : []) ?? [],
     additionalFee:
@@ -176,6 +168,7 @@ export function mapProductDtoToListingProduct(
   const original = priceVariant.effective_price_incl_vat ?? priceVariant.effective_price;
   return {
     badges: product.badges,
+    ...(product.badge_keys && { badgeKeys: product.badge_keys }),
     isWishlisted: product.is_wishlist,
     categoryId: product.category.id,
     id: String(product.id),
@@ -211,6 +204,8 @@ export function mapProductDtoToProductDetails(
 
   return {
     id: String(product.id),
+    badges: product.badges,
+    ...(product.badge_keys && { badgeKeys: product.badge_keys }),
     slug: product.slug,
     name: product.name,
     ...(product.country_code && { countryCode: product.country_code }),

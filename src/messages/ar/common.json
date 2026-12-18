@@ -762,7 +762,7 @@
         "serviceUnavailable": "سلة التسوق غير متاحة مؤقتًا. حاول مرة أخرى."
       }
     },
-    "badges": { "discount": "خصم", "new": "جديد", "personalization": "بالاسم" },
+    "badges": { "discount": "خصم", "new": "جديد", "personalization": "بالاسم", "out_of_stock": "غير متوفر", "free_shipping": "شحن مجاني", "limited_offer": "عرض محدود", "best_seller": "الأكثر مبيعًا", "personalizable": "بالاسم" },
     "sort": {
       "label": "الترتيب:",
       "relevance": "الأكثر صلة",

@@ -1,7 +1,9 @@
 import Image, { type ImageProps } from "next/image";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import type { BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ProductBadgeStack } from "@/features/products/components/product-badge-stack";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   HeartFilledIcon,
@@ -43,6 +45,8 @@ interface ProductCardBaseProps {
   originalPrice?: ReactNode;
   href?: string;
   badge?: ProductCardBadge;
+  badgeKeys?: readonly string[];
+  badgeLabels?: readonly string[];
   rating: ProductCardRating;
   wishlistAction?: ProductCardAction;
   wishlistControl?: ReactNode;
@@ -60,10 +64,8 @@ export type ProductCardProps = ProductCardBaseProps &
 
 interface ProductMediaProps extends Pick<
   ProductCardProps,
-  "badge" | "image" | "imageAlt" | "imagePriority" | "imageSizes" | "secondaryImage"
+  "badge" | "badgeKeys" | "badgeLabels" | "image" | "imageAlt" | "imagePriority" | "imageSizes" | "secondaryImage"
 > {
-  quickAddAction?: ProductCardAction;
-  quickAddControl?: ReactNode;
   unavailable: boolean;
   unavailableLabel?: ReactNode;
   wishlistAction?: ProductCardAction;
@@ -95,26 +97,18 @@ export function ProductCardWishlistButton({
 
 function ProductMedia({
   badge,
+  badgeKeys,
+  badgeLabels,
   image,
   imageAlt,
   imagePriority,
   imageSizes,
   secondaryImage,
-  quickAddAction,
-  quickAddControl,
   unavailable,
   unavailableLabel,
   wishlistAction,
   wishlistControl,
 }: ProductMediaProps) {
-  const visibleBadge = unavailable
-    ? unavailableLabel
-      ? { variant: "unavailable" as const, label: unavailableLabel }
-      : undefined
-    : badge;
-  const { label: quickAddLabel, ...quickAddButtonProps } = quickAddAction ?? {
-    label: "",
-  };
   const primaryImage = image ? (
     <Image
       src={image}
@@ -147,38 +141,15 @@ function ProductMedia({
         </div>
       )}
 
-      {visibleBadge ? (
-        <Badge
-          variant={visibleBadge.variant}
-          className="pointer-events-none absolute end-2 top-2 z-10"
-        >
-          {visibleBadge.label}
-        </Badge>
-      ) : null}
+      <ProductBadgeStack badgeKeys={badgeKeys} labels={badgeLabels}
+        legacyBadge={badge} unavailableLabel={unavailable ? unavailableLabel : undefined}
+        className="absolute end-2 top-2 z-10" />
 
       {wishlistControl ??
         (wishlistAction?.label ? (
           <ProductCardWishlistButton {...wishlistAction} />
         ) : null)}
 
-      {quickAddControl ??
-        (quickAddAction && quickAddLabel ? (
-          <IconButton
-            {...quickAddButtonProps}
-            aria-label={quickAddLabel}
-            disabled={unavailable || quickAddAction.disabled}
-            size="sm"
-            variant="filled"
-            className="absolute end-2 bottom-[var(--product-card-quick-add-offset-block-end)] z-20 bg-gold-500 text-gray-0 shadow-[var(--shadow-product-card-quick-add)]"
-          >
-            <span
-              aria-hidden="true"
-              className="type-body-lg font-bold leading-none"
-            >
-              +
-            </span>
-          </IconButton>
-        ) : null)}
     </div>
   );
 }
@@ -215,6 +186,8 @@ function ProductInfo({
 
 export function ProductCard({
   badge,
+  badgeKeys,
+  badgeLabels,
   className,
   href,
   image,
@@ -233,6 +206,7 @@ export function ProductCard({
   wishlistAction,
   wishlistControl,
 }: ProductCardProps) {
+  const { label: quickAddLabel, ...quickAddButtonProps } = quickAddAction ?? { label: "" };
   return (
     <article
       className={cn(
@@ -242,13 +216,13 @@ export function ProductCard({
     >
       <ProductMedia
         badge={badge}
+        badgeKeys={badgeKeys}
+        badgeLabels={badgeLabels}
         image={image}
         imageAlt={imageAlt}
         imagePriority={imagePriority}
         imageSizes={imageSizes}
         secondaryImage={href ? secondaryImage : null}
-        quickAddAction={quickAddAction}
-        quickAddControl={quickAddControl}
         unavailable={unavailable}
         unavailableLabel={unavailableLabel}
         wishlistAction={wishlistAction}
@@ -261,6 +235,9 @@ export function ProductCard({
         rating={rating}
         title={title}
       />
+      {quickAddControl || quickAddAction ? <div className="relative z-20 min-w-0 px-1.5">
+        {quickAddControl ?? (quickAddAction ? <Button {...quickAddButtonProps} size="sm" className="w-full" disabled={unavailable || quickAddAction.disabled}>{quickAddLabel}</Button> : null)}
+      </div> : null}
     </article>
   );
 }

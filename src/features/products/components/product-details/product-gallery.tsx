@@ -11,6 +11,7 @@ import {
   ImageIcon,
 } from "@/components/ui/icons";
 import { RafalModal } from "@/components/ui/rafal-modal";
+import { ProductBadgeStack } from "@/features/products/components/product-badge-stack";
 import type { ProductImage } from "@/features/products/types/product-details.types";
 import { formatProductMessage } from "@/features/products/utils/format-product-message";
 import {
@@ -20,6 +21,8 @@ import {
 } from "@/features/products/utils/product-gallery";
 
 type ProductGalleryProps = {
+  badgeKeys?: readonly string[];
+  badgeLabels?: readonly string[];
   copy: {
     closeLightbox: string;
     imagePositionTemplate: string;
@@ -43,6 +46,8 @@ const PRIMARY_SIZES =
   "(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) 672px, (max-width: 1279px) calc(50vw - 4.75rem), (max-width: 1439px) calc(50vw - 5.25rem), 636px";
 
 export function ProductGallery({
+  badgeKeys,
+  badgeLabels,
   copy,
   direction,
   images,
@@ -183,29 +188,32 @@ export function ProductGallery({
     >
       {selectedImage ? (
         <>
-          <button
-            ref={lightboxTriggerRef}
-            data-gallery-control
-            type="button"
-            aria-haspopup="dialog"
-            aria-label={`${formatProductMessage(copy.openImageTemplate, { image: selectedImage.alt })} — ${position(selectedImageIndex)}`}
-            className="group relative block w-full cursor-zoom-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            onClick={() => setLightboxOpen(true)}
-          >
-            <AppImage
-              key={selectedImage.src}
-              src={selectedImage.src}
-              alt={selectedImage.alt}
-              aspectRatio="1 / 1"
-              fit="contain"
-              sizes={PRIMARY_SIZES}
-              preload={selectedImage.src === initialImageSrc}
-              frameClassName="rounded-lg bg-gray-50"
-            />
-            <span className="absolute end-3 bottom-3 inline-flex size-10 items-center justify-center rounded-full border border-border bg-gray-0 text-gray-700 transition-colors duration-[var(--motion-duration-fast)] group-hover:border-gold-500 motion-reduce:transition-none">
-              <EyeIcon aria-hidden="true" className="size-4" />
-            </span>
-          </button>
+          <div className="relative">
+            <button
+              ref={lightboxTriggerRef}
+              data-gallery-control
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`${formatProductMessage(copy.openImageTemplate, { image: selectedImage.alt })} — ${position(selectedImageIndex)}`}
+              className="group relative block w-full cursor-zoom-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              onClick={() => setLightboxOpen(true)}
+            >
+              <AppImage
+                key={selectedImage.src}
+                src={selectedImage.src}
+                alt={selectedImage.alt}
+                aspectRatio="1 / 1"
+                fit="contain"
+                sizes={PRIMARY_SIZES}
+                preload={selectedImage.src === initialImageSrc}
+                frameClassName="rounded-lg bg-gray-50"
+              />
+              <span className="absolute end-3 bottom-3 inline-flex size-10 items-center justify-center rounded-full border border-border bg-gray-0 text-gray-700 transition-colors duration-[var(--motion-duration-fast)] group-hover:border-gold-500 motion-reduce:transition-none">
+                <EyeIcon aria-hidden="true" className="size-4" />
+              </span>
+            </button>
+            <ProductBadgeStack badgeKeys={badgeKeys} labels={badgeLabels} className="absolute end-3 top-3 z-10" />
+          </div>
           {navigation(false)}
           {canNavigate ? (
             <ul

@@ -74,6 +74,7 @@ function harness(initial = snapshot()) {
       if (name === "@/i18n/navigation") return { useRouter: () => ({ push() {} }) };
       if (name.includes("product-quick-add-sheet")) return { ProductQuickAddSheet: () => null };
       if (name === "@phosphor-icons/react") return { TrashIcon: () => null };
+      if (name === "@/components/ui/button") return { Button: "button" };
       if (name === "@/components/ui/icon-button") return { IconButton: "button" };
       if (name.startsWith("@/")) return load(`src/${name.slice(2)}`);
       return require(name);

@@ -353,10 +353,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
             },
             ratingLabelTemplate: t.raw("rating.label") as string,
             ratingSummaryTemplate: t.raw("rating.summary") as string,
-            socialProof: {
-              timesOrdered: t("socialProof.timesOrdered"),
-              viewersNow: t("socialProof.viewersNow"),
-            },
             skuTemplate: t.raw("sku") as string,
           },
           purchase: {

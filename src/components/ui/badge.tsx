@@ -13,6 +13,9 @@ const badgeVariants = cva(
         personalization: "bg-gold-500 text-gray-0",
         unavailable: "bg-gray-100 text-gray-1000",
         primary: "bg-gold-100  text-gold-600",
+        freeShipping: "bg-info text-gray-0",
+        limitedOffer: "bg-gold-800 text-gray-0",
+        bestSeller: "bg-gray-1000 text-gray-0",
       },
     },
     defaultVariants: {
