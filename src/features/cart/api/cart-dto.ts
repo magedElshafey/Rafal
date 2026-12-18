@@ -21,6 +21,7 @@ export type CartLineDto = {
   availability?: CartLineAvailabilityDto;
   product: {
     max_cart_item_quantity?: number;
+    max_order_quantity?: number;
     id: number;
     name: string;
     slug: string;

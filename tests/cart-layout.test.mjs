@@ -30,7 +30,7 @@ function harness(overrides = {}) {
   const events = [], slots = [];
   let cursor = 0;
   const state = { cart, projectionReady: true, projectedCart: cart, fulfillmentCityId: 1, ...overrides };
-  const mutations = { quantityErrors: new Map(), projectionDirty: false, projectionPending: false,
+  const mutations = { quantityErrors: new Map(), backendLimits: new Map(), projectionDirty: false, projectionPending: false,
     flushPendingMutations: async () => { events.push("flush"); return { ok: true }; },
     refreshProjection: async () => { events.push("refresh"); return state.cart; },
     canNavigate: () => true, ...overrides.mutations };
@@ -96,13 +96,13 @@ test("quantity rejection is associated with the affected line only", () => {
   assert.equal(tree.filter(node => node.props.role === "alert" && node.props.id === "quantity-error-2").length, 1);
 });
 
-test("cart increase controls count all lines for the same variant", () => {
+test("cart increase controls count product lines across variants and keep stock separate", () => {
   const snapshot = structuredClone(cart);
   snapshot.lines = [
     { ...snapshot.lines[0], variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
-    { ...snapshot.lines[0], id: "2", variant: { ...snapshot.lines[0].variant, id: "75" }, quantity: 2 },
+    { ...snapshot.lines[0], id: "2", variant: { ...snapshot.lines[0].variant, id: "76" }, quantity: 2 },
   ];
-  snapshot.lines.forEach(line => { line.product.maxCartItemQuantity = 4; });
+  snapshot.lines.forEach(line => { line.product.maxOrderQuantity = 4; });
   const renderButtons = () => nodes(harness({ cart: snapshot, projectedCart: snapshot }).render({
     maxQuantity: 10,
     copy: { ...copy, increase: "Increase", decrease: "Decrease" },
@@ -111,8 +111,8 @@ test("cart increase controls count all lines for the same variant", () => {
   assert.ok(renderButtons().every(button => button.props.disabled));
   snapshot.lines[1].quantity = 1;
   assert.ok(renderButtons().every(button => !button.props.disabled));
-  snapshot.lines[0].availability.available = 3;
-  snapshot.lines[1].availability.available = 3;
+  snapshot.lines[0].availability.available = 2;
+  snapshot.lines[1].availability.available = 1;
   assert.ok(renderButtons().every(button => button.props.disabled));
 });
 

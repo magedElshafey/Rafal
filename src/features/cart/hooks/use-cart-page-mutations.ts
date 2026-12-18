@@ -26,6 +26,7 @@ import type {
   CartMutationError,
   CartSnapshot,
 } from "@/features/cart/types/cart.types";
+import { heldProductQuantity, heldVariantQuantity } from "@/features/cart/utils/product-quantity";
 
 type CartPageMutationOptions = {
   cityTransitionLocked: boolean;
@@ -114,6 +115,7 @@ export function useCartPageMutations({
   const revisionRef = useRef(0);
   const dirtyRef = useRef(false);
   const [quantityErrors, setQuantityErrors] = useState<ReadonlyMap<string, CartMutationError>>(new Map());
+  const limitTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [projectionDirty, setProjectionDirty] = useState(false);
   const [pendingOperationCount, setPendingOperationCount] = useState(0);
   const [attemptedProjection, setAttemptedProjection] = useState("");
@@ -143,11 +145,29 @@ export function useCartPageMutations({
     setDirty(true);
     notify();
   }, [notify, setDirty]);
+  const showLimit = useCallback((lineId: string, error: CartMutationError) => {
+    const previous = limitTimersRef.current.get(lineId);
+    if (previous) clearTimeout(previous);
+    setQuantityErrors(current => new Map(current).set(lineId, error));
+    limitTimersRef.current.set(lineId, setTimeout(() => {
+      limitTimersRef.current.delete(lineId);
+      setQuantityErrors(current => {
+        if (current.get(lineId) !== error) return current;
+        const next = new Map(current);
+        next.delete(lineId);
+        return next;
+      });
+    }, 3000));
+  }, []);
+  useEffect(() => () => { for (const timer of limitTimersRef.current.values()) clearTimeout(timer); }, []);
   const reportFailure = useCallback((error: CartMutationError, lineId?: string) => {
     failuresRef.current += 1;
-    if (lineId !== undefined) setQuantityErrors(previous => new Map(previous).set(lineId, error));
+    if (lineId !== undefined && error.code === "quantity-limit-exceeded") {
+      showLimit(lineId, error);
+    }
+    else if (lineId !== undefined) setQuantityErrors(previous => new Map(previous).set(lineId, error));
     else onErrorRef.current(error);
-  }, []);
+  }, [showLimit]);
   const cancelProjection = useCallback(() => queryClient.cancelQueries({
     queryKey: currentCartQueryKey(locale, fulfillmentCityId), exact: true,
   }), [fulfillmentCityId, locale, queryClient]);
@@ -289,6 +309,9 @@ export function useCartPageMutations({
   }, [fulfillmentCityId, locale, queryClient, refreshProjection]);
 
   const clearQuantityError = useCallback((lineId: string) => {
+    const timer = limitTimersRef.current.get(lineId);
+    if (timer) clearTimeout(timer);
+    limitTimersRef.current.delete(lineId);
     setQuantityErrors(previous => {
       if (!previous.has(lineId)) return previous;
       const next = new Map(previous);
@@ -344,7 +367,7 @@ export function useCartPageMutations({
             }
 
             if (latest.desired === sentQuantity) {
-              clearQuantityError(lineId);
+              if (!limitTimersRef.current.has(lineId)) clearQuantityError(lineId);
               quantitiesRef.current.delete(lineId);
               applyCanonicalCart(result.cart);
               return succeeded;
@@ -397,13 +420,10 @@ export function useCartPageMutations({
       if (!cart || !line) return;
       const quantity = (quantitiesRef.current.get(lineId)?.desired ?? line.quantity) + delta;
       if (quantity < 1) return;
-      const variantQuantity = cart.lines.reduce(
-        (total, candidate) => candidate.variant.id === line.variant.id
-          ? total + (candidate.id === lineId ? quantity : candidate.quantity)
-          : total,
-        0,
-      );
-      if (delta > 0 && variantQuantity > Math.min(maxQuantity, line.product.maxCartItemQuantity ?? maxQuantity)) return;
+      const variantQuantity = heldVariantQuantity(cart, line.variant.id, lineId) + quantity;
+      const productQuantity = heldProductQuantity(cart, line.product.id, lineId) + quantity;
+      const productLimit = line.product.maxOrderQuantity ?? maxQuantity;
+      if (delta > 0 && productQuantity > productLimit) return;
       // Canonical responses omit availability; retain the fulfillment city's last
       // confirmed projection as a control ceiling, never as Checkout eligibility.
       const projectedLine = queryClient.getQueryData<CartSnapshot>(
@@ -416,6 +436,11 @@ export function useCartPageMutations({
       }
 
       clearQuantityError(lineId);
+      if (delta > 0 && productQuantity === productLimit) {
+        showLimit(lineId, { code: "quantity-limit-exceeded", maxOrderQuantity: productLimit });
+      } else if (delta > 0 && availability?.available === variantQuantity) {
+        showLimit(lineId, { code: "stock-limit-reached", available: availability.available });
+      }
       // TanStack cancels/reverts synchronously before returning its completion promise.
       void cancelProjection();
       markDirty();
@@ -433,7 +458,7 @@ export function useCartPageMutations({
         overlayPendingIntent,
       );
       void syncLine(lineId);
-    }, [cancelProjection, cityTransitionLocked, clearQuantityError, fulfillmentCityId, locale, markDirty, maxQuantity, overlayPendingIntent, queryClient, syncLine],
+    }, [cancelProjection, cityTransitionLocked, clearQuantityError, fulfillmentCityId, locale, markDirty, maxQuantity, overlayPendingIntent, queryClient, showLimit, syncLine],
   );
 
   const removeLine = useCallback(

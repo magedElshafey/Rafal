@@ -470,6 +470,8 @@
       "generic": "Your cart could not be updated. Please try again.",
       "countryConflict": "This cart belongs to another country or its delivery city conflicts with this store. Use the delivery location selector to choose this store; you will be asked before a populated cart is cleared.",
       "validation": "That quantity is not available. Your cart has not changed.",
+      "quantityLimit": "You have reached the maximum of {max} units for this product.",
+      "stockLimit": "Only {max} units are available.",
       "notFound": "This cart item is no longer available. Refresh the cart and try again.",
       "retry": "Try again"
     }
@@ -550,6 +552,7 @@
         "unavailableAtLocation": "This product is unavailable at your selected delivery location.",
         "outOfStock": "This product is out of stock.",
         "quantityLimit": "You can add up to {max} of this item.",
+        "stockLimit": "Only {max} units are available.",
         "invalidPersonalization": "Check the engraving text: use characters matching the selected language (Arabic or English), stay within the character limit, and try again.",
         "cartSessionFailure": "We could not create your cart. Please try again.",
         "serviceUnavailable": "The cart is temporarily unavailable. Please try again."
@@ -742,6 +745,8 @@
         "unavailableAtLocation": "This product is unavailable at your selected location.",
         "outOfStock": "This product is out of stock.",
         "quantityLimit": "You have reached the quantity limit for this product.",
+        "quantityLimitAtMax": "You have reached the maximum of {max} units for this product.",
+        "stockLimitAtMax": "Only {max} units are available.",
         "invalidPersonalization": "Check the engraving text: use characters matching the selected language (Arabic or English), stay within the character limit, and try again.",
         "productUnavailable": "This product is currently unavailable.",
         "variantInvalid": "This product option is no longer available.",

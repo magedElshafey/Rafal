@@ -239,6 +239,10 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
   return {
     ...countryFields,
     id,
+    ...(source.max_order_quantity === undefined ? {} : {
+      max_order_quantity: source.max_order_quantity === null ? null
+        : nonNegativeInteger(source.max_order_quantity, `${path}.max_order_quantity`),
+    }),
     ...(source.max_cart_item_quantity === undefined
       ? {}
       : {
@@ -255,6 +259,12 @@ export function parseProductDto(value: unknown, path = "product"): ProductDto {
     description: parseNullableString(source.description, `${path}.description`),
     slug,
     base_price: decimalString(source.base_price, `${path}.base_price`),
+    ...(source.price_incl_vat === undefined ? {} : {
+      price_incl_vat: nullableDecimalString(source.price_incl_vat, `${path}.price_incl_vat`),
+    }),
+    ...(source.discounted_price_incl_vat === undefined ? {} : {
+      discounted_price_incl_vat: nullableDecimalString(source.discounted_price_incl_vat, `${path}.discounted_price_incl_vat`),
+    }),
     discount_percentage: parseNullableNumber(
       source.discount_percentage,
       `${path}.discount_percentage`,

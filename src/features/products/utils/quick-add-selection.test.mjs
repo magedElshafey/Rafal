@@ -31,16 +31,16 @@ test("the expected city is only accepted when it matches durable authority", () 
   assert.equal(assertExpectedQuickAddCity(27, 27), "ok");
 });
 
-test("remaining quantity subtracts all existing lines for the exact variant", () => {
+test("remaining quantity respects product aggregate and separate variant stock", () => {
   const cart = {
     lines: [
-      { quantity: 2, variant: { id: "variant-a" } },
-      { quantity: 1, variant: { id: "variant-b" } },
-      { quantity: 3, variant: { id: "variant-a" } },
+      { id: "1", quantity: 2, product: { id: "product-a" }, variant: { id: "variant-a" } },
+      { id: "2", quantity: 1, product: { id: "product-a" }, variant: { id: "variant-b" } },
+      { id: "3", quantity: 3, product: { id: "product-a" }, variant: { id: "variant-a" } },
     ],
   };
-  assert.equal(getQuickAddRemainingQuantity(8, cart, "variant-a"), 3);
-  assert.equal(getQuickAddRemainingQuantity(8, undefined, "variant-a"), null);
+  assert.equal(getQuickAddRemainingQuantity(8, 8, cart, "product-a", "variant-a"), 2);
+  assert.equal(getQuickAddRemainingQuantity(8, 8, undefined, "product-a", "variant-a"), null);
 });
 
 test("Add requires an exact available variant, safe quantity, and current city", () => {

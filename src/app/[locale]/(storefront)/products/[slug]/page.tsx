@@ -164,9 +164,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     product,
     configuration,
   );
-  const maxOrderQuantity = product.maxCartItemQuantity === undefined
-    ? settings.maxCartItemQuantity
-    : Math.min(product.maxCartItemQuantity, settings.maxCartItemQuantity);
+  const maxOrderQuantity = product.maxCartItemQuantity ?? settings.maxCartItemQuantity;
   const availabilityByVariantId: VariantAvailabilityById = product.countryCode
     ? Object.fromEntries(product.variants.map((variant) => [variant.id, variant.inStock
       ? { status: "available", maxOrderQuantity }
@@ -369,6 +367,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               quantityLimitTemplate: t.raw(
                 "purchase.errors.quantityLimit",
               ) as string,
+              stockLimitTemplate: t.raw("purchase.errors.stockLimit") as string,
               serviceUnavailable: t("purchase.errors.serviceUnavailable"),
               unavailableAtLocation: t("purchase.errors.unavailableAtLocation"),
               variantInvalid: t("purchase.errors.variantInvalid"),

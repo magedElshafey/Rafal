@@ -165,7 +165,6 @@ export function mapProductDtoToListingProduct(
   if (!priceVariant) return null;
 
   const price = getVariantPricePresentation(priceVariant);
-  const original = priceVariant.effective_price_incl_vat ?? priceVariant.effective_price;
   return {
     badges: product.badges,
     ...(product.badge_keys && { badgeKeys: product.badge_keys }),
@@ -177,14 +176,12 @@ export function mapProductDtoToListingProduct(
     inStock: product.variants.some(isVariantInStock),
     name: product.name,
     originalPrice: price.original ?? undefined,
+    originalPriceText: price.originalText ?? undefined,
     ...(product.currency && { currency: product.currency }),
     personalizable: product.is_personalizable,
     price: price.current,
-    ...(product.currencyDetails && {
-      currencyDetails: product.currencyDetails,
-      priceText: price.hasDiscount ? priceVariant.discounted_price_incl_vat ?? priceVariant.discounted_price ?? original : original,
-      originalPriceText: price.hasDiscount ? original : undefined,
-    }),
+    priceText: price.currentText,
+    ...(product.currencyDetails && { currencyDetails: product.currencyDetails }),
     quickAdd: deriveListingQuickAdd(product),
     ratingAverage: product.rating_average,
     reviewsCount: product.reviews_count,
@@ -212,7 +209,7 @@ export function mapProductDtoToProductDetails(
     ...(product.currency && { currency: product.currency }),
     ...(product.vat_rate !== undefined && { vatRate: product.vat_rate }),
     description: { html: product.description ?? "" },
-    maxCartItemQuantity: product.max_cart_item_quantity ?? undefined,
+    maxCartItemQuantity: product.max_order_quantity ?? undefined,
     isWishlisted: product.is_wishlist,
     category: product.category ? {
       id: String(product.category.id),

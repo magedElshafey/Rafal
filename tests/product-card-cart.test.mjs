@@ -70,7 +70,7 @@ function harness(initial = snapshot()) {
       if (name === "@/features/cart/api/cart-recommendations-query") return { invalidateCartRecommendations: async () => { state.recommendationRefreshes++; } };
       if (name === "@/features/cart/api/cart-recommendation-lifecycle") return { beginRecommendationTransition: () => ({ ready: Promise.resolve(), finish() {} }) };
       if (name === "@/features/location/components/browsing-city-provider") return { useBrowsingCity: () => ({ committedCity: { id: 1 }, isChanging: state.locked }) };
-      if (name === "@/lib/rafal-toast") return { useRafalToast: () => ({ success() {}, error: value => state.errors.push(value) }) };
+      if (name === "@/lib/rafal-toast") return { useRafalToast: () => ({ success() {}, info() {}, error: value => state.errors.push(value) }) };
       if (name === "@/i18n/navigation") return { useRouter: () => ({ push() {} }) };
       if (name.includes("product-quick-add-sheet")) return { ProductQuickAddSheet: () => null };
       if (name === "@phosphor-icons/react") return { TrashIcon: () => null };

@@ -193,6 +193,9 @@ function parseLine(value: unknown, path: string): CartLineDto {
         }
       : {}),
     product: {
+      ...(product.max_order_quantity != null && {
+        max_order_quantity: nonNegativeInteger(product.max_order_quantity, `${path}.product.max_order_quantity`),
+      }),
       ...(product.max_cart_item_quantity != null && {
         max_cart_item_quantity: nonNegativeInteger(product.max_cart_item_quantity, `${path}.product.max_cart_item_quantity`),
       }),

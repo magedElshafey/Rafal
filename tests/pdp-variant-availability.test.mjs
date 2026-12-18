@@ -33,7 +33,7 @@ function loadSource(relativePath) {
     },
   });
   vm.runInNewContext(outputText, {
-    console, process, module: loaded, exports: loaded.exports,
+    console, process, setTimeout: () => 0, clearTimeout: () => {}, module: loaded, exports: loaded.exports,
     require: (specifier) => {
       if (specifier.startsWith("@phosphor-icons/")) return visualStub;
       if (specifier === "next-intl") return { useTranslations: () => key => key };
@@ -70,6 +70,7 @@ function loadSource(relativePath) {
       if (specifier === "@/features/cart/hooks/use-current-cart") return { useCurrentCart: () => ({ data: { lines: cartLines } }) };
       if (specifier === "@/features/location/components/browsing-city-provider") return { useBrowsingCity: () => ({ isChanging: false }) };
       if (specifier === "@/i18n/navigation") return { useRouter: () => ({}) };
+      if (specifier === "@/features/cart/utils/product-quantity") return loadSource("src/features/cart/utils/product-quantity");
       if (specifier.startsWith("@/features/cart/")) return {};
       if (specifier.startsWith("@/components/") ||
           specifier.startsWith("@/features/products/components/")) return visualStub;
@@ -111,7 +112,7 @@ function productDtoWithKeys(firstKey = "length") {
 
 function productWithKeys(firstKey = "length", maxCartItemQuantity = 20) {
   return mapProductDtoToProductDetails({
-    ...productDtoWithKeys(firstKey), max_cart_item_quantity: maxCartItemQuantity,
+    ...productDtoWithKeys(firstKey), max_order_quantity: maxCartItemQuantity,
   });
 }
 
@@ -127,9 +128,7 @@ function productWithAttributes(attributes) {
 async function renderOptions(product, warehouseId = 6, selectedOptions = product.variants[0]?.attributes ?? {}, showHeader = false, settingsLimit) {
   const availabilityByVariantId = await getResolvedVariantAvailability({
     variants: product.variants, warehouseId,
-    maxOrderQuantity: settingsLimit === undefined ? product.maxCartItemQuantity
-      : product.maxCartItemQuantity === undefined ? settingsLimit
-        : Math.min(product.maxCartItemQuantity, settingsLimit),
+    maxOrderQuantity: product.maxCartItemQuantity ?? settingsLimit,
   });
   const markup = renderToStaticMarkup(React.createElement(ProductPurchasePanel, {
     product, availabilityByVariantId, availability: availabilityByVariantId["49"],
@@ -202,7 +201,7 @@ function createExperienceRenderer(product, availabilityByVariantId) {
     try {
       const tree = ProductPurchaseExperience({
         product: nextProduct, availabilityByVariantId: nextAvailability, locale: "en",
-        copy: { panel: {}, purchase: { errors: {}, sticky: {} }, gallery: {} },
+        copy: { panel: {}, purchase: { errors: { quantityLimitTemplate: "Maximum {max}", stockLimitTemplate: "Stock {max}" }, sticky: {} }, gallery: {} },
       });
       const elements = [];
       const visit = (element) => {
@@ -276,12 +275,12 @@ test("selection retains exact keys and never guesses an identity for a disjoint 
 test("Product limit parsing accepts null, missing, valid and zero; rejects malformed values", () => {
   const payload = { ...productDtoWithKeys(), variants: [] };
   for (const limit of [undefined, null, 0, 5, 150]) {
-    const dto = parseProductDto({ ...payload, ...(limit === undefined ? {} : { max_cart_item_quantity: limit }) });
-    assert.equal(dto.max_cart_item_quantity, limit);
+    const dto = parseProductDto({ ...payload, ...(limit === undefined ? {} : { max_order_quantity: limit }) });
+    assert.equal(dto.max_order_quantity, limit);
     assert.equal(mapProductDtoToProductDetails(dto).maxCartItemQuantity, limit ?? undefined);
   }
   for (const limit of [-1, 1.5, "5", "", false, {}, [], NaN, Infinity]) {
-    assert.throws(() => parseProductDto({ ...payload, max_cart_item_quantity: limit }), /max_cart_item_quantity/);
+    assert.throws(() => parseProductDto({ ...payload, max_order_quantity: limit }), /max_order_quantity/);
   }
 });
 
@@ -294,7 +293,7 @@ test("effective limits use product limits or warehouse stock, preserve zero and 
       ...variant,
       attributes: Object.assign(Object.create(prototype), variant.attributes),
     }));
-    if (limit !== undefined) payload.max_cart_item_quantity = limit;
+    if (limit !== undefined) payload.max_order_quantity = limit;
     const product = mapProductDtoToProductDetails(parseProductDto(payload));
     product.variants[0].warehouseStocks.push({ warehouseId: 7, quantity: 3 });
     const { availabilityByVariantId, markup } = await renderOptions(product);
@@ -320,13 +319,13 @@ test("effective limits use product limits or warehouse stock, preserve zero and 
 
 test("cart-held quantity across lines caps selector and Add; exhausted and zero limits block mutation", async () => {
   try {
-    for (const [limit, held, remaining] of [[5, 2, 3], [5, 5, 0], [5, 6, 0], [0, 0, 0], [undefined, 98, 2]]) {
+    for (const [limit, held, remaining] of [[5, 2, 3], [5, 5, 0], [5, 6, 0], [0, 0, 0], [undefined, 98, 0]]) {
       const product = productWithKeys();
       product.maxCartItemQuantity = limit;
       cartLines = [
         { product: { id: "17" }, variant: { id: "49" }, quantity: Math.floor(held / 2) },
         { product: { id: "17" }, variant: { id: "49" }, quantity: Math.ceil(held / 2) },
-        { product: { id: "17" }, variant: { id: "50" }, quantity: 100 },
+        { product: { id: "18" }, variant: { id: "50" }, quantity: 100 },
       ];
       const { availabilityByVariantId } = await renderOptions(product);
       const render = createExperienceRenderer(product, availabilityByVariantId);
@@ -357,12 +356,12 @@ test("existing selection clamps immediately when warehouse stock or product limi
   assert.equal(render(product, zero.availabilityByVariantId).panel.canAddToCart, false);
 });
 
-test("PDP and Quick Add cap optional product limits with country public settings", () => {
+test("PDP and Quick Add use effective product limits, with settings only as fallback", () => {
   const page = readFileSync(path.join(root, "src/app/[locale]/(storefront)/products/[slug]/page.tsx"), "utf8");
   const quickAdd = readFileSync(path.join(root, "src/features/products/server/quick-add-selection-boundary.ts"), "utf8");
   for (const source of [page, quickAdd]) {
     assert.match(source, /getPublicSettings\(locale\)/);
-    assert.match(source, /Math\.min\(product\.maxCartItemQuantity, settings\.maxCartItemQuantity\)/);
+    assert.match(source, /product\.maxCartItemQuantity \?\? settings\.maxCartItemQuantity/);
   }
   assert.match(page, /maxOrderQuantity,\s*variants: product\.variants/);
   assert.match(quickAdd, /maxOrderQuantity: product\.maxCartItemQuantity/);
@@ -377,9 +376,10 @@ test("QA11 stock 20 and store cap 10 use product cap 4 for messages, controls an
     const { availabilityByVariantId, markup } = await renderOptions(product, 6, undefined, false, 10);
     assert.equal(availabilityByVariantId["49"].maxOrderQuantity, 4);
     assert.match(markup, /Available 4/);
-    assert.match(markup, /Remaining 4/);
+    assert.doesNotMatch(markup, /Remaining 4/);
     const render = createExperienceRenderer(product, availabilityByVariantId);
     for (let count = 0; count < 8; count++) render().panel.onIncreaseQuantity();
+    assert.match(render().panel.limitNotice, /4/);
     assert.equal(render().panel.quantity, 4);
     assert.equal(render().panel.remainingAddable, 4);
     addedLine = null;
@@ -409,6 +409,10 @@ test("store cap preserves lower stock and optional product-specific limit", asyn
   const lowerProductLimit = { ...product, maxCartItemQuantity: 2 };
   const productCapped = await renderOptions(lowerProductLimit, 6, undefined, false, 4);
   assert.equal(productCapped.availabilityByVariantId["49"].maxOrderQuantity, 2);
+  const higherEffectiveLimit = { ...product, maxCartItemQuantity: 20 };
+  higherEffectiveLimit.variants[0].warehouseStocks[0].quantity = 100;
+  const notOverridden = await renderOptions(higherEffectiveLimit, 6, undefined, false, 4);
+  assert.equal(notOverridden.availabilityByVariantId["49"].maxOrderQuantity, 20);
 });
 
 test("Size selectors render each customer value once, with no SKU in text or accessible names", async () => {

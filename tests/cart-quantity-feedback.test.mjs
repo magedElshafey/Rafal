@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import * as productQuantity from "../src/features/cart/utils/product-quantity.ts";
 
 test("concurrent quantity rejection reconciles only its line and a fresh success clears its feedback", async () => {
   const lines = ["a", "b"].map(id => ({ id, quantity: 1, variant: { id }, product: {} }));
@@ -14,6 +15,7 @@ test("concurrent quantity rejection reconciles only its line and a fresh success
   const react = {
     useRef(value) { return slots[cursor++] ??= { current: value }; },
     useCallback(fn) { return fn; },
+    useMemo(fn) { return fn(); },
     useEffect() {},
     useState(initial) {
       const index = cursor++;
@@ -38,6 +40,7 @@ test("concurrent quantity rejection reconciles only its line and a fresh success
       updateCurrentCartQueryData: (_client, _locale, _city, update) => { cart = update(cart); },
       setCurrentCartQueryData: (_client, _locale, snapshot) => { cart = snapshot; },
     },
+    "@/features/cart/utils/product-quantity": productQuantity,
   };
   const file = new URL("../src/features/cart/hooks/use-cart-page-mutations.ts", import.meta.url);
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: {

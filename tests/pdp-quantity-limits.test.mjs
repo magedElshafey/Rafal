@@ -24,7 +24,7 @@ function createHarness() {
   let settleMutation;
   const forbidden = () => assert.fail("Live I/O is forbidden in quantity tests");
   const visuals = new Proxy({}, { get: () => () => null });
-  const context = vm.createContext({ console, fetch: forbidden });
+  const context = vm.createContext({ console, fetch: forbidden, setTimeout: () => 0, clearTimeout: () => {} });
   const mocks = {
     "server-only": {},
     "@/features/cart/api/cart-mutation": {},
@@ -91,6 +91,7 @@ function createHarness() {
       if (specifier in mocks) return mocks[specifier];
       if (specifier === "react/jsx-runtime") return require(specifier);
       if (specifier.startsWith("@/components/") || specifier.startsWith("@/features/products/components/")) return visuals;
+      if (specifier === "@/features/cart/utils/product-quantity") return loadSource("src/features/cart/utils/product-quantity");
       if (specifier.startsWith("@/features/products/") ||
           ["@/lib/variant-attributes", "@/lib/api/runtime-validation"].includes(specifier)) {
         return loadSource(`src/${specifier.slice(2)}`);
@@ -112,6 +113,7 @@ function createHarness() {
 
   return {
     submissions,
+    held: (productId) => loadSource("src/features/cart/utils/product-quantity").heldProductQuantity({ lines: cartLines }, productId),
     settle: () => settleMutation?.(),
     setCart: (lines) => { cartLines = lines.map(line => ({ ...line, product: { id: "9001" } })); },
     product: (payload) => {
@@ -119,8 +121,8 @@ function createHarness() {
       // validation instead of relaxing it or omitting variant attributes.
       const dto = parseProductDto(vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(payload))})`, context));
       const product = mapProductDtoToProductDetails(dto);
-      assert.equal(dto.max_cart_item_quantity, payload.max_cart_item_quantity);
-      assert.equal(product.maxCartItemQuantity, payload.max_cart_item_quantity ?? undefined);
+      assert.equal(dto.max_order_quantity, payload.max_order_quantity);
+      assert.equal(product.maxCartItemQuantity, payload.max_order_quantity ?? undefined);
       return product;
     },
     availability: (product, warehouseId = 6) => getResolvedVariantAvailability({
@@ -133,7 +135,7 @@ function createHarness() {
         copy: { panel: {
           quantity: { title: "Quantity", decrease: "Decrease", increase: "Increase", labelTemplate: "{value}", remainingHintTemplate: "Remaining {max}" },
           price: {}, addToCart: "Add to cart", skuTemplate: "SKU {sku}",
-        }, purchase: { errors: {}, sticky: {} }, gallery: {} },
+        }, purchase: { errors: { quantityLimitTemplate: "Maximum {max}", stockLimitTemplate: "Stock {max}" }, sticky: {} }, gallery: {} },
       });
       const nodes = descendants(tree);
       const panel = nodes.find((node) => node.props.onIncreaseQuantity).props;
@@ -173,7 +175,7 @@ function fixture(limit, stocks = [[6, 100]]) {
     viewers_now: 0, times_ordered: 0, rating_average: 0, reviews_count: 0,
     category: { id: 9002, name: "Synthetic category", slug: "synthetic-category" },
     images: [], discount_percentage: 0, discount_end_at: null,
-    ...(limit === undefined ? {} : { max_cart_item_quantity: limit }),
+    ...(limit === undefined ? {} : { max_order_quantity: limit }),
     variants: [9003, 9004].map((id) => ({
       id, sku: `SYNTHETIC-${id}`, attributes: { size: String(id) },
       effective_price: "100.00", effective_price_incl_vat: "115.00",
@@ -187,7 +189,7 @@ function assertCap(harness, product, availability, remaining) {
   const render = () => harness.render(product, availability);
   for (let i = 0; i < remaining + 3; i++) {
     const view = render();
-    assert.ok(view.panel.quantity <= remaining);
+    assert.ok(view.panel.quantity <= remaining, `quantity ${view.panel.quantity}, remaining ${remaining}, calculated ${view.panel.remainingAddable}`);
     assert.equal(view.output, view.panel.quantity);
     // Invoke even disabled controls to test handler guards as well as UI props.
     view.increase.onClick();
@@ -251,15 +253,16 @@ for (const [name, stocks] of [
   });
 }
 
-test("cart holds 3 across lines with limit 5 -> only 2 additional units; exhaustion blocks Add", async () => {
+test("cart holds three across variants with limit five -> only two additional units", async () => {
   const harness = createHarness();
   const product = harness.product(fixture(5));
   const availability = await harness.availability(product);
   harness.setCart([
     { variant: { id: "9003" }, quantity: 1 },
-    { variant: { id: "9003" }, quantity: 2 },
-    { variant: { id: "9004" }, quantity: 100 },
+    { variant: { id: "9003" }, quantity: 1 },
+    { variant: { id: "9004" }, quantity: 1 },
   ]);
+  assert.equal(harness.held(product.id), 3);
   assertCap(harness, product, availability, 2);
   for (const held of [5, 6]) {
     harness.setCart([{ variant: { id: "9003" }, quantity: held }]);
@@ -279,7 +282,7 @@ test("switching variants recalculates stock and held quantities before Add", asy
   assert.equal(harness.render(product, availability).output, 1);
   assertCap(harness, product, availability, 2);
   harness.render(product, availability).panel.onSelectOption("size", "9003");
-  assertCap(harness, product, availability, 5);
+  assertCap(harness, product, availability, 4);
 });
 
 test("switching warehouses clamps an existing quantity and blocks unavailable stock", async () => {

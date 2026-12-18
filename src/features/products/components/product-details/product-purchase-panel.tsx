@@ -82,6 +82,7 @@ export type ProductPurchasePanelCopy = {
 type ProductPurchasePanelProps = {
   cartControls?: ReactNode;
   addToCartErrorMessage: string | null;
+  limitNotice?: string | null;
   addingToCartLabel: string;
   availability: ResolvedVariantAvailability;
   availabilityByVariantId: VariantAvailabilityById;
@@ -259,6 +260,7 @@ function AvailabilityMessage({
 export function ProductPurchasePanel({
   cartControls,
   addToCartErrorMessage,
+  limitNotice,
   addingToCartLabel,
   availability,
   availabilityByVariantId,
@@ -401,13 +403,7 @@ export function ProductPurchasePanel({
             </button>
           </div>
         </div>
-        {product.maxCartItemQuantity !== undefined && remainingAddable !== null ? (
-          <p className="type-caption text-gray-500">
-            {formatProductMessage(copy.quantity.remainingHintTemplate, {
-              max: remainingAddable,
-            })}
-          </p>
-        ) : null}
+        {limitNotice ? <p role="status" className="type-caption text-gold-700">{limitNotice}</p> : null}
         <div>
           <Button
             data-pdp-add

@@ -90,6 +90,8 @@ export type CartPageCopy = {
     generic: string;
     countryConflict: string;
     validation: string;
+    quantityLimit: string;
+    stockLimit: string;
     notFound: string;
     retry: string;
   };
@@ -160,11 +162,9 @@ function errorMessage(
   copy: CartPageCopy["errors"],
 ): string {
   if ("message" in error && error.message) return error.message;
-  if (
-    error.code === "validation-rejected" ||
-    error.code === "quantity-limit-exceeded"
-  )
-    return copy.validation;
+  if (error.code === "quantity-limit-exceeded") return copy.quantityLimit.replace("{max}", String(error.maxOrderQuantity));
+  if (error.code === "stock-limit-reached") return copy.stockLimit.replace("{max}", String(error.available));
+  if (error.code === "validation-rejected") return copy.validation;
   if (error.code === "line-not-found") return copy.notFound;
   if (error.code === "cart-country-conflict") return copy.countryConflict;
   return copy.generic;
@@ -574,7 +574,7 @@ export function CartPage({
                       </strong>
                       <span className="mt-1 block type-caption text-gray-400">
                         {copy.unitPrice}: {" "}
-                        {line.discountActive ? (
+                        {line.discountActive && Number(line.unitRegularPrice.amount) > Number(line.unitPrice.amount) ? (
                           <del className="me-1">
                             <bdi>{formatMoney(locale, line.unitRegularPrice, cart.summary.vat.rate)}</bdi>
                           </del>
@@ -624,7 +624,7 @@ export function CartPage({
                       aria-label={copy.increase}
                       disabled={
                         cityTransitionLocked ||
-                        variantQuantity >= Math.min(maxQuantity, line.product.maxCartItemQuantity ?? maxQuantity) ||
+                        cart.lines.reduce((total, candidate) => total + (candidate.product.id === line.product.id ? candidate.quantity : 0), 0) >= (line.product.maxOrderQuantity ?? maxQuantity) ||
                         unavailable ||
                         (!!availability &&
                           variantQuantity >= availability.available)

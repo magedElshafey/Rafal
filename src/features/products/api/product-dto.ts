@@ -37,11 +37,15 @@ export type ProductDto = {
   id: number;
   /** Null or omitted uses public store settings; zero prevents adding quantity. */
   max_cart_item_quantity?: number | null;
+  /** Effective storefront product-level cap across all cart configurations. */
+  max_order_quantity?: number | null;
   sku: string;
   name: string;
   description: string | null;
   slug: string;
   base_price: string;
+  price_incl_vat?: string | null;
+  discounted_price_incl_vat?: string | null;
   discount_percentage: number | null;
   discount_end_at: string | null;
   badges: readonly string[];

@@ -34,17 +34,16 @@ export function getQuickAddFailureRefreshTargets(
 }
 
 export function getQuickAddRemainingQuantity(
-  maxOrderQuantity: number,
+  variantLimit: number,
+  productLimit: number,
   cart: CartSnapshot | undefined,
+  productId: string,
   variantId: string,
 ): number | null {
   if (!cart) return null;
-  const held = cart.lines.reduce(
-    (quantity, line) =>
-      line.variant.id === variantId ? quantity + line.quantity : quantity,
-    0,
-  );
-  return Math.max(0, maxOrderQuantity - held);
+  const productHeld = cart.lines.reduce((sum, line) => sum + (line.product.id === productId ? line.quantity : 0), 0);
+  const variantHeld = cart.lines.reduce((sum, line) => sum + (line.variant.id === variantId ? line.quantity : 0), 0);
+  return Math.max(0, Math.min(productLimit - productHeld, variantLimit - variantHeld));
 }
 
 export function canSubmitQuickAddSelection({

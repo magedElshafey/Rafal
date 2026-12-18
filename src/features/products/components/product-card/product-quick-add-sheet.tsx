@@ -66,6 +66,7 @@ function getAddErrorKey(error: AddCartLineError) {
     case "unavailable-at-location":
       return "errors.unavailableAtLocation";
     case "out-of-stock":
+    case "stock-limit-reached":
       return "errors.outOfStock";
     case "quantity-limit-exceeded":
       return "errors.quantityLimit";
@@ -128,6 +129,12 @@ export function ProductQuickAddSheet({
     useState<SelectedProductOptions>({});
   const selectedOptionsRef = useRef(selectedOptions);
   const [quantity, setQuantity] = useState(1);
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!limitNotice) return;
+    const timer = setTimeout(() => setLimitNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [limitNotice]);
   const [personalizationDraft, setPersonalizationDraft] = useState<ProductPersonalizationInput | null>(null);
   const activationLockedRef = useRef(false);
   const pendingSuccessRef = useRef<(() => void) | null>(null);
@@ -155,6 +162,7 @@ export function ProductQuickAddSheet({
     ? resolveProductVariant(selection.product.variants, selectedOptions)
     : null;
   const availability = variant?.availability ?? null;
+  const productLimit = selection?.product.maxCartItemQuantity;
   const personalization = selection?.product.personalization;
   const firstLanguage = personalization?.enabled ? personalization.allowedLanguages[0] : undefined;
   const personalizationInput = personalizationDraft ?? (firstLanguage ? { language: firstLanguage, text: "" } : null);
@@ -165,7 +173,9 @@ export function ProductQuickAddSheet({
     variant && availability?.status === "available"
       ? getQuickAddRemainingQuantity(
           availability.maxOrderQuantity,
+          productLimit ?? availability.maxOrderQuantity,
           cartQuery.data,
+          selection!.product.id,
           variant.id,
         )
       : null;
@@ -198,6 +208,9 @@ export function ProductQuickAddSheet({
     onError: reconcileCart,
     onSuccess: async (result) => {
       if (!result.ok) {
+        if (result.error.code === "quantity-limit-exceeded") {
+          setLimitNotice(t("errors.quantityLimitAtMax", { max: result.error.maxOrderQuantity }));
+        }
         // Server Actions return these failures even when Laravel may have accepted the write.
         if (result.error.code === "service-unavailable" || result.error.code === "cart-session-failure") {
           await reconcileCart();
@@ -278,7 +291,7 @@ export function ProductQuickAddSheet({
     }
     const latest = queryClient.getQueryState<CartSnapshot>(currentCartQueryKey(locale, null));
     const latestRemaining = variant.availability.status === "available"
-      ? getQuickAddRemainingQuantity(variant.availability.maxOrderQuantity, latest?.data, variant.id) : null;
+      ? getQuickAddRemainingQuantity(variant.availability.maxOrderQuantity, productLimit ?? variant.availability.maxOrderQuantity, latest?.data, selection.product.id, variant.id) : null;
     if (!latest?.data || latest.isInvalidated || latest.status === "error" || latest.fetchStatus === "fetching" ||
       latestRemaining === null || quantity > latestRemaining) return;
     activationLockedRef.current = true;
@@ -336,7 +349,7 @@ export function ProductQuickAddSheet({
             >
               {t("sheet.addToCart")}
             </Button>
-            {mutationError ? (
+            {mutationError && mutationError.code !== "quantity-limit-exceeded" ? (
               <p
                 className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 type-body-sm text-destructive"
                 role="status"
@@ -421,9 +434,7 @@ export function ProductQuickAddSheet({
                 role="status"
               >
                 {variant.availability.status === "available"
-                  ? remainingAddable === 0
-                    ? t("errors.quantityLimit")
-                    : t("sheet.available")
+                  ? remainingAddable === 0 ? null : t("sheet.available")
                   : variant.availability.status === "out_of_stock"
                     ? t("errors.outOfStock")
                     : t("errors.unavailableAtLocation")}
@@ -474,6 +485,7 @@ export function ProductQuickAddSheet({
                             name={`${optionInputPrefix}-${option.id}`}
                             onChange={() => {
                               mutation.reset();
+                              setLimitNotice(null);
                               setQuantity(1);
                               const nextOptions = {
                                 ...selectedOptionsRef.current,
@@ -519,7 +531,7 @@ export function ProductQuickAddSheet({
                   aria-label={t("sheet.decrease")}
                   className="size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-gray-300"
                   disabled={!quantityReady || quantity <= 1}
-                  onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                  onClick={() => { setLimitNotice(null); setQuantity((current) => Math.max(1, current - 1)); }}
                   type="button"
                 >
                   −
@@ -536,11 +548,17 @@ export function ProductQuickAddSheet({
                   disabled={
                     !quantityReady || quantity >= (remainingAddable ?? 0)
                   }
-                  onClick={() =>
-                    setQuantity((current) =>
-                      Math.min(remainingAddable ?? current, current + 1),
-                    )
-                  }
+                  onClick={() => {
+                    const next = Math.min(remainingAddable ?? quantity, quantity + 1);
+                    setQuantity(next);
+                    if (next !== remainingAddable || availability?.status !== "available" || !selection || !variant) return;
+                    const productHeld = cartQuery.data?.lines.reduce((sum, line) => sum + (line.product.id === selection.product.id ? line.quantity : 0), 0) ?? 0;
+                    const variantHeld = cartQuery.data?.lines.reduce((sum, line) => sum + (line.variant.id === variant.id ? line.quantity : 0), 0) ?? 0;
+                    const stockLower = availability.maxOrderQuantity - variantHeld < (productLimit ?? availability.maxOrderQuantity) - productHeld;
+                    setLimitNotice(stockLower
+                      ? t("errors.stockLimitAtMax", { max: availability.maxOrderQuantity })
+                      : t("errors.quantityLimitAtMax", { max: productLimit ?? availability.maxOrderQuantity }));
+                  }}
                   type="button"
                 >
                   +
@@ -568,8 +586,8 @@ export function ProductQuickAddSheet({
                     {t("sheet.retry")}
                   </Button>
                 </div>
-              ) : selection.product.maxCartItemQuantity !== undefined && remainingAddable !== null ? (
-                <p>{t("sheet.remaining", { count: remainingAddable })}</p>
+              ) : limitNotice ? (
+                <p role="status" className="text-gold-700">{limitNotice}</p>
               ) : (
                 <span aria-hidden="true">&nbsp;</span>
               )}

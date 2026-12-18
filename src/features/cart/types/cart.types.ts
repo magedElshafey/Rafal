@@ -72,6 +72,7 @@ export type CartLine = {
   id: string;
   product: {
     maxCartItemQuantity?: number;
+    maxOrderQuantity?: number;
     id: string;
     slug: string;
     name: string;
@@ -148,6 +149,7 @@ export type CartMutationError =
   | { code: "unavailable-at-location" }
   | { code: "out-of-stock" }
   | { code: "quantity-limit-exceeded"; maxOrderQuantity: number }
+  | { code: "stock-limit-reached"; available: number }
   | { code: "invalid-personalization"; reason?: string; message?: string }
   | { code: "validation-rejected"; fields: readonly string[]; message?: string }
   | { code: "line-not-found" }

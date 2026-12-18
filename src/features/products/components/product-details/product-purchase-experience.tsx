@@ -19,6 +19,7 @@ import { removeCartLine } from "@/features/cart/actions/remove-cart-line";
 import { currentCartQueryKey, currentCartQueryKeyRoot, currentCartQueryOptions, setCurrentCartQueryData } from "@/features/cart/api/cart-query";
 import { cartMutationKey, cartMutationScope, cartMutationFilters } from "@/features/cart/api/cart-mutation";
 import type { CartSnapshot } from "@/features/cart/types/cart.types";
+import { heldProductQuantity, heldVariantQuantity } from "@/features/cart/utils/product-quantity";
 import { IconButton } from "@/components/ui/icon-button";
 import { getPdpCartLine, getPdpCartLineCeiling } from "@/features/products/utils/pdp-cart-selection";
 import { invalidateCartRecommendations } from "@/features/cart/api/cart-recommendations-query";
@@ -93,6 +94,7 @@ export type ProductPurchaseExperienceCopy = {
       outOfStock: string;
       productUnavailable: string;
       quantityLimitTemplate: string;
+      stockLimitTemplate: string;
       serviceUnavailable: string;
       unavailableAtLocation: string;
       variantInvalid: string;
@@ -160,6 +162,7 @@ function getAddToCartErrorMessage(
     case "unavailable-at-location":
       return copy.unavailableAtLocation;
     case "out-of-stock":
+    case "stock-limit-reached":
       return copy.outOfStock;
     case "quantity-limit-exceeded":
       return formatProductMessage(copy.quantityLimitTemplate, {
@@ -204,6 +207,12 @@ export function ProductPurchaseExperience({
   const activationLockedRef = useRef(false);
   const restoreSurfaceRef = useRef<HTMLElement | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!limitNotice) return;
+    const timer = setTimeout(() => setLimitNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [limitNotice]);
   const [isRecovering, setIsRecovering] = useState(false);
   const reconcileCart = async () => {
     await queryClient.invalidateQueries({ queryKey: currentCartQueryKeyRoot, refetchType: "none" });
@@ -261,6 +270,9 @@ export function ProductPurchaseExperience({
     onError: async () => { await reconcileCart().catch(() => {}); },
     onSuccess: async (result) => {
       if (!result.ok) {
+        if (result.error.code === "quantity-limit-exceeded") {
+          setLimitNotice(formatProductMessage(copy.purchase.errors.quantityLimitTemplate, { max: result.error.maxOrderQuantity }));
+        }
         if (result.error.code === "invalid-personalization") return;
         await reconcileCart().catch(() => {});
         return;
@@ -291,7 +303,13 @@ export function ProductPurchaseExperience({
       return input.quantity === null ? removeCartLine(input.lineId, locale) : updateCartLine(input.lineId, input.quantity, locale);
     },
     onSuccess: async (result, input) => {
-      if (!result.ok) { await reconcileCart().catch(() => {}); return; }
+      if (!result.ok) {
+        if (result.error.code === "quantity-limit-exceeded") {
+          setLimitNotice(formatProductMessage(copy.purchase.errors.quantityLimitTemplate, { max: result.error.maxOrderQuantity }));
+        }
+        await reconcileCart().catch(() => {});
+        return;
+      }
       setCurrentCartQueryData(queryClient, locale, result.cart);
       if (input.quantity === null) {
         void invalidateCartRecommendations(queryClient);
@@ -341,19 +359,16 @@ export function ProductPurchaseExperience({
     ? personalizationValidation?.valid === true
     : true;
   const hasVerifiedAvailability = availability?.status === "available";
-  const heldForVariant =
-    selectedVariant && currentCart
-      ? currentCart.lines.reduce(
-          (held, line) =>
-            line.variant.id === selectedVariant.id
-              ? held + line.quantity
-              : held,
-          0,
-        )
-      : null;
+  const effectiveProductLimit = product.maxCartItemQuantity;
+  const heldForVariant = selectedVariant && currentCart
+    ? heldVariantQuantity(currentCart, selectedVariant.id) : null;
+  const heldForProduct = currentCart ? heldProductQuantity(currentCart, product.id) : null;
   const remainingAddable =
-    availability?.status === "available" && heldForVariant !== null
-      ? Math.max(0, availability.maxOrderQuantity - heldForVariant)
+    availability?.status === "available" && heldForVariant !== null && heldForProduct !== null
+      ? Math.max(0, Math.min(
+          availability.maxOrderQuantity - heldForVariant,
+          (effectiveProductLimit ?? canonical.data ?? availability.maxOrderQuantity) - heldForProduct,
+        ))
       : null;
   const purchaseQuantity =
     remainingAddable === null
@@ -382,6 +397,8 @@ export function ProductPurchaseExperience({
     availability?.status,
     availability?.status === "available" ? availability.maxOrderQuantity : null,
     heldForVariant,
+    heldForProduct,
+    effectiveProductLimit,
     remainingAddable,
   ]);
   const previousConfigurationRef = useRef(configurationFingerprint);
@@ -462,6 +479,7 @@ export function ProductPurchaseExperience({
     selectionRef.current = nextVariant?.id ?? null;
     restoreSurfaceRef.current = null;
     setAnnouncement("");
+    setLimitNotice(null);
     setQuantity(1);
     if (!nextVariant) return;
     const nextAvailability = availabilityByVariantId[nextVariant.id];
@@ -470,12 +488,23 @@ export function ProductPurchaseExperience({
   };
 
   const handleDecreaseQuantity = () => {
+    setLimitNotice(null);
     setQuantity(Math.max(1, purchaseQuantity - 1));
   };
 
   const handleIncreaseQuantity = () => {
     if (remainingAddable === null || remainingAddable === 0) return;
-    setQuantity(Math.min(remainingAddable, purchaseQuantity + 1));
+    const next = Math.min(remainingAddable, purchaseQuantity + 1);
+    setQuantity(next);
+    if (next === remainingAddable && availability.status === "available") {
+      const productLimit = effectiveProductLimit ?? canonical.data ?? availability.maxOrderQuantity;
+      const stockIsLower = heldForVariant !== null && heldForProduct !== null &&
+        availability.maxOrderQuantity - heldForVariant < productLimit - heldForProduct;
+      setLimitNotice(formatProductMessage(stockIsLower
+        ? copy.purchase.errors.stockLimitTemplate : copy.purchase.errors.quantityLimitTemplate, {
+        max: stockIsLower ? availability.maxOrderQuantity : productLimit,
+      }));
+    }
   };
 
   const handleSelectPersonalizationLanguage = (
@@ -506,8 +535,12 @@ export function ProductPurchaseExperience({
     const latest = queryClient.getQueryState<CartSnapshot>(currentCartQueryKey(locale, null));
     if (!latest?.data || latest.isInvalidated || latest.status === "error" || latest.fetchStatus === "fetching" ||
       getPdpCartLine(latest.data, product.id, selectedVariant.id, product.personalization.enabled)) return;
-    const held = latest.data.lines.reduce((sum, line) => line.variant.id === selectedVariant.id ? sum + line.quantity : sum, 0);
-    if (availability.status !== "available" || purchaseQuantity > availability.maxOrderQuantity - held) return;
+    const heldVariant = heldVariantQuantity(latest.data, selectedVariant.id);
+    const heldProduct = heldProductQuantity(latest.data, product.id);
+    if (availability.status !== "available" || purchaseQuantity > Math.min(
+      availability.maxOrderQuantity - heldVariant,
+      (effectiveProductLimit ?? latest.data.maxCartItemQuantity ?? availability.maxOrderQuantity) - heldProduct,
+    )) return;
     lastAddSurfaceRef.current = event.currentTarget.closest<HTMLElement>("[data-pdp-purchase-surface]");
 
     const input: AddCartLineInput = {
@@ -547,7 +580,7 @@ export function ProductPurchaseExperience({
     if (delta === 1) {
       const cityId = (state.data.gift.isGift ? state.data.gift.recipient?.city.id : null) ?? committedCity?.id ?? null;
       const projection = queryClient.getQueryState<CartSnapshot>(currentCartQueryKey(locale, cityId));
-      const ceiling = getPdpCartLineCeiling(state.data, projection?.data, line.id, cityId, product.maxCartItemQuantity);
+      const ceiling = getPdpCartLineCeiling(state.data, projection?.data, line.id, cityId, effectiveProductLimit);
       if (cityId !== cartQuery.fulfillmentCityId || !cartQuery.projectionReady || projection?.isInvalidated ||
         projection?.status === "error" || projection?.fetchStatus === "fetching" || ceiling === null || line.quantity >= ceiling) return;
     }
@@ -556,7 +589,7 @@ export function ProductPurchaseExperience({
     setAnnouncement("");
     edit.mutate({ lineId: line.id, variantId: line.variant.id, quantity: delta === null ? null : line.quantity + delta });
   };
-  const ceiling = cartLine ? getPdpCartLineCeiling(currentCart && { ...currentCart, maxCartItemQuantity: canonical.data }, cartQuery.projectedCart, cartLine.id, cartQuery.fulfillmentCityId, product.maxCartItemQuantity) : null;
+  const ceiling = cartLine ? getPdpCartLineCeiling(currentCart && { ...currentCart, maxCartItemQuantity: canonical.data }, cartQuery.projectedCart, cartLine.id, cartQuery.fulfillmentCityId, effectiveProductLimit) : null;
   const cartBlocked = isEditingSelection || isAddingToCart || isRecovering || cityTransitionLocked || canonical.isError || cartQuery.isError;
   const recoveryControl = !purchaseRestriction && (canonical.isError || cartQuery.isError || canonical.data == null) ? <button type="button" className="type-caption underline focus-visible:ring-2 focus-visible:ring-ring" disabled={isRecovering || isEditingSelection || isAddingToCart || cityTransitionLocked} onClick={() => {
     setIsRecovering(true);
@@ -594,6 +627,7 @@ export function ProductPurchaseExperience({
           <ProductPurchasePanel
             cartControls={cartControls}
             addToCartErrorMessage={purchaseErrorMessage}
+            limitNotice={limitNotice}
             addingToCartLabel={copy.purchase.adding}
             availability={availability}
             availabilityByVariantId={availabilityByVariantId}

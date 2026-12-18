@@ -44,6 +44,13 @@ export function mapCartActionError(error: unknown): CartMutationError {
     if (error.status === 409) return { code: "cart-country-conflict" };
     if (error.status === 404) return { code: "line-not-found" };
     if (error.status === 422) {
+      const details = error.details;
+      if (details && typeof details === "object" && !Array.isArray(details)) {
+        const { code, max_quantity: maxQuantity } = details as Record<string, unknown>;
+        if (code === "max_order_quantity" && typeof maxQuantity === "number" && Number.isSafeInteger(maxQuantity) && maxQuantity >= 0) {
+          return { code: "quantity-limit-exceeded", maxOrderQuantity: maxQuantity };
+        }
+      }
       const fields = validationFields(error.details);
       const message = rejectionMessage(error);
       const feedback = message ? { message } : {};

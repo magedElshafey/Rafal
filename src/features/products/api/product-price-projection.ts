@@ -6,8 +6,19 @@ import { legacyCatalogueCurrency } from "@/features/products/utils/catalogue-mon
 export type ProductPricePresentation = {
   current: number;
   original: number | null;
+  currentText: string;
+  originalText: string | null;
   hasDiscount: boolean;
 };
+
+function compareDecimal(left: string, right: string): number {
+  const [leftWhole, leftFraction = ""] = left.split(".");
+  const [rightWhole, rightFraction = ""] = right.split(".");
+  const places = Math.max(leftFraction.length, rightFraction.length);
+  const a = BigInt(leftWhole + leftFraction.padEnd(places, "0"));
+  const b = BigInt(rightWhole + rightFraction.padEnd(places, "0"));
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 export function getVariantPricePresentation(
   variant: Pick<
@@ -18,18 +29,19 @@ export function getVariantPricePresentation(
     | "effective_price_incl_vat"
   >,
 ): ProductPricePresentation {
-  const original = Number(
-    variant.effective_price_incl_vat ?? variant.effective_price,
-  );
-  const discountedSource =
-    variant.discounted_price_incl_vat ?? variant.discounted_price;
-  const candidate =
-    discountedSource === null ? null : Number(discountedSource);
-  const discounted = candidate !== null && candidate < original ? candidate : null;
+  const originalText = variant.effective_price_incl_vat ?? variant.effective_price;
+  // A VAT-exclusive discount cannot be compared with a VAT-inclusive original.
+  const discountedSource = variant.effective_price_incl_vat === null
+    ? variant.discounted_price
+    : variant.discounted_price_incl_vat;
+  const discounted = discountedSource !== null && compareDecimal(discountedSource, originalText) < 0
+    ? discountedSource : null;
 
   return {
-    current: discounted ?? original,
-    original: discounted === null ? null : original,
+    current: Number(discounted ?? originalText),
+    original: discounted === null ? null : Number(originalText),
+    currentText: discounted ?? originalText,
+    originalText: discounted === null ? null : originalText,
     hasDiscount: discounted !== null,
   };
 }
@@ -38,13 +50,13 @@ export function selectLowestDisplayPriceVariant(
   variants: readonly ProductVariantDto[],
 ): ProductVariantDto | null {
   let selectedVariant: ProductVariantDto | null = null;
-  let selectedPrice = Number.POSITIVE_INFINITY;
+  let selectedPrice: string | null = null;
 
   for (const variant of variants) {
-    const { current } = getVariantPricePresentation(variant);
-    if (current < selectedPrice) {
+    const { currentText } = getVariantPricePresentation(variant);
+    if (selectedPrice === null || compareDecimal(currentText, selectedPrice) < 0) {
       selectedVariant = variant;
-      selectedPrice = current;
+      selectedPrice = currentText;
     }
   }
 
@@ -59,14 +71,12 @@ export function mapVariantPrice(
   currencyDetails?: CurrencyDto,
 ): ProductVariantPricing {
   const price = getVariantPricePresentation(variant);
-  const original = variant.effective_price_incl_vat ?? variant.effective_price;
-  const current = price.hasDiscount ? variant.discounted_price_incl_vat ?? variant.discounted_price ?? original : original;
   return {
-    current: { amount: price.current, currency, ...(currencyDetails && { currencyDetails, amountText: current }) },
+    current: { amount: price.current, currency, amountText: price.currentText, ...(currencyDetails && { currencyDetails }) },
     compareAt:
       price.original === null
         ? null
-        : { amount: price.original, currency, ...(currencyDetails && { currencyDetails, amountText: original }) },
+        : { amount: price.original, currency, amountText: price.originalText!, ...(currencyDetails && { currencyDetails }) },
     promotion: price.hasDiscount
       ? { percentage: discountPercentage, endsAt: discountEndsAt }
       : null,

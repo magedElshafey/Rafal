@@ -53,6 +53,7 @@ function errorKey(error: AddCartLineError) {
     case "unavailable-at-location":
       return "errors.unavailableAtLocation";
     case "out-of-stock":
+    case "stock-limit-reached":
       return "errors.outOfStock";
     case "quantity-limit-exceeded":
       return "errors.quantityLimit";
@@ -82,7 +83,8 @@ export function ProductQuickAddControl({
   quickAdd,
   slug,
 }: ProductQuickAddControlProps) {
-  const productLimit = quickAdd.kind === "direct" ? quickAdd.maxCartItemQuantity : undefined;
+  const listedLimit = quickAdd.kind === "direct" ? quickAdd.maxCartItemQuantity : undefined;
+  const productLimit = listedLimit;
   const disabled = externallyDisabled || productLimit === 0;
   const rafalToast = useRafalToast();
   const queryClient = useQueryClient();
@@ -99,6 +101,11 @@ export function ProductQuickAddControl({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreTriggerFocus = useRef(false);
   const [announcement, setAnnouncement] = useState("");
+  const announceReachedLimit = (cart: CartSnapshot) => {
+    if (productLimit === undefined) return;
+    const held = cart.lines.reduce((sum, item) => sum + (item.product.id === productId ? item.quantity : 0), 0);
+    if (held >= productLimit) rafalToast.info(t("errors.quantityLimitAtMax", { max: productLimit }), { duration: 3000 });
+  };
   const [isNavigating, startNavigation] = useTransition();
   const mutation = useMutation({
     mutationKey: cartMutationKey,
@@ -115,10 +122,16 @@ export function ProductQuickAddControl({
     retry: false,
     onSuccess: (result) => {
       if (!result.ok) {
+        if (result.error.code === "quantity-limit-exceeded") {
+          void reconcile().catch(() => {});
+          rafalToast.info(t("errors.quantityLimitAtMax", { max: result.error.maxOrderQuantity }), { duration: 3000 });
+          return;
+        }
         rafalToast.error(("message" in result.error && result.error.message) || t(errorKey(result.error)));
         return;
       }
       setCurrentCartQueryData(queryClient, locale, result.cart);
+      announceReachedLimit(result.cart);
       void invalidateCartRecommendations(queryClient);
       if (onAdded) onAdded(result.cart, triggerRef.current);
       else rafalToast.success(t("success", { name: productName }));
@@ -149,12 +162,18 @@ export function ProductQuickAddControl({
     onSuccess: async (result, input) => {
       if (result.ok) {
         setCurrentCartQueryData(queryClient, locale, result.cart);
+        if (input.quantity !== null) announceReachedLimit(result.cart);
         if (input.quantity === null) void invalidateCartRecommendations(queryClient);
         else {
           const updated = result.cart.lines.find((item) => item.id === input.lineId);
           if (updated) setAnnouncement(`${productName}: ${t("sheet.quantityValue", { quantity: updated.quantity })}`);
         }
       } else {
+        if (result.error.code === "quantity-limit-exceeded") {
+          rafalToast.info(t("errors.quantityLimitAtMax", { max: result.error.maxOrderQuantity }), { duration: 3000 });
+          await reconcile().catch(() => {});
+          return;
+        }
         rafalToast.error(("message" in result.error && result.error.message) || t(errorKey(result.error)));
         await reconcile().catch(() => {});
       }
@@ -216,8 +235,8 @@ export function ProductQuickAddControl({
   };
   const directAddExhausted = (snapshot: CartSnapshot | undefined) => {
     if (quickAdd.kind !== "direct") return false;
-    const limit = Math.min(productLimit ?? Infinity, snapshot?.maxCartItemQuantity ?? Infinity);
-    return getQuickAddRemainingQuantity(limit, snapshot, quickAdd.variantId) === 0;
+    const limit = productLimit ?? snapshot?.maxCartItemQuantity ?? Infinity;
+    return getQuickAddRemainingQuantity(Infinity, limit, snapshot, productId, quickAdd.variantId) === 0;
   };
   const triggerAccessibility = getQuickAddTriggerAccessibility(
     disabled || cityTransitionLocked || pending || directAddExhausted(cart.data),
