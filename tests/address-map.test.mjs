@@ -122,6 +122,16 @@ test("remote, outside and missing country evidence remain distinct and never fab
   assert.equal(parseAddressSuggestion({ address: { country_code: " SA ", road: "Road" } }).streetDetails, "Road");
 });
 
+test("geolocation suggestions remain isolated to the active SA, AE or KW market", () => {
+  for (const [country, expected] of [["SA", "saudi"], ["AE", "emirati"], ["KW", "inside"]]) {
+    const local = parseAddressSuggestion({ address: { country_code: country.toLowerCase(), road: "Street" } }, country);
+    assert.equal(local.countryStatus, expected);
+    assert.equal(local.streetDetails, "Street");
+    const foreign = parseAddressSuggestion({ address: { country_code: "us", road: "Street" } }, country);
+    assert.deepEqual(plain(foreign), { countryStatus: "outside" });
+  }
+});
+
 test("suggestions fill eligible text only; city and personal fields are never copied", () => {
   const guard = createAddressSuggestionGuard(empty);
   const patch = guard.merge(empty, { district: "District", streetDetails: "Road", city: "Riyadh", region: "Region", cityId: 999, lat: 1, phone: "secret" });

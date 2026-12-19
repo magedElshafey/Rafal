@@ -12,6 +12,7 @@ import { addressCityConflict, createAddressLookup, resolveCityViewport, reverseG
 import type { AddressMapPoint, AddressMapSuggestion, CityViewport } from "@/features/addresses/types/address-map.types";
 import { cityCatalogQueryOptions } from "@/features/location/api/city-query";
 import { cityOptionLabel } from "@/features/location/city-option-label";
+import { createCurrentPositionRequest, type CurrentPositionFailure } from "@/features/addresses/utils/current-position";
 import type { City } from "@/features/location/types";
 
 const Canvas = dynamic(() => import("./address-map-canvas").then(module => module.AddressMapCanvas), {
@@ -28,14 +29,16 @@ class MapLoadBoundary extends Component<{ children: ReactNode; fallback: ReactNo
 type Props = {
   cityId: number | null;
   disabled?: boolean;
+  enableCurrentLocation?: boolean;
   onCityChange: (city: City) => void;
   onSuggestion: (suggestion: AddressMapSuggestion, replace: boolean) => void;
 };
 type CityCache = Map<string, { until: number; viewport: CityViewport }>;
 type Result = { key: string; status: "loading" | "success" | "partial" | "empty" | "outside" | "unknown" | "error" | "conflict"; suggestion?: AddressMapSuggestion };
+type PositionStatus = "idle" | "loading" | "found" | CurrentPositionFailure;
 
 // Mounted only inside the open modal. Closing aborts both provider lifecycles.
-function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, cache, close }: Props & { cache: CityCache; close: () => void }) {
+function PickerContent({ cityId, disabled = false, enableCurrentLocation = false, onCityChange, onSuggestion, cache, close }: Props & { cache: CityCache; close: () => void }) {
   const t = useTranslations("Common.addressMap");
   const locale = useLocale();
   const id = useId();
@@ -48,18 +51,32 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
   const [result, setResult] = useState<Result | null>(null);
   const [replace, setReplace] = useState(false);
   const [review, setReview] = useState(0);
+  const [positionState, setPositionState] = useState<{ key: string; status: PositionStatus }>({ key, status: "idle" });
+  const [previousDisabled, setPreviousDisabled] = useState(disabled);
+  if (disabled !== previousDisabled) {
+    setPreviousDisabled(disabled);
+    if (disabled) setPositionState({ key, status: "idle" });
+  }
+  const positionRequest = useRef<ReturnType<typeof createCurrentPositionRequest> | null>(null);
+  const positionStatus = disabled ? "idle" : positionState.key === key ? positionState.status : "idle";
   const resultRef = useRef<Result | null>(null);
   const latest = useRef({ key, city, disabled, onSuggestion });
   useLayoutEffect(() => { latest.current = { key, city, disabled, onSuggestion }; });
   const lookup = useRef<ReturnType<typeof createAddressLookup> | null>(null);
   const lastForward = useRef(0);
+  const focusGeneration = useRef(0);
   const focusPending = Boolean(token && city && focus?.key !== key);
   const current = result?.key === key ? result : null;
+  const positionMessageKey = {
+    loading: "currentLoading", permission: "currentPermission", timeout: "currentTimeout",
+    unavailable: "currentUnavailable", unsupported: "currentUnsupported", invalid: "currentInvalid",
+  } as const;
 
   useEffect(() => {
     if (!city || !token) return;
     const controller = new AbortController();
     let active = true;
+    const generation = focusGeneration.current;
     const selected = city;
     const timer = setTimeout(async () => {
       try {
@@ -69,13 +86,13 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
           lastForward.current = Date.now();
           viewport = await resolveCityViewport(selected, locale, token, controller.signal);
         }
-        if (!active || latest.current.key !== key) return;
+        if (!active || latest.current.key !== key || latest.current.disabled || focusGeneration.current !== generation) return;
         if (viewport) {
           if (cache.size >= 16) cache.delete(cache.keys().next().value!);
           cache.set(key, { viewport, until: Date.now() + 5 * 60_000 });
         }
         setFocus({ key, viewport });
-      } catch { if (active && latest.current.key === key) setFocus({ key, viewport: null }); }
+      } catch { if (active && latest.current.key === key && !latest.current.disabled && focusGeneration.current === generation) setFocus({ key, viewport: null }); }
     }, Math.max(350, 1_050 - (Date.now() - lastForward.current)));
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   // Scalar key includes all catalog geography and locale; normal field edits do not refetch.
@@ -98,7 +115,7 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
         setResult(next);
       },
       () => {
-        if (latest.current.key !== key) return;
+        if (latest.current.key !== key || latest.current.disabled) return;
         resultRef.current = null;
         setResult({ key, status: "error" });
       },
@@ -108,17 +125,56 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
   }, [key, locale, token]);
 
   const moving = useCallback(() => {
+    positionRequest.current?.cancel();
+    focusGeneration.current++;
+    setPositionState({ key: latest.current.key, status: "idle" });
     lookup.current?.cancel();
     resultRef.current = null;
     setResult(null);
   }, []);
-  const candidate = useCallback((point: AddressMapPoint) => {
+  const candidate = useCallback((point: AddressMapPoint, manual = true) => {
     if (latest.current.disabled) return;
+    if (manual) {
+      positionRequest.current?.cancel();
+      focusGeneration.current++;
+      setPositionState({ key: latest.current.key, status: "idle" });
+    }
     if (lookup.current?.select(point)) {
       resultRef.current = null;
       setResult({ key: latest.current.key, status: "loading" });
     }
   }, []);
+  useEffect(() => () => {
+    positionRequest.current?.cancel();
+    positionRequest.current = null;
+  }, [key]);
+  useEffect(() => {
+    if (!disabled) return;
+    positionRequest.current?.cancel();
+    lookup.current?.cancel();
+  }, [disabled, key]);
+
+  function useCurrentLocation() {
+    if (disabled) return;
+    if (!positionRequest.current) {
+      const requestKey = key;
+      positionRequest.current = createCurrentPositionRequest(
+        typeof navigator === "undefined" ? undefined : navigator.geolocation,
+        point => {
+          if (latest.current.key !== requestKey || latest.current.disabled) return;
+          setPositionState({ key: requestKey, status: "found" });
+          focusGeneration.current++;
+          setFocus({ key: requestKey, viewport: { center: point } });
+          if (token) candidate(point, false);
+        },
+        failure => { if (latest.current.key === requestKey && !latest.current.disabled) setPositionState({ key: requestKey, status: failure }); },
+      );
+    }
+    if (positionRequest.current.pending) return;
+    moving();
+    setPositionState({ key, status: "loading" });
+    positionRequest.current.request();
+  }
   const canConfirm = Boolean(current?.suggestion && ["success", "partial", "empty"].includes(current.status));
   function confirm() {
     const value = resultRef.current;
@@ -136,7 +192,7 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
             className="h-11 w-full rounded-md border border-gray-200 bg-gray-0 px-3 type-body text-gray-1000 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onChange={event => {
               const next = cities.find(item => item.id === Number(event.target.value));
-              if (next) { moving(); setReplace(false); onCityChange(next); }
+              if (next) { positionRequest.current?.cancel(); setPositionState({ key, status: "idle" }); moving(); setReplace(false); onCityChange(next); }
             }}>
             <option value="" disabled>{t("chooseCity")}</option>
             {cityId && !city ? <option value={cityId}>{t("cityUnavailable")}</option> : null}
@@ -147,6 +203,15 @@ function PickerContent({ cityId, disabled = false, onCityChange, onSuggestion, c
       <p role="status" className="type-caption text-gray-600">
         {catalog.isError ? t("cityUnavailable") : focusPending ? t("cityLoading") : city && focus?.key === key && !focus.viewport ? t("cityUnresolved") : t("instructions")}
       </p>
+      {enableCurrentLocation && <div className="space-y-2">
+        <Button type="button" variant="outline" disabled={disabled || positionStatus === "loading"} onClick={useCurrentLocation}>
+          {positionStatus === "loading" ? t("currentLoading") : ["permission", "timeout", "unavailable", "unsupported", "invalid"].includes(positionStatus) ? t("currentRetry") : t("currentUse")}
+        </Button>
+        <p role="status" aria-live="polite" className="type-body-sm text-gray-600">
+          {positionStatus === "idle" ? "" : positionStatus === "found" ? token ? t("currentFound") : t("currentProviderUnavailable") : t(positionMessageKey[positionStatus])}
+        </p>
+        {positionStatus === "found" && <p className="type-caption text-gray-600">{t("manualCity")}</p>}
+      </div>}
       {token ? <MapLoadBoundary fallback={<p role="status">{t("unavailable")}</p>}>
         <Canvas country={getStoreRoute(locale).country} token={token} disabled={disabled || focusPending} label={t("mapLabel")} markerLabel={t("marker")}
           zoomIn={t("zoomIn")} zoomOut={t("zoomOut")} failureLabel={t("tileError")}

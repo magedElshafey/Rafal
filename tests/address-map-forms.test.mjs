@@ -76,6 +76,7 @@ for (const edit of [false, true]) {
     const { AddressForm } = h.load("src/features/addresses/components/address-form");
     const props = { address: edit ? address : null, copy: account.addresses.form, locale: "en", onClose() {}, open: true, returnFocusRef: { current: null } };
     const render = () => h.render("address", AddressForm, props);
+    assert.equal(h.find(render(), el => el.type === h.MapPicker).props.enableCurrentLocation, !edit);
     const field = name => h.find(render(), el => el.props.name === name);
     if (!edit) {
       for (const [name, value] of [["addressLabel", "Home"], ["recipientName", "Test"], ["recipientPhone", "501234567"], ["cityId", "1"]]) field(name).props.onChange({ target: { value } });
@@ -102,6 +103,7 @@ for (const authenticated of [false, true]) {
       gift: null, isAuthenticated: authenticated, locale: "en", onCommit: value => h.commits.push(value) });
     const form = h.find(section, el => el.type?.name === "OneTimeAddressForm");
     const render = () => h.render("one-time", form.type, { ...form.props, committedAddress: h.commits.at(-1)?.address ?? null });
+    assert.equal(h.find(render(), el => el.type === h.MapPicker).props.enableCurrentLocation, true);
     const field = name => h.find(render(), el => el.props.name === name);
     for (const [name, value] of [["recipientName", "Test"], ["recipientPhone", "501234567"], ["cityId", "1"], ["district", "Manual"], ["streetDetails", "Street"]]) field(name).props.onChange({ target: { value } });
     // Manual submission does not require the picker to run or have credentials.
