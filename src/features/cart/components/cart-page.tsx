@@ -84,7 +84,10 @@ export type CartPageCopy = {
     checkoutUnavailable: string;
   };
   freeShippingQualified: string;
+  freeShippingByProducts: string;
+  freeShippingPrice: string;
   freeShippingRemaining: string;
+  firstOrderDiscount: string;
   coupon: CartCouponCopy;
   errors: {
     generic: string;
@@ -99,6 +102,7 @@ export type CartPageCopy = {
 
 type CartPageProps = {
   accountId?: string | null;
+  accountFirstName?: string;
   availableCoupons: readonly Coupon[];
   canUseCoupons: boolean;
   copy: CartPageCopy;
@@ -233,6 +237,7 @@ function FreeShippingStatus({
   locale: Locale;
 }) {
   const status = cart.summary.freeShipping;
+  if (cart.summary.freeShippingByProducts) return <section className="mt-6 rounded-md bg-gold-50 px-4 py-4 sm:px-5" role="status"><div className="flex items-center gap-2 text-gold-700"><TruckIcon aria-hidden="true" className="size-5 shrink-0" /><p className="type-body-sm font-medium">{copy.freeShippingByProducts}</p></div></section>;
   if (!status?.enabled || !status.threshold || !status.remaining) return null;
   const threshold = Number(status.threshold.amount);
   const remaining = Number(status.remaining.amount);
@@ -273,6 +278,7 @@ function FreeShippingStatus({
 
 export function CartPage({
   accountId = null,
+  accountFirstName = "",
   availableCoupons,
   canUseCoupons,
   copy,
@@ -673,6 +679,7 @@ export function CartPage({
         </div>
       ) : null}
       <CartGift
+        accountFirstName={accountFirstName}
         cityTransitionLocked={cityTransitionLocked}
         gift={cart.gift}
         locale={locale}
@@ -707,6 +714,10 @@ export function CartPage({
             discount
           />
         ) : null}
+        {cart.summary.firstOrderDiscount && isNonZero(cart.summary.firstOrderDiscountAmount ?? cart.summary.firstOrderDiscount.amount) ? (
+          <SummaryRow label={copy.firstOrderDiscount.replace("{percent}", cart.summary.firstOrderDiscount.percent)}
+            value={`\u2212${formatMoney(locale, cart.summary.firstOrderDiscountAmount ?? cart.summary.firstOrderDiscount.amount)}`} discount />
+        ) : null}
         {isNonZero(cart.summary.personalizationTotal) ? (
           <SummaryRow
             label={copy.personalizationTotal}
@@ -719,10 +730,10 @@ export function CartPage({
             value={formatMoney(locale, cart.summary.giftWrapFee, cart.summary.vat.rate)}
           />
         ) : null}
-        {cart.summary.shippingFee ? (
+        {cart.summary.shippingFee || cart.summary.freeShippingByProducts ? (
           <SummaryRow
             label={copy.shipping}
-            value={formatMoney(locale, cart.summary.shippingFee, cart.summary.vat.rate)}
+            value={cart.summary.freeShippingByProducts && cart.summary.shippingFee && Number(cart.summary.shippingFee.amount) === 0 ? copy.freeShippingPrice : cart.summary.shippingFee ? formatMoney(locale, cart.summary.shippingFee, cart.summary.vat.rate) : copy.freeShippingPrice}
           />
         ) : null}
         {isNonZero(cart.summary.couponDiscount) ? (

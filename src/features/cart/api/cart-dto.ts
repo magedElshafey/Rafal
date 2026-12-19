@@ -76,6 +76,9 @@ export type CartDataDto = {
     coupon_discount: string;
     affiliate_discount?: string;
     discount_total?: string;
+    first_order_discount?: { percent: string; amount: string; order_number_in_offer: number; orders_in_offer: number } | null;
+    first_order_discount_amount?: string;
+    free_shipping_by_products?: boolean;
     taxable_amount?: string;
     amount_due?: string;
     gift_wrap_fee: string;
@@ -95,6 +98,9 @@ export type CartDataDto = {
     is_gift: boolean;
     is_anonymous: boolean;
     gift_message: string | null;
+    sender_name?: string | null;
+    card_text?: string | null;
+    hide_price?: boolean;
     gift_wrap: boolean;
     recipient: CartGiftRecipientDto | null;
   };
@@ -115,13 +121,16 @@ export type UpdateCartGiftDto =
       is_gift: false;
       gift_wrap: boolean;
       is_anonymous: boolean;
-      gift_message: string | null;
+      gift_card_text: string | null;
+      gift_hide_price: boolean;
     }
   | {
       is_gift: true;
       gift_wrap: boolean;
       is_anonymous: boolean;
-      gift_message: string | null;
+      gift_card_text: string | null;
+      gift_sender_name?: string;
+      gift_hide_price: boolean;
       recipient: {
         name: string;
         phone: string;

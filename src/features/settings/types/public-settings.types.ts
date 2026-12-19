@@ -4,6 +4,9 @@ export type PublicSettings = {
   vatRate: number;
   freeShippingEnabled: boolean;
   freeShippingThreshold: number | null;
+  firstOrdersDiscountEnabled?: boolean;
+  firstOrdersDiscountPercent?: number;
+  firstOrdersDiscountCount?: number;
   giftWrapEnabled: boolean;
   giftWrapFee: number;
   maxAddressesPerUser: number;

@@ -13,6 +13,7 @@ export type AuthUserDto = {
   phone: string;
   profile_complete: boolean;
   created_at: string;
+  first_orders_discount?: { eligible: boolean; percent: string; remaining_orders: number } | null;
 };
 
 export type RequestOtpDto = { phone: string };

@@ -295,6 +295,8 @@
       "title": "ملخص الطلب",
       "waiting": "سيظهر الملخص بعد اعتماد عنوان الشحن.",
       "affiliateDiscount": "خصم كود المسوّق",
+      "firstOrderDiscount": "خصم الطلبات الأولى ({percent}٪)",
+      "freeShippingPrice": "مجاني",
       "amountDue": "المبلغ المستحق",
       "changed": "تم تحديث إجمالي الطلب، يرجى المراجعة",
       "retry": "تحديث عرض الأسعار",
@@ -410,6 +412,9 @@
       "total": "الإجمالي",
       "checkout": "المتابعة إلى الدفع",
       "freeShippingQualified": "سلتك مؤهلة للشحن المجاني.",
+      "freeShippingByProducts": "هذا الطلب مجاني الشحن",
+      "freeShippingPrice": "مجاني",
+      "firstOrderDiscount": "خصم الطلبات الأولى ({percent}٪)",
       "freeShippingRemaining": "المتبقي للحصول على الشحن المجاني",
       "affiliateDiscount": "خصم كود المسوّق",
       "amountDue": "المبلغ المستحق"
@@ -451,6 +456,12 @@
       "district": "الحي",
       "streetDetails": "تفاصيل الشارع",
       "message": "رسالة الهدية (اختياري)",
+      "senderName": "اسم المرسل",
+      "hidePrice": "إخفاء السعر عن مستلم الهدية",
+      "yes": "نعم",
+      "no": "لا",
+      "senderLength": "أدخل اسم المرسل من ٢ إلى ٣٠ حرفًا.",
+      "cardLength": "يجب ألا يتجاوز نص بطاقة الهدية ١٥٠ حرفًا.",
       "isAnonymous": "إرسال دون إظهار اسم المرسل",
       "anonymousDescription": "لن يظهر اسمك للمستلم على الطلب أو رسالة الهدية.",
       "anonymousSummary": "لن يظهر اسم المرسل للمستلم.",
@@ -864,7 +875,8 @@
     "skipToContent": "انتقل إلى المحتوى الرئيسي",
     "announcement": {
       "message": "شحن مجاني للطلبات فوق {threshold}",
-      "dismiss": "إغلاق شريط الإعلان"
+      "dismiss": "إغلاق شريط الإعلان",
+      "firstOrders": "خصم {percent}٪ على طلباتك الأولى — متبقي لك {remaining}"
     },
     "deliveryLabel": "التوصيل إلى:",
     "selectCity": "اختر المدينة",

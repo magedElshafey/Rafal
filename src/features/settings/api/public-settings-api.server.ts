@@ -14,6 +14,11 @@ function nonNegativeNumber(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error(`Invalid Public Settings API payload at "${field}".`);
   return value;
 }
+function percentage(value: unknown, field: string): number {
+  const parsed = nonNegativeNumber(typeof value === "string" ? Number(value) : value, field);
+  if (parsed > 100) throw new Error(`Invalid Public Settings API payload at "${field}".`);
+  return parsed;
+}
 function nullableNonNegativeNumber(
   value: unknown,
   field: string,
@@ -31,6 +36,22 @@ function boolean(value: unknown, field: string): boolean {
 function string(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") throw new Error(`Invalid Public Settings API payload at "${field}".`);
   return value;
+}
+
+function firstOrdersSettings(data: Record<string, unknown>): Pick<PublicSettings, "firstOrdersDiscountEnabled" | "firstOrdersDiscountPercent" | "firstOrdersDiscountCount"> {
+  if (data.first_orders_discount_enabled === undefined) return {};
+  try {
+    const enabled = boolean(data.first_orders_discount_enabled, "data.first_orders_discount_enabled");
+    if (!enabled) return { firstOrdersDiscountEnabled: false };
+    return {
+      firstOrdersDiscountEnabled: true,
+      firstOrdersDiscountPercent: percentage(data.first_orders_discount_percent, "data.first_orders_discount_percent"),
+      firstOrdersDiscountCount: positiveInteger(data.first_orders_discount_count, "data.first_orders_discount_count"),
+    };
+  } catch {
+    console.error("[settings:first-orders-contract] Promotional metadata is invalid.");
+    return {};
+  }
 }
 
 export async function getPublicSettingsFromApi(locale: Locale, country?: CountryCode): Promise<PublicSettings> {
@@ -52,6 +73,7 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
       data.free_shipping_threshold,
       "data.free_shipping_threshold",
     ),
+    ...firstOrdersSettings(data),
     giftWrapEnabled: boolean(data.gift_wrap_enabled, "data.gift_wrap_enabled"),
     giftWrapFee: nonNegativeNumber(typeof data.gift_wrap_fee === "string" ? Number(data.gift_wrap_fee) : data.gift_wrap_fee, "data.gift_wrap_fee"),
     maxAddressesPerUser: positiveInteger(data.max_addresses_per_user, "data.max_addresses_per_user"),

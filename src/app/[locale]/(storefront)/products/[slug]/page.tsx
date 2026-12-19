@@ -413,10 +413,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <ProductRecommendationsSection slug={product.slug} productId={product.id} locale={locale} cityId={cityId}
           accountId={user?.id ?? null} title={t("discovery.relatedTitle")} />
       </Suspense>
-      {product.countryCode && <Suspense fallback={null}>
-        <ProductRecommendationsSection slug={product.slug} productId={product.id} locale={locale} cityId={cityId}
-          accountId={user?.id ?? null} kind="complementary" title={t("countryCatalogue.complementary")} />
-      </Suspense>}
     </Container>
   );
 }

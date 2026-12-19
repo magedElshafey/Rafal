@@ -100,6 +100,14 @@ export function mapCartData(data: CartDataDto): CartSnapshot {
       couponDiscount: money(data.totals.coupon_discount, currency),
       ...(data.totals.affiliate_discount === undefined ? {} : { affiliateDiscount: money(data.totals.affiliate_discount, currency) }),
       ...(data.totals.discount_total === undefined ? {} : { discountTotal: money(data.totals.discount_total, currency) }),
+      ...(data.totals.first_order_discount === undefined ? {} : { firstOrderDiscount: data.totals.first_order_discount === null ? null : {
+        percent: data.totals.first_order_discount.percent,
+        amount: money(data.totals.first_order_discount.amount, currency),
+        orderNumberInOffer: data.totals.first_order_discount.order_number_in_offer,
+        ordersInOffer: data.totals.first_order_discount.orders_in_offer,
+      } }),
+      ...(data.totals.first_order_discount_amount === undefined ? {} : { firstOrderDiscountAmount: money(data.totals.first_order_discount_amount, currency) }),
+      ...(data.totals.free_shipping_by_products === undefined ? {} : { freeShippingByProducts: data.totals.free_shipping_by_products }),
       ...(data.totals.taxable_amount === undefined ? {} : { taxableAmount: money(data.totals.taxable_amount, currency) }),
       ...(data.totals.amount_due === undefined ? {} : { amountDue: money(data.totals.amount_due, currency) }),
       giftWrapFee: money(data.totals.gift_wrap_fee, currency),
@@ -126,7 +134,9 @@ export function mapCartData(data: CartDataDto): CartSnapshot {
     gift: {
       isGift: data.gift.is_gift,
       isAnonymous: data.gift.is_anonymous,
-      message: data.gift.gift_message,
+      message: data.gift.card_text !== undefined ? data.gift.card_text : data.gift.gift_message,
+      senderName: data.gift.is_anonymous ? null : data.gift.sender_name ?? null,
+      hidePrice: data.gift.hide_price ?? true,
       giftWrap: data.gift.gift_wrap,
       recipient: data.gift.recipient
         ? {

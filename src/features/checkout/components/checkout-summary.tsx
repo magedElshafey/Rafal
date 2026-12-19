@@ -35,6 +35,8 @@ export type CheckoutSummaryCopy = {
   shippingPending: string;
   couponDiscount: string;
   affiliateDiscount: string;
+  firstOrderDiscount: string;
+  freeShippingPrice: string;
   amountDue: string;
   changed: string;
   retry: string;
@@ -56,6 +58,7 @@ type CheckoutSummaryProps = {
   loyaltyCard?: ReactNode;
   loyaltyLabels?: { applied: string; due: string };
   quote: CheckoutQuote | null;
+  selectedShippingMethodId?: number | null;
   quoteConflict?: boolean;
   conflictTotals?: CheckoutConflictTotals | null;
   onRetry?: () => void;
@@ -102,10 +105,12 @@ export function CheckoutSummary({
   loyaltyCard,
   loyaltyLabels,
   quote,
+  selectedShippingMethodId,
   quoteConflict = false,
   conflictTotals,
   onRetry,
 }: CheckoutSummaryProps) {
+  const selectedShippingPrice = quote?.shippingOptions.find(option => option.id === selectedShippingMethodId)?.price;
   const rounding = quote ? vatDisplayRounding(quote.totals.total, quote.totals.vat.rate, quote.totals.currency,
     [quote.totals.subtotal, quote.totals.personalizationTotal, quote.totals.giftWrapFee, quote.totals.shippingFee ?? "0"],
     [quote.totals.productDiscountTotal, quote.totals.couponDiscount, quote.totals.affiliateDiscount ?? "0"]) : null;
@@ -235,6 +240,10 @@ export function CheckoutSummary({
                 discount
               />
             ) : null}
+            {quote.totals.firstOrderDiscount && isNonZero(quote.totals.firstOrderDiscountAmount ?? quote.totals.firstOrderDiscount.amount) ? (
+              <SummaryRow label={copy.firstOrderDiscount.replace("{percent}", quote.totals.firstOrderDiscount.percent)}
+                value={`\u2212${formatMoney(locale, quote.totals.firstOrderDiscountAmount ?? quote.totals.firstOrderDiscount.amount, quote.totals.currency)}`} discount />
+            ) : null}
             {isNonZero(quote.totals.personalizationTotal) ? (
               <SummaryRow
                 label={copy.personalization}
@@ -250,7 +259,9 @@ export function CheckoutSummary({
             <SummaryRow
               label={copy.shipping}
               value={
-                quote.totals.shippingFee === null
+                selectedShippingPrice !== undefined
+                  ? quote.totals.freeShippingByProducts && Number(selectedShippingPrice) === 0 ? copy.freeShippingPrice : formatMoney(locale, selectedShippingPrice, quote.totals.currency)
+                  : quote.totals.shippingFee === null
                   ? copy.shippingPending
                   : formatMoney(
                       locale,

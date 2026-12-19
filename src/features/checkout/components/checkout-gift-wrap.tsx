@@ -57,6 +57,8 @@ function giftUpdateInput(
       giftWrap,
       isAnonymous: gift.isAnonymous,
       message,
+      senderName: null,
+      hidePrice: gift.hidePrice,
     };
   }
 
@@ -68,6 +70,8 @@ function giftUpdateInput(
     giftWrap,
     isAnonymous: gift.isAnonymous,
     message,
+    senderName: gift.senderName,
+    hidePrice: gift.hidePrice,
     recipient: {
       name: recipient.name,
       phone: recipient.phone,
@@ -218,6 +222,7 @@ export function CheckoutGiftWrap({
             <Textarea
               id={`${id}-message`}
               name="giftMessage"
+              maxLength={150}
               value={messageDraft}
               disabled={busy}
               aria-describedby={
@@ -230,6 +235,7 @@ export function CheckoutGiftWrap({
                 setError(null);
               }}
             />
+            <p className="type-caption text-gray-500" aria-live="polite">{messageDraft.length} / 150</p>
             {messageDirty ? (
               <p id={`${id}-message-unsaved`} className="type-caption text-gray-600">
                 {copy.unsaved}

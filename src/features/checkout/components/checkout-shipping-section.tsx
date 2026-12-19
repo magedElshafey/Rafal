@@ -12,7 +12,6 @@ import type {
 } from "@/features/checkout/types/checkout.types";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
-import { vatInclusiveAmount } from "@/lib/vat-presentation";
 
 export type CheckoutShippingCopy = {
   title: string;
@@ -199,9 +198,9 @@ export function CheckoutShippingSection({
                 </span>
                 <strong className="shrink-0 type-body text-gray-1000">
                   <bdi>
-                    {option.isFree
+                    {Number(option.price) === 0
                       ? copy.free
-                      : formatMoney(locale, vatInclusiveAmount(option.fee, quote.totals.vat.rate), quote.totals.currency)}
+                      : formatMoney(locale, option.price, quote.totals.currency)}
                   </bdi>
                 </strong>
               </label>

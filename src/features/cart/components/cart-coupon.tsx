@@ -2,7 +2,7 @@
 
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Locale } from "next-intl";
+import { useTranslations, type Locale } from "next-intl";
 import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -57,10 +57,12 @@ type CartCouponProps = {
   availableCoupons: readonly Coupon[];
   cityTransitionLocked: boolean;
   coupon: CartSnapshot["coupon"];
-  copy: CartCouponCopy;
+  copy?: CartCouponCopy;
   currency: string;
   discoveryFailed: boolean;
   locale: Locale;
+  onChanged?: () => Promise<void>;
+  onPendingChange?: (pending: boolean) => void;
 };
 
 function couponErrorMessage(error: CartCouponError, copy: CartCouponCopy) {
@@ -126,11 +128,15 @@ export function CartCoupon({
   availableCoupons,
   cityTransitionLocked,
   coupon,
-  copy,
+  copy: providedCopy,
   currency,
   discoveryFailed,
   locale,
+  onChanged,
+  onPendingChange,
 }: CartCouponProps) {
+  const cartT = useTranslations("Common.cartPage");
+  const copy = providedCopy ?? cartT.raw("coupon") as CartCouponCopy;
   const queryClient = useQueryClient();
   const router = useRouter();
   const inputId = useId();
@@ -165,6 +171,7 @@ export function CartCoupon({
     onSuccess: async (result) => {
       if (result.ok) {
         setCurrentCartQueryData(queryClient, locale, result.cart);
+        await onChanged?.();
         setCode("");
         setError(null);
         return;
@@ -172,7 +179,7 @@ export function CartCoupon({
       await handleMutationError(result.error);
     },
     onError: () => handleMutationError({ code: "service-unavailable" }),
-    onSettled: () => { inFlight.current = false; },
+    onSettled: () => { inFlight.current = false; onPendingChange?.(false); },
   });
 
   const removeMutation = useMutation({
@@ -183,13 +190,14 @@ export function CartCoupon({
     onSuccess: async (result) => {
       if (result.ok) {
         setCurrentCartQueryData(queryClient, locale, result.cart);
+        await onChanged?.();
         setError(null);
         return;
       }
       await handleMutationError(result.error);
     },
     onError: () => handleMutationError({ code: "service-unavailable" }),
-    onSettled: () => { inFlight.current = false; },
+    onSettled: () => { inFlight.current = false; onPendingChange?.(false); },
   });
 
   const busy = applyMutation.isPending || removeMutation.isPending;
@@ -207,6 +215,7 @@ export function CartCoupon({
     }
     setError(null);
     inFlight.current = true;
+    onPendingChange?.(true);
     applyMutation.mutate(normalizedCode);
   };
   const submitCoupon = (event: FormEvent<HTMLFormElement>) => {
@@ -307,6 +316,7 @@ export function CartCoupon({
             onClick={() => {
               if (writeDisabled || inFlight.current) return;
               inFlight.current = true;
+              onPendingChange?.(true);
               setError(null);
               removeMutation.mutate();
             }}

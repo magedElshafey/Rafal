@@ -58,6 +58,9 @@ export type CheckoutQuoteTotalsDto = {
   coupon_discount: string;
   affiliate_discount?: string;
   discount_total?: string;
+  first_order_discount?: { percent: string; amount: string; order_number_in_offer: number; orders_in_offer: number } | null;
+  first_order_discount_amount?: string;
+  free_shipping_by_products?: boolean;
   taxable_amount?: string;
   gift_wrap_fee: string;
   shipping_fee: string | null;

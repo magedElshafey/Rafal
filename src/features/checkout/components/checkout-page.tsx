@@ -2,10 +2,11 @@
 
 import { beginRecommendationTransition } from "@/features/cart/api/cart-recommendation-lifecycle";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations, type Locale } from "next-intl";
 import { CheckoutLoyalty } from "@/features/checkout/components/checkout-loyalty";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { CartCoupon } from "@/features/cart/components/cart-coupon";
 
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
@@ -13,6 +14,8 @@ import type { Address } from "@/features/addresses/types/address.types";
 import type { CartSnapshot } from "@/features/cart/types/cart.types";
 import {
   currentCartQueryKeyRoot,
+  currentCartQueryKey,
+  currentCartQueryOptions,
   removeCurrentCartQueries,
 } from "@/features/cart/api/cart-query";
 import { checkoutQuoteQueryKey } from "@/features/checkout/api/checkout-query";
@@ -98,6 +101,7 @@ type CheckoutPageProps = {
   paymentDiscovery: Promise<CheckoutPaymentDiscovery>;
   giftWrapConfig: CheckoutGiftWrapConfig | null;
   initialGift: CartSnapshot["gift"];
+  initialCart: CartSnapshot;
   initialDestination: CheckoutDestination | null;
   isAuthenticated: boolean;
   locale: Locale;
@@ -113,6 +117,7 @@ export function CheckoutPage({
   paymentDiscovery,
   giftWrapConfig,
   initialGift,
+  initialCart,
   initialDestination,
   isAuthenticated,
   locale,
@@ -126,6 +131,17 @@ export function CheckoutPage({
   const placeMutation = useCheckoutPlace(locale);
   const placeInFlightRef = useRef(false);
   const quoteInputsVersionRef = useRef(0);
+  const couponPendingRef = useRef(false);
+  const [couponPending, setCouponPending] = useState(false);
+  const canonicalCart = useQuery({ ...currentCartQueryOptions(locale, null), initialData: initialCart, enabled: false });
+  const [seededCart, setSeededCart] = useState<CartSnapshot | null>(null);
+  useEffect(() => {
+    queryClient.setQueryData(currentCartQueryKey(locale, null), initialCart);
+    let active = true;
+    queueMicrotask(() => { if (active) setSeededCart(initialCart); });
+    return () => { active = false; };
+  }, [initialCart, locale, queryClient]);
+  const displayedCart = seededCart === initialCart ? canonicalCart.data ?? initialCart : initialCart;
   // Mount-local duplicate protection only; never a substitute for backend idempotency.
   const placeAttemptLockedRef = useRef(false);
   const recipientGiftPendingRef = useRef(false);
@@ -155,14 +171,16 @@ export function CheckoutPage({
   const [reviewQuote, setReviewQuote] = useState(false);
   const [conflictFeedback, setConflictFeedback] = useState<string | null>(null);
   const [preparingPlace, setPreparingPlace] = useState(false);
-  const request: CheckoutQuoteRequest | null = destination
+  const request: CheckoutQuoteRequest | null = useMemo(() => destination
     ? {
         destination,
         usePoints: isAuthenticated ? usePoints : 0,
         ...(shippingMethodId === null ? {} : { shippingMethodId }),
       }
-    : null;
+    : null, [destination, isAuthenticated, shippingMethodId, usePoints]);
   const quoteQuery = useCheckoutQuote(locale, request);
+  const couponRequestRef = useRef(request);
+  useEffect(() => { couponRequestRef.current = request; }, [request]);
   const retryQuote = () => {
     if (quoteQuery.error instanceof ApiError && quoteQuery.error.status === 409 && parseCheckoutConflictTotals(quoteQuery.error.details)) {
       removeCurrentCartQueries(queryClient);
@@ -191,6 +209,7 @@ export function CheckoutPage({
   };
 
   const commitDestination = (nextDestination: CheckoutDestination | null) => {
+    if (couponPendingRef.current) return;
     quoteInputsVersionRef.current++;
     // Editing a delivery draft must not leave the old address eligible for Place.
     if (nextDestination) invalidateTarget({ destination: nextDestination, usePoints });
@@ -201,7 +220,7 @@ export function CheckoutPage({
   };
 
   const selectShipping = (nextShippingMethodId: number) => {
-    if (!destination) return;
+    if (!destination || couponPendingRef.current) return;
     quoteInputsVersionRef.current++;
     invalidateTarget({
       destination,
@@ -318,6 +337,7 @@ export function CheckoutPage({
       selectedShippingOption &&
       !recipientGiftPending &&
       !giftAddOnPending &&
+      !couponPending &&
       (!gift.isGift || !giftMessageDirty) &&
       placeUnavailableLines.length === 0 &&
       !placeCompleted &&
@@ -338,6 +358,7 @@ export function CheckoutPage({
       placeAttemptLockedRef.current ||
       recipientGiftPendingRef.current ||
       giftAddOnPendingRef.current
+      || couponPendingRef.current
     ) return;
     placeInFlightRef.current = true;
     setPreparingPlace(true);
@@ -447,7 +468,7 @@ export function CheckoutPage({
             isAuthenticated={isAuthenticated}
             locale={locale}
             onCommit={commitDestination}
-            giftMutationDisabled={giftAddOnPending || cityTransitionLocked}
+            giftMutationDisabled={couponPending || giftAddOnPending || cityTransitionLocked}
             onGiftPendingChange={setRecipientGiftMutationPending}
             onGiftPersisted={persistGiftDestination}
           />
@@ -494,12 +515,27 @@ export function CheckoutPage({
           <CheckoutGiftWrap
             config={giftWrapConfig}
             copy={copy.giftWrap}
-            disabled={recipientGiftPending || cityTransitionLocked}
+            disabled={couponPending || recipientGiftPending || cityTransitionLocked}
             gift={gift}
             locale={locale}
             onMessageDirtyChange={dirty => { quoteInputsVersionRef.current++; setGiftMessageDirty(dirty); }}
             onPendingChange={setGiftAddOnMutationPending}
             onPersisted={persistGiftAddOn}
+          />
+          <CartCoupon
+            availableCoupons={[]}
+            coupon={displayedCart.coupon}
+            currency={displayedCart.summary.total.currency}
+            discoveryFailed={false}
+            cityTransitionLocked={cityTransitionLocked || recipientGiftPending || giftAddOnPending || preparingPlace || placeMutation.isPending || placeOutcome !== null}
+            locale={locale}
+            onPendingChange={pending => { couponPendingRef.current = pending; setCouponPending(pending); }}
+            onChanged={async () => {
+              quoteInputsVersionRef.current++;
+              placeMutation.reset();
+              const nextRequest = couponRequestRef.current;
+              if (nextRequest) await queryClient.invalidateQueries({ queryKey: checkoutQuoteQueryKey(locale, nextRequest), exact: true });
+            }}
           />
         </div>
         <div dir={locale.startsWith("ar") ? "rtl" : "ltr"}>
@@ -514,13 +550,13 @@ export function CheckoutPage({
               loyalty={quote?.totals.loyalty}
               checked={usePoints === 1}
               loading={quoteLoading}
-              locked={cityTransitionLocked || recipientGiftPending || giftAddOnPending || preparingPlace || placeMutation.isPending || placeOutcome !== null}
+              locked={couponPending || cityTransitionLocked || recipientGiftPending || giftAddOnPending || preparingPlace || placeMutation.isPending || placeOutcome !== null}
               hasDestination={hasDestination}
               error={quoteError}
               maxRedeemPercent={maxRedeemPercent}
               onRetry={retryQuote}
               onChange={checked => {
-                if (placeInFlightRef.current || placeAttemptLockedRef.current) return;
+                if (couponPendingRef.current || placeInFlightRef.current || placeAttemptLockedRef.current) return;
                 quoteInputsVersionRef.current++;
                 const next = checked ? 1 : 0;
                 if (request) invalidateTarget({ ...request, usePoints: next });
@@ -594,6 +630,7 @@ export function CheckoutPage({
               </div>
             }
             quote={quote}
+            selectedShippingMethodId={shippingMethodId}
           />
         </div>
       </div>

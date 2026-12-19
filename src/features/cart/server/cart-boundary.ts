@@ -180,13 +180,16 @@ export async function updateCurrentCartGift(
         is_gift: false,
         gift_wrap: input.giftWrap,
         is_anonymous: input.isAnonymous,
-        gift_message: input.message,
+        gift_card_text: input.message,
+        gift_hide_price: input.hidePrice,
       }
     : {
         is_gift: true,
         gift_wrap: input.giftWrap,
         is_anonymous: input.isAnonymous,
-        gift_message: input.message,
+        gift_card_text: input.message,
+        ...(input.senderName === null ? {} : { gift_sender_name: input.senderName }),
+        gift_hide_price: input.hidePrice,
         recipient: {
           name: input.recipient.name,
           phone: input.recipient.phone,

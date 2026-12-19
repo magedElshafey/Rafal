@@ -27,6 +27,8 @@ export type UpdateCartGiftInput =
       giftWrap: boolean;
       isAnonymous: boolean;
       message: string | null;
+      senderName: string | null;
+      hidePrice: boolean;
     }
   | {
       kind: "recipient";
@@ -34,6 +36,8 @@ export type UpdateCartGiftInput =
       recipient: CartGiftRecipientInput;
       isAnonymous: boolean;
       message: string | null;
+      senderName: string | null;
+      hidePrice: boolean;
     };
 
 export type CartGiftError =
@@ -104,6 +108,9 @@ export type CartSummary = {
   couponDiscount: CartMoney;
   affiliateDiscount?: CartMoney;
   discountTotal?: CartMoney;
+  firstOrderDiscount?: { percent: string; amount: CartMoney; orderNumberInOffer: number; ordersInOffer: number } | null;
+  firstOrderDiscountAmount?: CartMoney;
+  freeShippingByProducts?: boolean;
   taxableAmount?: CartMoney;
   amountDue?: CartMoney;
   giftWrapFee: CartMoney;
@@ -136,6 +143,8 @@ export type CartSnapshot = {
     isGift: boolean;
     isAnonymous: boolean;
     message: string | null;
+    senderName: string | null;
+    hidePrice: boolean;
     giftWrap: boolean;
     recipient: CartGiftRecipient | null;
   };

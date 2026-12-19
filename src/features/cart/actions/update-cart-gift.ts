@@ -20,6 +20,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parseInput(value: unknown): UpdateCartGiftInput | null {
   if (!isRecord(value)) return null;
   if (typeof value.giftWrap !== "boolean") return null;
+  if (typeof value.hidePrice !== "boolean") return null;
+  if (value.message !== null && (typeof value.message !== "string" || value.message.length > 150)) return null;
   if (value.kind === "disable-gift") {
     if (
       typeof value.isAnonymous !== "boolean" ||
@@ -30,12 +32,15 @@ function parseInput(value: unknown): UpdateCartGiftInput | null {
       giftWrap: value.giftWrap,
       isAnonymous: value.isAnonymous,
       message: value.message?.trim() || null,
+      senderName: null,
+      hidePrice: value.hidePrice,
     };
   }
   if (value.kind !== "recipient" || !isRecord(value.recipient)) return null;
   if (
     typeof value.isAnonymous !== "boolean" ||
-    (value.message !== null && typeof value.message !== "string")
+    (value.senderName !== null && typeof value.senderName !== "string") ||
+    (!value.isAnonymous && (typeof value.senderName !== "string" || value.senderName.trim().length < 2 || value.senderName.trim().length > 30))
   ) return null;
   const { name, phone, cityId, district, streetDetails } = value.recipient;
   if (
@@ -52,6 +57,8 @@ function parseInput(value: unknown): UpdateCartGiftInput | null {
     giftWrap: value.giftWrap,
     isAnonymous: value.isAnonymous,
     message: value.message?.trim() || null,
+    senderName: value.isAnonymous ? null : (value.senderName as string).trim(),
+    hidePrice: value.hidePrice,
     recipient: {
       name: name.trim(), phone: normalizedPhone, cityId,
       district: district.trim(), streetDetails: streetDetails.trim(),

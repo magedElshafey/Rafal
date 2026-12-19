@@ -10,6 +10,7 @@ import { getCategoriesPage } from "@/features/categories/api/get-categories";
 import { mapCategoryNavigation } from "@/features/categories/utils/category-navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getPublicSettings } from "@/features/settings/server/public-settings-boundary";
+import { getCurrentUser } from "@/features/auth/server/auth-boundary";
 import { Suspense, type ReactNode } from "react";
 import { cookies, headers } from "next/headers";
 import { resolveStoreContext, storeDirectoryEnabled } from "@/features/location/api/store-directory";
@@ -53,6 +54,14 @@ export default async function StoreFontLayout({
     ? context?.store ? formatCurrencyAmount(locale, settings.freeShippingThreshold, {
       code: settings.currency, symbol: context.store.currencySymbol, decimals: context.store.decimals,
     }) : new Intl.NumberFormat(locale, { style: "currency", currency: settings.currency }).format(settings.freeShippingThreshold)
+    : null;
+  const user = settings?.firstOrdersDiscountEnabled ? await getCurrentUser() : null;
+  const firstOrdersOffer = user?.firstOrdersDiscount;
+  const firstOrdersMessage = firstOrdersOffer?.eligible && firstOrdersOffer.remainingOrders > 0
+    ? t("announcement.firstOrders", {
+        percent: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(firstOrdersOffer.percent)),
+        remaining: new Intl.NumberFormat(locale).format(firstOrdersOffer.remainingOrders),
+      })
     : null;
   const locationCopy = {
     deliveryLabel: t("deliveryLabel"), selectCity: t("selectCity"), changeLocation: t("changeLocation"),
@@ -107,6 +116,7 @@ export default async function StoreFontLayout({
         dismissLabel={t("announcement.dismiss")}
         dismissible={true}
       />}
+      {firstOrdersMessage && <AnnouncmentBanner key={user!.id} message={firstOrdersMessage} dismissLabel={t("announcement.dismiss")} dismissible />}
       {/* Keep page-owned fixed purchase controls above positioned footer links. */}
       <main id="storefront-main" tabIndex={-1} className="relative isolate mt-5 flex-1 max-md:has-[[data-cart-page]]:z-10 has-[[data-product-page]]:z-10">
         {(notice === "unavailable" || notice === "paused" || notice === "foundation") &&

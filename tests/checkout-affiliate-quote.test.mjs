@@ -73,6 +73,35 @@ test("Quote coupon validity/reason are retained without borrowing the Cart coupo
   assert.deepEqual(plain(map(input).coupon), { code: "RAFALTESTA26", valid: false, reason: "Unavailable" });
   input.data.coupon = { code: "STORE", valid: true, reason: null }; assert.equal(map(input).coupon.code, "STORE");
 });
+
+test("Phase 03 quote retains backend first-order discount and standard versus express prices", () => {
+  const input = fixture(false);
+  input.data.totals.first_order_discount = { percent: "10.00", amount: "40.0000001", order_number_in_offer: 1, orders_in_offer: 3 };
+  input.data.totals.first_order_discount_amount = "40.0000001";
+  input.data.totals.free_shipping_by_products = true;
+  input.data.shipping_options.push({ id: 2, code: "express", name: "Express", eta_label: "Soon", price: "25.00", fee: "20.00", is_free: false, is_pickup: false });
+  const quote = map(input);
+  assert.equal(quote.totals.firstOrderDiscount.amount, "40.0000001");
+  assert.equal(quote.totals.firstOrderDiscountAmount, "40.0000001");
+  assert.equal(quote.totals.freeShippingByProducts, true);
+  assert.deepEqual(quote.shippingOptions.map(option => option.price), ["0.00", "25.00"]);
+  assert.equal(quote.totals.total, "736.00");
+  const text = copy("en");
+  const standard = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: text, hasDestination: true, isLoading: false, items: [], locale: "en", quote, selectedShippingMethodId: 1 }));
+  const express = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: text, hasDestination: true, isLoading: false, items: [], locale: "en", quote, selectedShippingMethodId: 2 }));
+  assert.ok(standard.includes(text.freeShippingPrice));
+  assert.ok(express.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(25)));
+  assert.equal(express.split(text.firstOrderDiscount.replace("{percent}", "10.00")).length - 1, 1);
+  assert.ok(express.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(736)));
+  input.data.totals.first_order_discount = null;
+  assert.equal(map(input).totals.firstOrderDiscount, null);
+  input.data.totals.free_shipping_by_products = false;
+  input.data.shipping_options[0].price = "12.00";
+  const mixed = map(input);
+  const mixedSummary = renderToStaticMarkup(React.createElement(CheckoutSummary, { copy: text, hasDestination: true, isLoading: false, items: [], locale: "en", quote: mixed, selectedShippingMethodId: 1 }));
+  assert.ok(mixedSummary.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(12)));
+  assert.ok(!mixedSummary.includes(text.freeShippingPrice));
+});
 test("Loyalty coexists and duplicate due fields compare exact decimals, not rounded numbers", () => {
   const value = fixture(true, true); assert.equal(map(value).totals.loyalty.amountApplied, "10.00");
   value.data.totals.amount_due = "0652.400"; assert.equal(map(value).totals.amountDue, "0652.400");
@@ -224,19 +253,20 @@ test("localized conflict feedback provides the existing retry without rendering 
   }
 });
 
-test("Checkout page excludes cached totals after a conflict or during refresh and keeps committed inputs", () => {
-  let quoteState; let retries = 0; let stateIndex = 0;
+test("Checkout page excludes cached totals during conflict and requotes once per coupon change", async () => {
+  let quoteState; let retries = 0; let stateIndex = 0; const invalidations = [];
   const stubs = {
-    react: { ...React, useRef: value => ({ current: value }), useState: value => {
+    react: { ...React, useRef: value => ({ current: value }), useMemo: fn => fn(), useEffect: () => {}, useState: value => {
       const index = stateIndex++;
-      return [index === 5 ? { kind: "guest", firstName: "Test", lastName: "Customer", phone: "0501234567", email: "synthetic@example.test" } : index === 11 ? 1 : value, () => {}];
+      return [index === 7 ? { kind: "guest", firstName: "Test", lastName: "Customer", phone: "0501234567", email: "synthetic@example.test" } : index === 14 ? 1 : value, () => {}];
     } },
     "next-intl": { useTranslations: () => key => key },
-    "@tanstack/react-query": { useQueryClient: () => ({}) },
+    "@tanstack/react-query": { useQueryClient: () => ({ invalidateQueries: async options => { invalidations.push(options); }, setQueryData: () => {} }), useQuery: options => ({ data: options.initialData }), queryOptions: options => options },
+    "@/features/cart/components/cart-coupon": { CartCoupon: "coupon-view" },
     "@/i18n/navigation": { Link: "a", useRouter: () => ({}) },
     "@/features/location/components/browsing-city-provider": { useBrowsingCity: () => ({ isChanging: false }) },
     "@/features/checkout/hooks/use-checkout-quote": { useCheckoutQuote: () => quoteState },
-    "@/features/checkout/hooks/use-checkout-place": { useCheckoutPlace: () => ({ isPending: false, isError: false, error: null }) },
+    "@/features/checkout/hooks/use-checkout-place": { useCheckoutPlace: () => ({ isPending: false, isError: false, error: null, reset: () => {} }) },
     "@/features/checkout/components/checkout-summary": { CheckoutSummary: "summary-view" },
     "@/features/checkout/components/checkout-buyer-section": { CheckoutBuyerSection: "buyer-view" },
     "@/features/checkout/components/checkout-destination-section": { CheckoutDestinationSection: "destination-view" },
@@ -252,8 +282,16 @@ test("Checkout page excludes cached totals after a conflict or during refresh an
   for (const phase of ["ready", "conflict", "refresh"]) {
     stateIndex = 0;
     quoteState = { data: map(fixture()), isSuccess: phase !== "conflict", isFetching: phase === "refresh", isPending: false, isError: phase === "conflict", error: phase === "conflict" ? new ApiError({ status: 409, code: "checkout-changed", message: "Conflict" }) : null, refetch: () => { retries++; } };
-    const tree = CheckoutPage({ addresses: [], addressesUnavailable: false, cartEmpty: false, copy, paymentDiscovery: Promise.resolve({ kind: "unavailable" }), giftWrapConfig: null, initialGift: { isGift: false }, initialDestination: request.destination, isAuthenticated: false, locale: "en", summaryItems: [] });
+    const tree = CheckoutPage({ addresses: [], addressesUnavailable: false, cartEmpty: false, copy, paymentDiscovery: Promise.resolve({ kind: "unavailable" }), giftWrapConfig: null, initialGift: { isGift: false }, initialCart: { coupon: null, summary: { total: { currency: "SAR" } } }, initialDestination: request.destination, isAuthenticated: false, locale: "en", summaryItems: [] });
     const summary = find(tree, "summary-view"); assert.equal(summary.props.quote, phase === "ready" ? quoteState.data : null); assert.equal(summary.props.quoteConflict, phase === "conflict");
+    if (phase === "ready") {
+      const coupon = find(tree, "coupon-view");
+      assert.equal(coupon.props.coupon, null);
+      await coupon.props.onChanged();
+      await coupon.props.onChanged();
+      assert.equal(invalidations.length, 2);
+      assert.ok(invalidations.every(call => call.exact === true && call.queryKey[0] === "checkout"));
+    }
     assert.deepEqual(find(tree, "destination-view").props.committedDestination, request.destination);
     const buttons = node => { if (!node || typeof node !== "object") return []; return [...(typeof node.props?.onClick === "function" ? [node] : []), ...React.Children.toArray(node.props?.children).flatMap(buttons)]; };
     const submit = buttons(summary.props.placeAction).find(node => node.props.children === copy.place.submit);

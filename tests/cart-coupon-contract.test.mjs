@@ -105,6 +105,33 @@ test("null coupon and existing nullable cart fields remain intact", () => {
   assert.equal(cart.gift.message, null);
 });
 
+test("Phase 03 gift aliases, hide-price false, product shipping and first-order money map without calculation", () => {
+  const payload = fixture();
+  payload.data.gift = { ...payload.data.gift, is_gift: true, is_anonymous: false,
+    gift_message: "legacy", card_text: "Current card", sender_name: "Mona", hide_price: false };
+  payload.data.totals.free_shipping_by_products = true;
+  payload.data.totals.first_order_discount = { percent: "10.00", amount: "40.0000001", order_number_in_offer: 1, orders_in_offer: 3 };
+  payload.data.totals.first_order_discount_amount = "40.0000001";
+  const { cart } = parseAndMap(payload);
+  assert.equal(cart.gift.message, "Current card");
+  assert.equal(cart.gift.senderName, "Mona");
+  assert.equal(cart.gift.hidePrice, false);
+  assert.equal(cart.summary.freeShippingByProducts, true);
+  assert.equal(cart.summary.firstOrderDiscount.amount.amount, "40.0000001");
+  assert.equal(cart.summary.firstOrderDiscountAmount.amount, "40.0000001");
+  assert.equal(cart.summary.total.amount, "575.00");
+  payload.data.gift = { ...payload.data.gift, is_anonymous: true, sender_name: "stale", card_text: null };
+  payload.data.totals.first_order_discount = null;
+  const anonymous = parseAndMap(payload).cart;
+  assert.equal(anonymous.gift.senderName, null);
+  assert.equal(anonymous.gift.message, null);
+  assert.equal(anonymous.gift.hidePrice, false);
+  assert.equal(anonymous.summary.firstOrderDiscount, null);
+  assert.equal(parseAndMap(fixture()).cart.gift.hidePrice, true);
+  payload.data.totals.free_shipping_by_products = false;
+  assert.equal(parseAndMap(payload).cart.summary.freeShippingByProducts, false);
+});
+
 test("invalid unapplied store and Affiliate coupons retain reason without financial metadata", () => {
   for (const coupon of [affiliate(), { code: "STORE", name: "Store", discount: "0.00" }]) {
     const invalid = { code: coupon.code, applied: false, reason: "Coupon not found." };

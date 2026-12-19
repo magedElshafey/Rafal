@@ -295,6 +295,8 @@
       "title": "Order summary",
       "waiting": "The summary will appear after you select a shipping address.",
       "affiliateDiscount": "Affiliate code discount",
+      "firstOrderDiscount": "First orders discount ({percent}%)",
+      "freeShippingPrice": "Free",
       "amountDue": "Amount due",
       "changed": "Order total was updated, please review.",
       "retry": "Refresh quote",
@@ -397,6 +399,9 @@
       "total": "Total",
       "checkout": "Continue to checkout",
       "freeShippingQualified": "Your cart qualifies for free shipping.",
+      "freeShippingByProducts": "This order has free shipping.",
+      "freeShippingPrice": "Free",
+      "firstOrderDiscount": "First orders discount ({percent}%)",
       "freeShippingRemaining": "Remaining for free shipping",
       "affiliateDiscount": "Affiliate code discount",
       "amountDue": "Amount due"
@@ -438,6 +443,12 @@
       "district": "District",
       "streetDetails": "Street details",
       "message": "Gift message (optional)",
+      "senderName": "Sender name",
+      "hidePrice": "Hide price from gift recipient",
+      "yes": "Yes",
+      "no": "No",
+      "senderLength": "Enter a sender name of 2–30 characters.",
+      "cardLength": "Gift card text must be 150 characters or fewer.",
       "isAnonymous": "Send anonymously",
       "anonymousDescription": "Your name will not appear on the order or gift message.",
       "anonymousSummary": "The sender name will not be shown to the recipient.",
@@ -859,7 +870,8 @@
     "skipToContent": "Skip to main content",
     "announcement": {
       "message": "Free shipping on orders over {threshold}",
-      "dismiss": "Dismiss announcement"
+      "dismiss": "Dismiss announcement",
+      "firstOrders": "{percent}% off your first orders — {remaining} remaining"
     },
     "deliveryLabel": "Deliver to:",
     "selectCity": "Select city",

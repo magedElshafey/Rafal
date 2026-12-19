@@ -39,11 +39,13 @@ import { formatStoreMobileForDisplay } from "@/lib/phone/store-mobile";
 type GiftDraft = GiftRecipientDraft & {
   message: string;
   isAnonymous: boolean;
+  senderName: string;
+  hidePrice: boolean;
 };
 
 type GiftEditingMode = "new" | "existing";
 type GiftDraftField = keyof GiftDraft;
-type GiftDraftErrors = Partial<Record<GiftDraftField, "required" | "invalidField">>;
+type GiftDraftErrors = Partial<Record<GiftDraftField, "required" | "invalidField" | "senderLength" | "cardLength">>;
 
 const backendFields: Record<GiftDraftField, string> = {
   name: "recipient.name",
@@ -51,15 +53,19 @@ const backendFields: Record<GiftDraftField, string> = {
   city: "recipient.city_id",
   district: "recipient.district",
   streetDetails: "recipient.street_details",
-  message: "gift_message",
+  message: "gift_card_text",
   isAnonymous: "is_anonymous",
+  senderName: "gift_sender_name",
+  hidePrice: "gift_hide_price",
 };
 
-function emptyGiftDraft(): GiftDraft {
+function emptyGiftDraft(accountFirstName: string): GiftDraft {
   return {
     ...emptyGiftRecipientDraft(),
     message: "",
     isAnonymous: false,
+    senderName: accountFirstName,
+    hidePrice: true,
   };
 }
 
@@ -69,6 +75,8 @@ function persistedGiftDraft(gift: CartSnapshot["gift"]): GiftDraft {
     ...(recipient ? giftRecipientDraft(recipient) : emptyGiftRecipientDraft()),
     message: gift.message ?? "",
     isAnonymous: gift.isAnonymous,
+    senderName: gift.isAnonymous ? "" : gift.senderName ?? "",
+    hidePrice: gift.hidePrice,
   };
 }
 
@@ -121,6 +129,8 @@ function GiftSummary({
                   <dd className="mt-0.5 whitespace-pre-wrap text-gray-1000">{gift.message}</dd>
                 </div>
               ) : null}
+              {!gift.isAnonymous && gift.senderName ? <div><dt className="type-caption text-gray-500">{t("senderName")}</dt><dd className="mt-0.5 text-gray-1000">{gift.senderName}</dd></div> : null}
+              <div><dt className="type-caption text-gray-500">{t("hidePrice")}</dt><dd className="mt-0.5 text-gray-1000">{gift.hidePrice ? t("yes") : t("no")}</dd></div>
             </dl>
           ) : null}
           {gift.isAnonymous ? (
@@ -161,6 +171,8 @@ function GiftEditor({
     streetDetails: errorKeys.streetDetails ? t(errorKeys.streetDetails) : undefined,
     message: errorKeys.message ? t(errorKeys.message) : undefined,
     isAnonymous: errorKeys.isAnonymous ? t(errorKeys.isAnonymous) : undefined,
+    senderName: errorKeys.senderName ? t(errorKeys.senderName) : undefined,
+    hidePrice: errorKeys.hidePrice ? t(errorKeys.hidePrice) : undefined,
   };
 
   const updateDraft = <Field extends GiftDraftField>(
@@ -190,6 +202,8 @@ function GiftEditor({
         dialCode,
       ),
     };
+    if (!draft.isAnonymous && (draft.senderName.trim().length < 2 || draft.senderName.trim().length > 30)) nextErrors.senderName = "senderLength";
+    if (draft.message.length > 150) nextErrors.message = "cardLength";
     setFieldErrors(nextErrors);
     const recipient = canonicalGiftRecipientDraft(draft, dialCode);
     if (Object.keys(nextErrors).length > 0 || !recipient) return;
@@ -198,6 +212,7 @@ function GiftEditor({
       ...draft,
       ...recipient,
       message: draft.message.trim(),
+      senderName: draft.isAnonymous ? "" : draft.senderName.trim(),
     });
     if (failure?.code !== "validation-rejected") return;
 
@@ -246,17 +261,25 @@ function GiftEditor({
             onChange={updateRecipientDraft}
           />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {!draft.isAnonymous ? <div className="sm:col-span-2"><InputField
+            id={`${id}-sender`} name="giftSenderName" label={t("senderName")}
+            autoComplete="given-name" maxLength={30} value={draft.senderName}
+            feedbackMessages={[t("senderLength"), t("invalidField")]}
+            error={fieldErrors.senderName} onChange={event => updateDraft("senderName", event.target.value)}
+          /></div> : null}
           <div className="sm:col-span-2">
             <InputField
-              feedbackMessages={[t("required"), t("invalidField")]}
+              feedbackMessages={[t("cardLength"), t("invalidField")]}
               id={`${id}-message`}
               name="giftMessage"
               label={t("message")}
               autoComplete="off"
+              maxLength={150}
               value={draft.message}
               error={fieldErrors.message}
               onChange={(event) => updateDraft("message", event.target.value)}
             />
+            <p className="mt-1 type-caption text-gray-500" aria-live="polite">{draft.message.length} / 150</p>
           </div>
 
           <div className="rounded-md border border-gray-200 p-4 sm:col-span-2">
@@ -279,6 +302,10 @@ function GiftEditor({
                 {fieldErrors.isAnonymous}
               </FieldFeedback>
           </div>
+          <div className="rounded-md border border-gray-200 p-4 sm:col-span-2">
+            <div className="flex items-center justify-between gap-4"><label htmlFor={`${id}-hide-price`} className="type-body font-medium text-gray-1000">{t("hidePrice")}</label>
+              <Switch id={`${id}-hide-price`} checked={draft.hidePrice} onCheckedChange={hidePrice => updateDraft("hidePrice", hidePrice)} /></div>
+          </div>
         </div>
         </div>
 
@@ -297,10 +324,12 @@ function GiftEditor({
 }
 
 export function CartGift({
+  accountFirstName = "",
   cityTransitionLocked,
   gift,
   locale,
 }: {
+  accountFirstName?: string;
   cityTransitionLocked: boolean;
   gift: CartSnapshot["gift"];
   locale: Locale;
@@ -387,6 +416,8 @@ export function CartGift({
                 giftWrap: gift.giftWrap,
                 isAnonymous: gift.isAnonymous,
                 message: gift.message,
+                senderName: gift.senderName,
+                hidePrice: gift.hidePrice,
               });
               return;
             }
@@ -414,7 +445,7 @@ export function CartGift({
       {editing ? (
         <GiftEditor
           key={editing}
-          initialDraft={editing === "new" ? emptyGiftDraft() : persistedGiftDraft(gift)}
+          initialDraft={editing === "new" ? emptyGiftDraft(accountFirstName) : persistedGiftDraft(gift)}
           locale={locale}
           busy={writeDisabled}
           onCancel={() => {
@@ -426,6 +457,8 @@ export function CartGift({
             giftWrap: gift.giftWrap,
             isAnonymous: draft.isAnonymous,
             message: draft.message || null,
+            senderName: draft.isAnonymous ? null : draft.senderName,
+            hidePrice: draft.hidePrice,
             recipient: {
               name: draft.name,
               phone: draft.phone,

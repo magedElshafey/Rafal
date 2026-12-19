@@ -113,6 +113,9 @@ export type CheckoutQuoteTotals = Readonly<{
   couponDiscount: string;
   affiliateDiscount?: string;
   discountTotal?: string;
+  firstOrderDiscount?: Readonly<{ percent: string; amount: string; orderNumberInOffer: number; ordersInOffer: number }> | null;
+  firstOrderDiscountAmount?: string;
+  freeShippingByProducts?: boolean;
   taxableAmount?: string;
   giftWrapFee: string;
   shippingFee: string | null;

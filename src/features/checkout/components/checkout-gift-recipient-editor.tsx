@@ -144,6 +144,8 @@ export function CheckoutGiftRecipientEditor({
           giftWrap: gift.giftWrap,
           isAnonymous: gift.isAnonymous,
           message: gift.message,
+          senderName: gift.senderName,
+          hidePrice: gift.hidePrice,
           recipient: {
             name: canonicalDraft.name,
             phone: canonicalDraft.phone,

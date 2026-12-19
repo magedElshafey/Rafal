@@ -6,4 +6,5 @@ export type AuthenticatedUser = {
   phone: string;
   profileComplete: boolean;
   createdAt: string;
+  firstOrdersDiscount?: { eligible: boolean; percent: string; remainingOrders: number } | null;
 };

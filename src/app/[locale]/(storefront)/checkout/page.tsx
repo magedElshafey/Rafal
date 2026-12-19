@@ -283,6 +283,8 @@ export default async function CheckoutRoute() {
       shippingPending: t("summary.shippingPending"),
       couponDiscount: t("summary.couponDiscount"),
       affiliateDiscount: t("summary.affiliateDiscount"),
+      firstOrderDiscount: t.raw("summary.firstOrderDiscount"),
+      freeShippingPrice: t("summary.freeShippingPrice"),
       amountDue: t("summary.amountDue"),
       changed: t("summary.changed"),
       retry: t("summary.retry"),
@@ -311,6 +313,7 @@ export default async function CheckoutRoute() {
   return (
     <Container className="main-content-spacing pb-12 lg:px-[3.75rem]">
       <CheckoutPage
+        key={`${getStoreRoute(locale).country}:${user?.id ?? "guest"}`}
         maxRedeemPercent={maxRedeemPercent}
         addresses={addressState.addresses}
         addressesUnavailable={addressState.unavailable}
@@ -319,6 +322,7 @@ export default async function CheckoutRoute() {
         paymentDiscovery={paymentDiscovery}
         giftWrapConfig={giftWrapConfig}
         initialGift={cart.gift}
+        initialCart={cart}
         initialDestination={initialDestination}
         isAuthenticated={user !== null}
         summaryItems={cart.lines.map((line) => ({

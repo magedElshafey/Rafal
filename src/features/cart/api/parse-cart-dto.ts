@@ -294,6 +294,7 @@ function parseData(value: unknown, path: string): CartDataDto {
   const freeShipping = record(totals.free_shipping, `${path}.totals.free_shipping`);
   const vat = record(totals.vat, `${path}.totals.vat`);
   const gift = record(source.gift, `${path}.gift`);
+  const firstOrderDiscount = totals.first_order_discount == null ? null : record(totals.first_order_discount, `${path}.totals.first_order_discount`);
 
   return {
     country_code: string(source.country_code, `${path}.country_code`),
@@ -314,6 +315,14 @@ function parseData(value: unknown, path: string): CartDataDto {
       personalization_total: decimalString(totals.personalization_total, `${path}.totals.personalization_total`),
       coupon_discount: decimalString(totals.coupon_discount, `${path}.totals.coupon_discount`),
       ...Object.fromEntries(["affiliate_discount", "discount_total", "taxable_amount", "amount_due"].filter(key => Object.hasOwn(totals, key)).map(key => [key, decimalString(totals[key], `${path}.totals.${key}`)])),
+      ...(totals.first_order_discount === undefined ? {} : { first_order_discount: firstOrderDiscount === null ? null : {
+        percent: decimalString(firstOrderDiscount.percent, `${path}.totals.first_order_discount.percent`),
+        amount: decimalString(firstOrderDiscount.amount, `${path}.totals.first_order_discount.amount`),
+        order_number_in_offer: positiveInteger(firstOrderDiscount.order_number_in_offer, `${path}.totals.first_order_discount.order_number_in_offer`),
+        orders_in_offer: positiveInteger(firstOrderDiscount.orders_in_offer, `${path}.totals.first_order_discount.orders_in_offer`),
+      } }),
+      ...(totals.first_order_discount_amount === undefined ? {} : { first_order_discount_amount: decimalString(totals.first_order_discount_amount, `${path}.totals.first_order_discount_amount`) }),
+      ...(totals.free_shipping_by_products === undefined ? {} : { free_shipping_by_products: boolean(totals.free_shipping_by_products, `${path}.totals.free_shipping_by_products`) }),
       gift_wrap_fee: decimalString(totals.gift_wrap_fee, `${path}.totals.gift_wrap_fee`),
       shipping_fee: totals.shipping_fee === null ? null : decimalString(totals.shipping_fee, `${path}.totals.shipping_fee`),
       free_shipping: {
@@ -340,6 +349,9 @@ function parseData(value: unknown, path: string): CartDataDto {
       is_gift: boolean(gift.is_gift, `${path}.gift.is_gift`),
       is_anonymous: boolean(gift.is_anonymous, `${path}.gift.is_anonymous`),
       gift_message: nullableString(gift.gift_message, `${path}.gift.gift_message`),
+      ...(gift.sender_name === undefined ? {} : { sender_name: nullableString(gift.sender_name, `${path}.gift.sender_name`) }),
+      ...(gift.card_text === undefined ? {} : { card_text: nullableString(gift.card_text, `${path}.gift.card_text`) }),
+      ...(gift.hide_price === undefined ? {} : { hide_price: boolean(gift.hide_price, `${path}.gift.hide_price`) }),
       gift_wrap: boolean(gift.gift_wrap, `${path}.gift.gift_wrap`),
       recipient:
         gift.recipient === null

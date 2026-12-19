@@ -153,6 +153,7 @@ function parseTotals(value: unknown, path: string): CheckoutQuoteTotalsDto {
   );
   const vat = parseRecord(source.vat, `${path}.vat`);
   const rawLoyalty = source.loyalty == null ? null : parseRecord(source.loyalty, `${path}.loyalty`);
+  const firstOrderDiscount = source.first_order_discount == null ? null : parseRecord(source.first_order_discount, `${path}.first_order_discount`);
   const loyalty = rawLoyalty === null ? null : {
     available: nonNegativeInteger(rawLoyalty.available, `${path}.loyalty.available`),
     usable: nonNegativeInteger(rawLoyalty.usable, `${path}.loyalty.usable`),
@@ -199,6 +200,14 @@ function parseTotals(value: unknown, path: string): CheckoutQuoteTotalsDto {
     ),
     ...(Object.hasOwn(source, "affiliate_discount") ? { affiliate_discount: decimalString(source.affiliate_discount, `${path}.affiliate_discount`) } : {}),
     ...(Object.hasOwn(source, "discount_total") ? { discount_total: decimalString(source.discount_total, `${path}.discount_total`) } : {}),
+    ...(source.first_order_discount === undefined ? {} : { first_order_discount: firstOrderDiscount === null ? null : {
+      percent: decimalString(firstOrderDiscount.percent, `${path}.first_order_discount.percent`),
+      amount: decimalString(firstOrderDiscount.amount, `${path}.first_order_discount.amount`),
+      order_number_in_offer: positiveInteger(firstOrderDiscount.order_number_in_offer, `${path}.first_order_discount.order_number_in_offer`),
+      orders_in_offer: positiveInteger(firstOrderDiscount.orders_in_offer, `${path}.first_order_discount.orders_in_offer`),
+    } }),
+    ...(source.first_order_discount_amount === undefined ? {} : { first_order_discount_amount: decimalString(source.first_order_discount_amount, `${path}.first_order_discount_amount`) }),
+    ...(source.free_shipping_by_products === undefined ? {} : { free_shipping_by_products: parseBoolean(source.free_shipping_by_products, `${path}.free_shipping_by_products`) }),
     ...(Object.hasOwn(source, "taxable_amount") ? { taxable_amount: decimalString(source.taxable_amount, `${path}.taxable_amount`) } : {}),
     gift_wrap_fee: decimalString(
       source.gift_wrap_fee,
