@@ -5,6 +5,7 @@ import type { Locale } from "next-intl";
 import { OrderAddress } from "@/features/orders/components/order-address";
 import { OrderItems } from "@/features/orders/components/order-items";
 import { OrderPaymentSummary } from "@/features/orders/components/order-payment-summary";
+import { OrderGiftRecipient } from "@/features/orders/components/order-gift-recipient";
 import { OrderStatusBadge } from "@/features/orders/components/order-status-badge";
 import { OrderTimeline } from "@/features/orders/components/order-timeline";
 import type { OrderDetails } from "@/features/orders/types/order.types";
@@ -147,6 +148,8 @@ export function OrderDetailsContent({
         unitPriceLabel={copy.products.unitPrice}
       />
 
+      {order.gift?.isGift ? <OrderGiftRecipient gift={order.gift} locale={locale} /> : null}
+
       {returnHistory}
       <div className="grid gap-5 md:grid-cols-2">
         <OrderAddress
@@ -164,6 +167,7 @@ export function OrderDetailsContent({
           locale={locale}
           payment={order.payment}
           money={order.money}
+          firstOrderDiscount={order.firstOrderDiscount}
           loyalty={order.loyalty}
           returnSummary={order.returnSummary}
           methodLabel={copy.payment.method}

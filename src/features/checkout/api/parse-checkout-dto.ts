@@ -213,6 +213,7 @@ function parseTotals(value: unknown, path: string): CheckoutQuoteTotalsDto {
       source.gift_wrap_fee,
       `${path}.gift_wrap_fee`,
     ),
+    ...(source.cod_fee === undefined ? {} : { cod_fee: decimalString(source.cod_fee, `${path}.cod_fee`) }),
     shipping_fee:
       source.shipping_fee === null
         ? null
@@ -297,6 +298,19 @@ export function parseCheckoutUnavailableLines(
   );
 }
 
+function parseCod(value: unknown) {
+  const path = "response.data.cod";
+  const cod = parseRecord(value, path);
+  return {
+    enabled: parseBoolean(cod.enabled, `${path}.enabled`),
+    available: parseBoolean(cod.available, `${path}.available`),
+    reason: cod.reason == null ? null : parseString(cod.reason, `${path}.reason`),
+    message: cod.message == null ? null : parseString(cod.message, `${path}.message`),
+    fee: decimalString(cod.fee, `${path}.fee`),
+    max_order_amount: cod.max_order_amount == null ? null : decimalString(cod.max_order_amount, `${path}.max_order_amount`),
+  };
+}
+
 export function parseCheckoutQuoteResponse(
   value: unknown,
 ): CheckoutQuoteResponseDto {
@@ -308,6 +322,7 @@ export function parseCheckoutQuoteResponse(
     message,
     data: {
       totals: parseTotals(data.totals, "response.data.totals"),
+      ...(data.cod === undefined ? {} : { cod: data.cod === null ? null : parseCod(data.cod) }),
       shipping_options: parseArray(
         data.shipping_options,
         "response.data.shipping_options",

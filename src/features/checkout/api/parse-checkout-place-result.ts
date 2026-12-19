@@ -36,8 +36,11 @@ export function parseCheckoutPlaceResult(value: unknown): CheckoutPlaceResult {
   const address = parseRecord(source.shippingAddress, "result.shippingAddress");
   const city = address.city === null ? null : parseRecord(address.city, "result.shippingAddress.city");
   const totals = parseRecord(source.money, "result.money");
+  const payment = source.payment == null ? null : parseRecord(source.payment, "result.payment");
   const tax = parseTax(totals);
   const order = {
+    ...(payment ? { payment: { method: parseNonEmptyString(payment.method, "result.payment.method"),
+      status: parseNonEmptyString(payment.status, "result.payment.status") } } : {}),
     ...(source.loyalty == null ? {} : { loyalty: parseCheckoutOrderLoyalty(source.loyalty) }),
     id: id(source.id, "result.id"),
     orderNumber: parseNonEmptyString(source.orderNumber, "result.orderNumber"),

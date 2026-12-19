@@ -87,6 +87,9 @@ export async function quoteCheckout(
     signal,
   });
   const response = parseCheckoutQuoteResponse(payload);
+  if (input.paymentMethod === "cod" && !response.data.cod) {
+    throw new CheckoutContractError("response.data.cod", "COD eligibility for the selected method");
+  }
   if (identity.kind === "authenticated" && input.usePoints === 1 && !response.data.totals.loyalty) {
     throw new CheckoutContractError("response.data.totals.loyalty", "a Loyalty quote");
   }

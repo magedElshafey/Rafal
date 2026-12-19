@@ -45,6 +45,11 @@ export function normalizeCheckoutPayment(response: CheckoutPlaceResponseDto): Ch
     return { ...context, kind: "verification-required", nextAction: "verify-otp" };
   }
   if (!payment) return unresolved("missing-payment");
+  if (!otp && data.status === "confirmed" && payment.method === "cod" &&
+    payment.status === "pending_collection" && payment.paid_at === null &&
+    required === false && !handoff) {
+    return { ...context, kind: "cod-confirmed", nextAction: "confirm" };
+  }
   if (!otp && data.status === "confirmed" && payment.status === "paid" && isCheckoutPaymentCode(payment.method)) {
     return { ...context, kind: "paid", nextAction: "confirm" };
   }

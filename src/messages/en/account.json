@@ -180,7 +180,11 @@
         "title": "Gift recipient",
         "address": "Recipient and delivery address",
         "phone": "Recipient phone",
-        "message": "Gift message"
+        "message": "Gift message",
+        "sender": "Gift sender",
+        "anonymous": "Anonymous",
+        "hidePrice": "Price hidden from recipient",
+        "giftWrap": "Gift wrapping"
       },
       "shippingAddress": "Shipping address",
       "shippingRecipient": "Recipient",
@@ -188,6 +192,9 @@
       "shippingPhone": "Phone",
       "shippingMethod": "Shipping method",
       "paymentTitle": "Payment summary",
+      "codFee": "Cash on delivery fee",
+      "codAmountToCollect": "Amount to collect on delivery",
+      "firstOrderDiscount": "First orders discount ({percent}%)",
       "loyalty": {
         "redeemed": "Points redeemed",
         "applied": "Paid using points",
@@ -206,10 +213,22 @@
       "paymentMethods": {
         "card": "Credit card",
         "mada": "Mada card",
-        "creditCard": "Credit card"
+        "creditCard": "Credit card",
+        "cod": "Cash on delivery",
+        "applePay": "Apple Pay",
+        "tap": "Card payment",
+        "tabby": "Tabby",
+        "tamara": "Tamara",
+        "unknown": "Payment method unavailable"
       },
       "paymentStatuses": {
-        "paid": "Paid"
+        "paid": "Paid",
+        "pendingCollection": "Awaiting collection",
+        "collected": "Collected",
+        "notCollected": "Not collected",
+        "pending": "Pending payment",
+        "failed": "Payment failed",
+        "unknown": "Payment status unavailable"
       },
       "cancel": {
         "action": "Cancel order",

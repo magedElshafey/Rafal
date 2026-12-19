@@ -6,6 +6,7 @@ import type {
   CheckoutQuoteRequest,
 } from "@/features/checkout/types/checkout.types";
 import { normalizeStoreMobile } from "@/lib/phone/store-mobile";
+import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -108,7 +109,7 @@ export function parseCheckoutQuoteRequest(
 ): CheckoutQuoteRequest | null {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["destination", "shippingMethodId", "usePoints"])
+    !hasOnlyKeys(value, ["destination", "shippingMethodId", "usePoints", "paymentMethod"])
   ) {
     return null;
   }
@@ -116,10 +117,12 @@ export function parseCheckoutQuoteRequest(
   const destination = parseCheckoutDestination(value.destination);
   if (!destination) return null;
   if (value.usePoints !== undefined && value.usePoints !== 0 && value.usePoints !== 1) return null;
+  if (value.paymentMethod !== undefined && (typeof value.paymentMethod !== "string" || !isCheckoutPaymentCode(value.paymentMethod))) return null;
   const points: Pick<CheckoutQuoteRequest, "usePoints"> = value.usePoints === undefined ? {} : { usePoints: value.usePoints };
+  const method: Pick<CheckoutQuoteRequest, "paymentMethod"> = value.paymentMethod === undefined ? {} : { paymentMethod: value.paymentMethod as string };
 
-  if (value.shippingMethodId === undefined) return { destination, ...points };
+  if (value.shippingMethodId === undefined) return { destination, ...points, ...method };
 
   const shippingMethodId = positiveInteger(value.shippingMethodId);
-  return shippingMethodId ? { destination, shippingMethodId, ...points } : null;
+  return shippingMethodId ? { destination, shippingMethodId, ...points, ...method } : null;
 }

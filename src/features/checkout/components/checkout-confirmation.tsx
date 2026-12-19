@@ -18,6 +18,10 @@ export type CheckoutConfirmationCopy = {
   shippingAddress: string;
   total: string;
   discountTotal: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  cod: string;
+  pendingCollection: string;
   continueShopping: string;
   missingTitle: string;
   missingDescription: string;
@@ -116,6 +120,12 @@ export function CheckoutConfirmation({
             </dd>
           </>
         ) : null}
+        {context.payment?.method === "cod" && context.payment.status === "pending_collection" ? <>
+          <dt className="text-gray-500">{copy.paymentMethod}</dt>
+          <dd className="font-medium text-gray-800 sm:text-end">{copy.cod}</dd>
+          <dt className="text-gray-500">{copy.paymentStatus}</dt>
+          <dd className="font-medium text-gray-800 sm:text-end">{copy.pendingCollection}</dd>
+        </> : null}
         <dt className="text-gray-500">{copy.total}</dt>
         <dd className="font-bold text-gray-1000 sm:text-end">
           <bdi>

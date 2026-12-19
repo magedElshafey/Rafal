@@ -66,6 +66,19 @@ test("Tabby follows backend availability, renders its plain-text label, and neve
   assert.ok(!render({ kind: "ready", methods: [] }).includes('value="tabby"'));
 });
 
+test("COD without documented label/icon stays disabled and shows the backend maximum message", () => {
+  for (const locale of ["ar", "en"]) {
+    const message = locale === "ar" ? "الدفع عند الاستلام غير متاح لهذا المبلغ" : "COD unavailable for this amount";
+    const html = render({ kind: "ready", methods: [{ code: "cod", cod: {
+      available: false, reason: "amount_exceeds_max", message, fee: "10.00", max_order_amount: "1000.00",
+    } }] }, locale, "cod");
+    assert.ok(html.includes(copy(locale).methods.cod.label));
+    assert.ok(html.includes(message));
+    assert.match(html, /<input[^>]*disabled=""/);
+    assert.doesNotMatch(html, /checked=""/);
+  }
+});
+
 test("Tamara reuses BNPL metadata and an advertised future method needs no UI allowlist", () => {
   const bnpl = { available: true, reason: null, min_amount: "1.00", max_amount: "5000.00", instalments: 4, instalment_amount: null };
   const html = render({ kind: "ready", methods: [

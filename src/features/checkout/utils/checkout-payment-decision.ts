@@ -3,6 +3,7 @@ import type { CheckoutPaymentOutcome, CheckoutPaymentOutcomeContext } from "@/fe
 export type CheckoutPaymentDecision = Pick<CheckoutPaymentOutcomeContext, "order" | "payment"> & (
   | { action: "verify-otp" }
   | { action: "confirm-paid" }
+  | { action: "confirm-cod" }
   | { action: "hosted-payment" }
   | { action: "hold"; reason: "hosted-payment-inactive" | "unresolved" }
 );
@@ -13,6 +14,7 @@ export function decideCheckoutPayment(outcome: CheckoutPaymentOutcome, hostedPla
   switch (outcome.kind) {
     case "verification-required": return { ...context, action: "verify-otp" };
     case "paid": return { ...context, action: "confirm-paid" };
+    case "cod-confirmed": return { ...context, action: "confirm-cod" };
     case "hosted-payment-pending": return hostedPlaceSupported ? { ...context, action: "hosted-payment" } : { ...context, action: "hold", reason: "hosted-payment-inactive" };
     case "unresolved": return { ...context, action: "hold", reason: "unresolved" };
   }

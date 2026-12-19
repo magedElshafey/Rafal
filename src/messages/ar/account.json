@@ -180,7 +180,11 @@
         "title": "مستلم الهدية",
         "address": "المستلم وعنوان التوصيل",
         "phone": "جوال المستلم",
-        "message": "رسالة الهدية"
+        "message": "رسالة الهدية",
+        "sender": "مرسل الهدية",
+        "anonymous": "مجهول الهوية",
+        "hidePrice": "إخفاء السعر عن المستلم",
+        "giftWrap": "تغليف الهدية"
       },
       "shippingAddress": "عنوان الشحن",
       "shippingRecipient": "المستلم",
@@ -188,6 +192,9 @@
       "shippingPhone": "رقم الجوال",
       "shippingMethod": "طريقة الشحن",
       "paymentTitle": "ملخص الدفع",
+      "codFee": "رسوم الدفع عند الاستلام",
+      "codAmountToCollect": "المبلغ المطلوب تحصيله عند الاستلام",
+      "firstOrderDiscount": "خصم الطلبات الأولى ({percent}٪)",
       "loyalty": {
         "redeemed": "النقاط المستبدلة",
         "applied": "مدفوع بالنقاط",
@@ -206,10 +213,22 @@
       "paymentMethods": {
         "card": "بطاقة ائتمانية",
         "mada": "بطاقة مدى",
-        "creditCard": "بطاقة ائتمان"
+        "creditCard": "بطاقة ائتمان",
+        "cod": "الدفع عند الاستلام",
+        "applePay": "Apple Pay",
+        "tap": "الدفع بالبطاقة",
+        "tabby": "تابي",
+        "tamara": "تمارا",
+        "unknown": "طريقة الدفع غير متاحة"
       },
       "paymentStatuses": {
-        "paid": "مدفوع"
+        "paid": "مدفوع",
+        "pendingCollection": "بانتظار التحصيل",
+        "collected": "تم التحصيل",
+        "notCollected": "لم يتم التحصيل",
+        "pending": "بانتظار الدفع",
+        "failed": "فشل الدفع",
+        "unknown": "حالة الدفع غير متاحة"
       },
       "cancel": {
         "action": "إلغاء الطلب",

@@ -63,6 +63,10 @@ export async function POST(request: Request) {
   }
   const placeRequest = parseCheckoutPlaceRequest(value);
   if (!placeRequest) return errorResponse("invalid-input", 400);
+  // Keep COD closed until amount-aware discovery and both Place/Verify outcomes are evidenced.
+  if (placeRequest.paymentMethod === "cod") {
+    return errorResponse("cod-unavailable", 422);
+  }
 
   const diagnostics = createCheckoutPlaceDiagnostics();
   try {

@@ -15,6 +15,10 @@ export type OrderLoyaltyDto = {
 };
 
 export type OrderListItemDto = {
+  payment_method?: string | null;
+  payment_status?: string | null;
+  payment_method_label?: string | null;
+  payment_status_label?: string | null;
   return_label?: string | null;
   return_summary?: ReturnType<typeof parseReturnAggregate>;
   country_code?: string;
@@ -45,6 +49,11 @@ export type OrdersPageResponseDto = {
 };
 
 export type OrderDetailsDto = {
+  payment_method?: string | null;
+  payment_status?: string | null;
+  payment_method_label?: string | null;
+  payment_status_label?: string | null;
+  first_order_discount?: { percent: string; amount: string } | null;
   guestReturns?: CustomerReturn[];
   return_window_ends_at?: string | null;
   id: number;
@@ -75,6 +84,10 @@ export type OrderDetailsDto = {
     is_gift: boolean;
     is_anonymous: boolean | null;
     gift_message: string | null;
+    sender_name?: string | null;
+    card_text?: string | null;
+    hide_price?: boolean | null;
+    gift_wrap?: boolean | null;
     recipient: {
       name: string | null;
       phone: string | null;
@@ -101,6 +114,7 @@ export type OrderDetailsDto = {
     shipping_fee: string | null;
     personalization_total: string | null;
     gift_wrap_fee: string | null;
+    cod_fee?: string | null;
     taxable_amount: string | null;
     vat: { rate: string | null; amount: string | null } | null;
     total: string;
@@ -111,6 +125,9 @@ export type OrderDetailsDto = {
     method: string | null;
     status: string;
     paid_at: string | null;
+    method_label?: string | null;
+    status_label?: string | null;
+    cod_amount_to_collect?: string | null;
   };
   verification_expires_at: string | null;
   timeline: Array<{

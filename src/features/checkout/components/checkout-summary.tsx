@@ -31,6 +31,7 @@ export type CheckoutSummaryCopy = {
   productDiscount: string;
   personalization: string;
   giftWrap: string;
+  codFee: string;
   shipping: string;
   shippingPending: string;
   couponDiscount: string;
@@ -112,8 +113,8 @@ export function CheckoutSummary({
 }: CheckoutSummaryProps) {
   const selectedShippingPrice = quote?.shippingOptions.find(option => option.id === selectedShippingMethodId)?.price;
   const rounding = quote ? vatDisplayRounding(quote.totals.total, quote.totals.vat.rate, quote.totals.currency,
-    [quote.totals.subtotal, quote.totals.personalizationTotal, quote.totals.giftWrapFee, quote.totals.shippingFee ?? "0"],
-    [quote.totals.productDiscountTotal, quote.totals.couponDiscount, quote.totals.affiliateDiscount ?? "0"]) : null;
+    [quote.totals.subtotal, quote.totals.personalizationTotal, quote.totals.giftWrapFee, quote.totals.shippingFee ?? "0", quote.totals.codFee ?? "0"],
+    [quote.totals.productDiscountTotal, quote.totals.firstOrderDiscountAmount ?? quote.totals.firstOrderDiscount?.amount ?? "0", quote.totals.couponDiscount, quote.totals.affiliateDiscount ?? "0"]) : null;
   return (
     <aside
       aria-labelledby="checkout-summary-title"
@@ -255,6 +256,9 @@ export function CheckoutSummary({
                 label={copy.giftWrap}
                 value={formatMoney(locale, quote.totals.giftWrapFee, quote.totals.currency, quote.totals.vat.rate)}
               />
+            ) : null}
+            {quote.totals.codFee && isNonZero(quote.totals.codFee) ? (
+              <SummaryRow label={copy.codFee} value={formatMoney(locale, quote.totals.codFee, quote.totals.currency, quote.totals.vat.rate)} />
             ) : null}
             <SummaryRow
               label={copy.shipping}

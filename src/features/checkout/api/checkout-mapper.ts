@@ -90,6 +90,7 @@ function mapCheckoutQuoteTotals(
     ...(totals.free_shipping_by_products === undefined ? {} : { freeShippingByProducts: totals.free_shipping_by_products }),
     ...(totals.taxable_amount === undefined ? {} : { taxableAmount: totals.taxable_amount }),
     giftWrapFee: totals.gift_wrap_fee,
+    ...(totals.cod_fee === undefined ? {} : { codFee: totals.cod_fee }),
     shippingFee: totals.shipping_fee,
     freeShipping: {
       enabled: totals.free_shipping.enabled,
@@ -118,6 +119,10 @@ function mapCheckoutQuoteTotals(
 export function mapCheckoutQuote(data: CheckoutQuoteDataDto): CheckoutQuote {
   return {
     totals: mapCheckoutQuoteTotals(data.totals),
+    ...(data.cod === undefined ? {} : { cod: data.cod === null ? null : {
+      enabled: data.cod.enabled, available: data.cod.available, reason: data.cod.reason,
+      message: data.cod.message, fee: data.cod.fee, maxOrderAmount: data.cod.max_order_amount,
+    } }),
     // Pickup options are contract-valid, but delivery is the only selectable
     // fulfillment method in the current Checkout scope.
     shippingOptions: data.shipping_options

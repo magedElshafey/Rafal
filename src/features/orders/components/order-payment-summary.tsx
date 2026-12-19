@@ -13,6 +13,7 @@ type OrderPaymentSummaryProps = {
   methodLabel: string;
   methodLabels: Readonly<Record<string, string>>;
   money: OrderDetails["money"];
+  firstOrderDiscount?: OrderDetails["firstOrderDiscount"];
   loyalty?: OrderDetails["loyalty"];
   returnSummary?: OrderDetails["returnSummary"];
   paidAtLabel: string;
@@ -28,7 +29,7 @@ function presentationLabel(
   labels: Readonly<Record<string, string>>,
 ): string {
   const normalized = value.trim().toLowerCase();
-  return labels[normalized] ?? value.replace(/[_-]+/g, " ");
+  return labels[normalized] ?? labels.unknown ?? value.replace(/[_-]+/g, " ");
 }
 
 export function OrderPaymentSummary({
@@ -36,6 +37,7 @@ export function OrderPaymentSummary({
   methodLabel,
   methodLabels,
   money,
+  firstOrderDiscount,
   loyalty,
   returnSummary,
   paidAtLabel,
@@ -64,7 +66,7 @@ export function OrderPaymentSummary({
           <div className="flex items-start justify-between gap-4">
             <dt className="text-gray-500">{methodLabel}</dt>
             <dd className="text-end font-medium text-gray-700">
-              <bdi>{presentationLabel(payment.method, methodLabels)}</bdi>
+              <bdi>{payment.methodLabel || presentationLabel(payment.method, methodLabels)}</bdi>
             </dd>
           </div>
         ) : null}
@@ -75,7 +77,7 @@ export function OrderPaymentSummary({
               normalizedStatus === "paid" ? "text-success" : "text-gray-700"
             }`}
           >
-            <bdi>{presentationLabel(payment.status, statusLabels)}</bdi>
+            <bdi>{payment.statusLabel || presentationLabel(payment.status, statusLabels)}</bdi>
           </dd>
         </div>
         {payment.paidAt ? (
@@ -94,6 +96,24 @@ export function OrderPaymentSummary({
             <dd className="text-end font-medium text-gray-700">
               <bdi>{formatOrderMoney(locale, money.discountTotal, money.currencyDetails ?? money.currency)}</bdi>
             </dd>
+          </div>
+        ) : null}
+        {firstOrderDiscount && Number(firstOrderDiscount.amount) > 0 ? (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-gray-500">{financial("firstOrderDiscount", { percent: new Intl.NumberFormat(locale).format(Number(firstOrderDiscount.percent)) })}</dt>
+            <dd className="text-end font-medium text-destructive"><bdi>−{formatOrderMoney(locale, firstOrderDiscount.amount, money.currencyDetails ?? money.currency)}</bdi></dd>
+          </div>
+        ) : null}
+        {money.codFee && Number(money.codFee) > 0 ? (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-gray-500">{financial("codFee")}</dt>
+            <dd className="text-end font-medium text-gray-700"><bdi>{formatOrderMoney(locale, money.codFee, money.currencyDetails ?? money.currency)}</bdi></dd>
+          </div>
+        ) : null}
+        {payment.method === "cod" && payment.status === "pending_collection" && payment.codAmountToCollect ? (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-gray-500">{financial("codAmountToCollect")}</dt>
+            <dd className="text-end font-medium text-gray-700"><bdi>{formatOrderMoney(locale, payment.codAmountToCollect, money.currencyDetails ?? money.currency)}</bdi></dd>
           </div>
         ) : null}
         <div className="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 text-h4 font-bold text-gray-1000">

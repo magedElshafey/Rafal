@@ -1,4 +1,4 @@
-import type { CheckoutBnpl, CheckoutPaymentMethodsResponseDto } from "@/features/checkout/api/checkout-payment-methods-dto";
+import type { CheckoutBnpl, CheckoutCodDiscovery, CheckoutPaymentMethodsResponseDto } from "@/features/checkout/api/checkout-payment-methods-dto";
 import { CheckoutContractError } from "@/features/checkout/api/parse-checkout-dto";
 import { createRuntimeValidators } from "@/lib/api/runtime-validation";
 import { isCheckoutPaymentCode } from "@/features/checkout/utils/checkout-payment-presentation";
@@ -19,6 +19,16 @@ function parseBnpl(value: unknown): CheckoutBnpl | null {
   return { available: b.available, reason: b.reason, min_amount: b.min_amount, max_amount: b.max_amount,
     instalments: b.instalments, instalment_amount: b.instalment_amount };
 }
+function parseCod(value: unknown): CheckoutCodDiscovery | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const cod = value as Record<string, unknown>;
+  const decimal = (item: unknown): item is string => typeof item === "string" && /^\d+(?:\.\d+)?$/.test(item);
+  if (typeof cod.available !== "boolean" || (cod.reason != null && typeof cod.reason !== "string") ||
+    (cod.message != null && typeof cod.message !== "string") || !decimal(cod.fee) ||
+    (cod.max_order_amount != null && !decimal(cod.max_order_amount))) return null;
+  return { available: cod.available, reason: (cod.reason ?? null) as string | null, message: (cod.message ?? null) as string | null,
+    fee: cod.fee, max_order_amount: (cod.max_order_amount ?? null) as string | null };
+}
 
 export function parseCheckoutPaymentMethodsResponse(value: unknown): CheckoutPaymentMethodsResponseDto {
   const source = parseRecord(value, "response");
@@ -30,6 +40,14 @@ export function parseCheckoutPaymentMethodsResponse(value: unknown): CheckoutPay
     data: Object.fromEntries(Object.entries(data).map(([code, value]) => {
       parseNonEmptyString(code, "response.data method code");
       if (code !== "bank_transfer" && !isCheckoutPaymentCode(code)) throw new CheckoutContractError("response.data method code", "a safe payment code");
+      if (code === "cod") {
+        const fields = typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
+        return [code, {
+          ...(typeof fields.label === "string" && fields.label.trim() ? { label: fields.label } : {}),
+          ...(typeof fields.icon === "string" && fields.icon.trim() ? { icon: fields.icon } : {}),
+          cod: parseCod(value),
+        }];
+      }
       const method = parseRecord(value, "response.data method");
       return [code, {
         label: parseNonEmptyString(method.label, "response.data method.label"),

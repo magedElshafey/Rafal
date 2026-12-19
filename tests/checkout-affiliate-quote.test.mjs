@@ -102,6 +102,46 @@ test("Phase 03 quote retains backend first-order discount and standard versus ex
   assert.ok(mixedSummary.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(12)));
   assert.ok(!mixedSummary.includes(text.freeShippingPrice));
 });
+
+test("COD quote keeps backend fee, VAT, total and availability without local addition", () => {
+  const input = fixture(false);
+  input.data.totals.cod_fee = "10.00";
+  input.data.totals.vat.amount = "97.50";
+  input.data.totals.total = "747.50";
+  input.data.totals.amount_due = "747.50";
+  input.data.cod = { enabled: true, available: true, reason: null, message: null, fee: "10.00", max_order_amount: "1000.00" };
+  const quote = map(input);
+  assert.equal(quote.totals.codFee, "10.00");
+  assert.equal(quote.totals.total, "747.50");
+  assert.equal(quote.totals.vat.amount, "97.50");
+  assert.equal(quote.cod.available, true);
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, {
+    copy: copy("en"), hasDestination: true, isLoading: false, items: [], locale: "en", quote,
+  }));
+  assert.ok(html.includes(copy("en").codFee));
+  assert.ok(html.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(11.5)));
+  assert.ok(!html.includes(copy("en").rounding));
+  assert.ok(html.includes(new Intl.NumberFormat("en", { style: "currency", currency: "SAR" }).format(747.5)));
+  input.data.totals.cod_fee = "0.00";
+  input.data.totals.total = "736.00";
+  input.data.cod = { ...input.data.cod, available: false, reason: "amount_exceeds_max", message: "Unavailable" };
+  assert.equal(map(input).cod.available, false);
+  assert.equal(map(input).totals.total, "736.00");
+});
+test("COD and first-order rows reconcile without artificial KWD rounding", () => {
+  const input = fixture(false);
+  Object.assign(input.data.totals, { subtotal: "100.000", cod_fee: "5.000", total: "109.250",
+    currency: "KWD", vat: { rate: "15.00", amount: "14.250" },
+    first_order_discount: { percent: "10.00", amount: "10.000", order_number_in_offer: 1, orders_in_offer: 3 },
+    first_order_discount_amount: "10.000" });
+  const quote = map(input);
+  const html = renderToStaticMarkup(React.createElement(CheckoutSummary, {
+    copy: copy("en"), hasDestination: true, isLoading: false, items: [], locale: "en", quote,
+  }));
+  assert.ok(html.includes(new Intl.NumberFormat("en", { style: "currency", currency: "KWD" }).format(5.75)));
+  assert.ok(html.includes(new Intl.NumberFormat("en", { style: "currency", currency: "KWD" }).format(109.25)));
+  assert.ok(!html.includes(copy("en").rounding));
+});
 test("Loyalty coexists and duplicate due fields compare exact decimals, not rounded numbers", () => {
   const value = fixture(true, true); assert.equal(map(value).totals.loyalty.amountApplied, "10.00");
   value.data.totals.amount_due = "0652.400"; assert.equal(map(value).totals.amountDue, "0652.400");
@@ -159,6 +199,18 @@ for (const customer of [false, true]) test(`${customer ? "customer" : "guest"} r
   assert.equal(result.status, 200); const quote = await result.json(); assert.equal(quote.totals.affiliateDiscount, "64.00"); assert.ok(!JSON.stringify(quote).includes("synthetic-guest"));
   const wire = state.calls[0]; assert.equal(wire.method, "POST"); assert.equal(wire.headers.get("Authorization"), customer ? "Bearer synthetic-customer" : null); assert.equal(wire.headers.get("X-Cart-Token"), customer ? null : "synthetic-guest");
   assert.equal(wire.headers.get("Accept-Language"), "ar"); assert.equal(wire.headers.get("Content-Type"), null); assert.equal(wire.body.get("shipping_method_id"), "1"); assert.equal(wire.body.get("use_points"), "0"); assert.equal(state.calls.length, 1);
+});
+test("COD quote request sends the selected method through the existing boundary", async () => {
+  const { state, POST } = boundaryHarness(true);
+  state.payload.data.cod = { enabled: true, available: true, reason: null, message: null, fee: "10.00", max_order_amount: null };
+  state.payload.data.totals.cod_fee = "10.00";
+  const response = await POST(new Request("https://store.invalid/api/checkout/quote?locale=en-SA", {
+    method: "POST", body: JSON.stringify({ ...request, paymentMethod: "cod" }),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).cod.available, true);
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.calls[0].body.get("payment_method"), "cod");
 });
 test("upstream 409 crosses private route and browser boundary without leaking internal errors or retrying", async () => {
   const h = boundaryHarness(false); h.state.status = 409; h.state.payload = { success: false, message: "SQLSTATE PRIVATE", errors: { totals: { affiliate_commission_base: "PRIVATE" } } };

@@ -71,6 +71,10 @@ export type Order = {
 };
 
 export type OrderListItem = Readonly<{
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  paymentMethodLabel?: string | null;
+  paymentStatusLabel?: string | null;
   returnLabel?: string | null;
   returnSummary?: ReturnType<typeof parseReturnAggregate>;
   countryCode?: string;
@@ -100,6 +104,7 @@ export type OrdersPage = Readonly<{
 }>;
 
 export type OrderDetails = Readonly<{
+  firstOrderDiscount?: Readonly<{ percent: string; amount: string }> | null;
   guestReturns?: CustomerReturn[];
   returnWindowEndsAt?: string | null;
   returnLabel?: string | null;
@@ -139,6 +144,9 @@ export type OrderDetails = Readonly<{
     isGift: boolean;
     isAnonymous: boolean | null;
     giftMessage: string | null;
+    senderName?: string | null;
+    hidePrice?: boolean | null;
+    giftWrap?: boolean | null;
     recipient: Readonly<{
       name: string | null;
       phone: string | null;
@@ -165,6 +173,7 @@ export type OrderDetails = Readonly<{
     shippingFee: string | null;
     personalizationTotal: string | null;
     giftWrapFee: string | null;
+    codFee?: string | null;
     taxableAmount: string | null;
     vat: Readonly<{ rate: string | null; amount: string | null }> | null;
     total: string;
@@ -175,6 +184,9 @@ export type OrderDetails = Readonly<{
     method: string | null;
     status: string;
     paidAt: string | null;
+    methodLabel?: string | null;
+    statusLabel?: string | null;
+    codAmountToCollect?: string | null;
   }>;
   verificationExpiresAt: string | null;
   timeline: readonly Readonly<{

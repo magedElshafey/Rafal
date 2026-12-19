@@ -3,7 +3,7 @@
 import { use, useEffect, useId } from "react";
 import { useLocale } from "next-intl";
 import { getStoreRoute } from "@/i18n/routing";
-import { TabbyIcon, TamaraIcon, ApplePayIcon, BankIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
+import { TabbyIcon, TamaraIcon, ApplePayIcon, BankIcon, CashIcon, MadaIcon, VisaIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckoutStepSection } from "@/features/checkout/components/checkout-step-section";
 import type { CheckoutPaymentDiscovery } from "@/features/checkout/types/checkout.types";
@@ -34,7 +34,7 @@ type Props = {
   onSelect: (code: CheckoutPaymentCode, bnplAvailable?: boolean, label?: string) => void;
 };
 
-const icons = { card: MadaIcon, apple_pay: ApplePayIcon, apple: ApplePayIcon, bank: BankIcon, tap: VisaIcon, tabby: TabbyIcon, tamara: TamaraIcon };
+const icons = { card: MadaIcon, apple_pay: ApplePayIcon, apple: ApplePayIcon, bank: BankIcon, tap: VisaIcon, tabby: TabbyIcon, tamara: TamaraIcon, cod: CashIcon };
 
 export function CheckoutPaymentLoading({ copy, step }: Pick<Props, "copy" | "step">) {
   return (
@@ -68,10 +68,11 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, se
           <div className="grid gap-3">
             {methods.map((method) => {
               const code = method.code;
-              const enabled = canSelectCheckoutPayment(code, true, method.bnpl === undefined || method.bnpl?.available === true);
+              // COD requires amount-aware discovery and a verified guest continuation.
+              const enabled = code !== "cod" && canSelectCheckoutPayment(code, true, method.bnpl === undefined || method.bnpl?.available === true);
               const selected = enabled && selectedCode === code;
               const Icon = code === "card" && getStoreRoute(locale).country !== "SA" ? VisaIcon : icons[code as keyof typeof icons] ?? icons[method.icon as keyof typeof icons] ?? BankIcon;
-              const description = method.bnpl === undefined ? copy.methods[code]?.description ?? "" :
+              const description = code === "cod" ? method.cod?.message || copy.disabled : method.bnpl === undefined ? copy.methods[code]?.description ?? "" :
                 !enabled || method.bnpl === null ? method.bnpl?.reason || copy.bnplUnavailable :
                 method.bnpl.instalment_amount === null
                   ? copy.bnplInstallments.replace("{count}", String(method.bnpl.instalments))
@@ -91,7 +92,7 @@ export function CheckoutPaymentSection({ copy, step, discovery, selectedCode, se
                     onChange={() => { if (enabled) onSelect(code, method.bnpl === undefined || method.bnpl?.available === true, method.label); }}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block type-body font-medium text-gray-1000">{method.label}</span>
+                    <span className="block type-body font-medium text-gray-1000">{method.label ?? copy.methods[code]?.label}</span>
                     <span id={descriptionId} className="mt-1 block type-caption text-gray-600">
                       {description}{!enabled && method.bnpl === undefined ? ` — ${copy.disabled}` : ""}
                     </span>
@@ -114,7 +115,7 @@ export function CheckoutPaymentRead({ discovery, onSelectableDiscovery, ...props
   const result = use(discovery);
   useEffect(() => {
     const selectable = result.kind === "ready" && result.methods.some(method =>
-      canSelectCheckoutPayment(method.code, true, method.bnpl === undefined || method.bnpl?.available === true));
+      method.code !== "cod" && canSelectCheckoutPayment(method.code, true, method.bnpl === undefined || method.bnpl?.available === true));
     onSelectableDiscovery(selectable ? discovery : null);
   }, [discovery, result, onSelectableDiscovery]);
   return <CheckoutPaymentSection {...props} discovery={result} />;

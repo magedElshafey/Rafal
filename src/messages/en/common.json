@@ -177,7 +177,8 @@
         "card": { "label": "Card / Mada", "description": "Current checkout option" },
         "apple_pay": { "label": "Apple Pay", "description": "Apple Pay payment option" },
         "bank_transfer": { "label": "Bank transfer", "description": "Pay by bank transfer" },
-        "tap": { "label": "Tap", "description": "Hosted payment option" }
+        "tap": { "label": "Tap", "description": "Hosted payment option" },
+        "cod": { "label": "Cash on delivery", "description": "Pay when your order is delivered" }
       }
     },
     "emptyCart": {
@@ -305,6 +306,7 @@
       "productDiscount": "Product discount",
       "personalization": "Personalization",
       "giftWrap": "Gift wrapping",
+      "codFee": "Cash on delivery fee",
       "shipping": "Shipping",
       "shippingPending": "Calculated after choosing a shipping method",
       "couponDiscount": "Coupon discount",
@@ -354,6 +356,10 @@
   },
   "checkoutConfirmation": {
     "discountTotal": "Total discounts",
+    "paymentMethod": "Payment method",
+    "paymentStatus": "Payment status",
+    "cod": "Cash on delivery",
+    "pendingCollection": "Awaiting collection",
     "title": "Thank you! Your order was received successfully",
     "orderNumber": "Order number",
     "description": "We will contact you soon to confirm the delivery details.",

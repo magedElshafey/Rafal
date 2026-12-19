@@ -5,6 +5,7 @@ export type CheckoutApiResponse<TData> = {
 };
 
 type CheckoutQuoteRequestBaseDto = {
+  payment_method?: string;
   use_points?: "0" | "1";
   city_id: string;
   shipping_method_id?: string;
@@ -63,6 +64,7 @@ export type CheckoutQuoteTotalsDto = {
   free_shipping_by_products?: boolean;
   taxable_amount?: string;
   gift_wrap_fee: string;
+  cod_fee?: string;
   shipping_fee: string | null;
   free_shipping: {
     enabled: boolean;
@@ -120,6 +122,7 @@ export type CheckoutUnavailableLineDto = {
 };
 
 export type CheckoutQuoteDataDto = {
+  cod?: { enabled: boolean; available: boolean; reason: string | null; message: string | null; fee: string; max_order_amount: string | null } | null;
   totals: CheckoutQuoteTotalsDto;
   shipping_options: readonly CheckoutQuoteShippingOptionDto[];
   fulfillable: boolean;

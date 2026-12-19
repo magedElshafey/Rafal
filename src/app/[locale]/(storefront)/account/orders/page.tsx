@@ -77,6 +77,12 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                   order={order}
                   locale={locale}
                   confirmedLabel={t("status.confirmed")}
+                  paymentLabels={{
+                    cod: t("details.paymentMethods.cod"),
+                    pendingCollection: t("details.paymentStatuses.pendingCollection"),
+                    collected: t("details.paymentStatuses.collected"),
+                    notCollected: t("details.paymentStatuses.notCollected"),
+                  }}
                   detailsLabel={t("detailsLink", {
                     number: order.displayNumber,
                   })}

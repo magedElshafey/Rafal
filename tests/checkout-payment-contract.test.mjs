@@ -102,6 +102,39 @@ test("BNPL metadata survives discovery; invalid metadata disables only Tabby", (
   }
 });
 
+test("documented registered COD result confirms collection without a gateway or paid status", () => {
+  const payload = JSON.parse(readFileSync(path.join(root, "tests/fixtures/checkout-guest-otp.json"), "utf8"));
+  payload.data.status = "confirmed";
+  payload.data.requires_verification = false;
+  payload.data.payment = { method: "cod", status: "pending_collection", paid_at: null };
+  payload.meta = { requires_verification: false, payment: null };
+  assert.equal(outcome(payload).kind, "cod-confirmed");
+  const result = legacy(parse(payload), undefined, { buyer: { kind: "authenticated" }, paymentMethod: "cod" });
+  assert.equal(result.kind, "confirmed");
+  assert.equal(result.money.total, "488.73");
+  assert.equal("handoff" in result, false);
+  assert.throws(() => legacy(parse(payload), undefined, { buyer: { kind: "guest" }, paymentMethod: "cod" }));
+  payload.data.status = "AwaitingPayment";
+  assert.throws(() => legacy(parse(payload), undefined, { buyer: { kind: "authenticated" }, paymentMethod: "cod" }));
+});
+
+test("COD discovery retains unavailable maximum message without changing online methods", () => {
+  const payload = fixture("methods");
+  payload.data.cod = {
+    available: false, reason: "amount_exceeds_max", message: "COD unavailable for this amount",
+    fee: "10.00", max_order_amount: "1000.00",
+  };
+  const result = methods(payload);
+  assert.equal(result.data.cod.cod.available, false);
+  assert.equal(result.data.cod.cod.reason, "amount_exceeds_max");
+  assert.equal(result.data.cod.cod.message, "COD unavailable for this amount");
+  assert.equal(result.data.cod.label, undefined);
+  assert.equal(result.data.card.label, payload.data.card.label);
+  payload.data.cod = { available: "false", message: "Malformed COD" };
+  assert.equal(methods(payload).data.cod.cod, null);
+  assert.equal(methods(payload).data.card.label, payload.data.card.label);
+});
+
 test("known missing-email rejection survives the private boundary without leaking raw errors or cleaning the cart", async () => {
   const server = harness();
   server.state.identity = { kind: "authenticated", bearerToken: "synthetic-account" };
@@ -183,6 +216,15 @@ for (const method of ["apple_pay", "tap", "tabby"]) {
 const hostedRequest = (method = "card") => new Request("https://store.example.invalid/api/checkout/place?locale=en-SA", {
   method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ destination: { kind: "saved-address", addressId: 1, cityId: 1 }, shippingMethodId: 1, expectedTotal: "100.00", buyer: { kind: "authenticated" }, paymentMethod: method }),
+});
+
+test("private Place boundary rejects unfinished COD before creating an order", async () => {
+  const server = harness();
+  server.state.identity = { kind: "authenticated", bearerToken: "synthetic-account" };
+  const response = await server.load("src/app/api/checkout/place/route").POST(hostedRequest("cod"));
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).code, "cod-unavailable");
+  assert.equal(server.calls.length, 0);
 });
 
 test("Guest supported methods retain identity through private input and serializer boundaries", () => {

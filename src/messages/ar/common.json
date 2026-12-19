@@ -177,7 +177,8 @@
         "card": { "label": "بطاقة / مدى", "description": "خيار إتمام الطلب الحالي" },
         "apple_pay": { "label": "Apple Pay", "description": "خيار الدفع باستخدام Apple Pay" },
         "bank_transfer": { "label": "تحويل بنكي", "description": "الدفع عن طريق التحويل البنكي" },
-        "tap": { "label": "Tap", "description": "خيار الدفع عبر صفحة دفع خارجية" }
+        "tap": { "label": "Tap", "description": "خيار الدفع عبر صفحة دفع خارجية" },
+        "cod": { "label": "الدفع عند الاستلام", "description": "ادفع عند توصيل طلبك" }
       }
     },
     "emptyCart": {
@@ -305,6 +306,7 @@
       "productDiscount": "خصم المنتجات",
       "personalization": "التخصيص",
       "giftWrap": "تغليف الهدية",
+      "codFee": "رسوم الدفع عند الاستلام",
       "shipping": "الشحن",
       "shippingPending": "يُحدد بعد اختيار طريقة الشحن",
       "couponDiscount": "خصم القسيمة",
@@ -354,6 +356,10 @@
   },
   "checkoutConfirmation": {
     "discountTotal": "إجمالي الخصومات",
+    "paymentMethod": "طريقة الدفع",
+    "paymentStatus": "حالة الدفع",
+    "cod": "الدفع عند الاستلام",
+    "pendingCollection": "بانتظار التحصيل",
     "title": "شكرًا لك، تم استلام طلبك بنجاح!",
     "orderNumber": "رقم الطلب",
     "description": "سيتم التواصل معك قريبًا لتأكيد تفاصيل التوصيل.",

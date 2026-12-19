@@ -89,8 +89,22 @@ export function GuestOrderLookup({ initialOrder = "", focusId }: { initialOrder?
         card: details("paymentMethods.card"),
         mada: details("paymentMethods.mada"),
         "credit-card": details("paymentMethods.creditCard"),
+        cod: details("paymentMethods.cod"),
+        apple_pay: details("paymentMethods.applePay"),
+        tap: details("paymentMethods.tap"),
+        tabby: details("paymentMethods.tabby"),
+        tamara: details("paymentMethods.tamara"),
+        unknown: details("paymentMethods.unknown"),
       },
-      statusLabels: { paid: details("paymentStatuses.paid") },
+      statusLabels: {
+        paid: details("paymentStatuses.paid"),
+        pending_collection: details("paymentStatuses.pendingCollection"),
+        collected: details("paymentStatuses.collected"),
+        not_collected: details("paymentStatuses.notCollected"),
+        pending: details("paymentStatuses.pending"),
+        failed: details("paymentStatuses.failed"),
+        unknown: details("paymentStatuses.unknown"),
+      },
     },
   };
 

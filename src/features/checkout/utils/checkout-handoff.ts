@@ -36,6 +36,7 @@ export type CheckoutVerificationHandoff = {
 };
 
 export type CheckoutConfirmationHandoff = {
+  payment?: Readonly<{ method: string; status: string }>;
   orderNumber: string;
   displayNumber: string;
   shippingAddress: CheckoutPlacedShippingAddress;
@@ -118,6 +119,7 @@ export function storeCheckoutConfirmationHandoff(
     displayNumber: result.displayNumber,
     shippingAddress: result.shippingAddress,
     money: result.money,
+    ...(result.payment ? { payment: result.payment } : {}),
   } satisfies CheckoutConfirmationHandoff);
 }
 
@@ -146,6 +148,9 @@ export function readCheckoutConfirmationHandoff(
   const addressRecord = address as Record<string, unknown>;
   const city = addressRecord.city;
   const moneyRecord = money as Record<string, unknown>;
+  const payment = context.payment;
+  const paymentIsValid = payment === undefined || (typeof payment === "object" && payment !== null && !Array.isArray(payment) &&
+    typeof (payment as Record<string, unknown>).method === "string" && typeof (payment as Record<string, unknown>).status === "string");
   const cityIsValid =
     city === null ||
     (typeof city === "object" &&
@@ -161,6 +166,7 @@ export function readCheckoutConfirmationHandoff(
     typeof addressRecord.streetDetails === "string" &&
     typeof moneyRecord.total === "string" &&
     typeof moneyRecord.currency === "string"
+    && paymentIsValid
     ? (context as CheckoutConfirmationHandoff)
     : null;
 }

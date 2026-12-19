@@ -343,7 +343,7 @@ for (const locale of ["ar", "en"]) {
     assert.equal(new Headers(upstream.headers).has("Content-Type"), false);
     assert.deepEqual(h.state.navigation, [`/orders/${h.input.orderNumber}/confirmation`]);
     assert.equal(h.handoff.readCheckoutVerificationHandoff(h.input.orderNumber), null);
-    assert.ok(h.handoff.readCheckoutConfirmationHandoff(h.input.orderNumber));
+    assert.equal(h.handoff.readCheckoutConfirmationHandoff(h.input.orderNumber)?.payment?.method, "card");
     assert.doesNotMatch(h.copy.description, /email|البريد/);
   });
 

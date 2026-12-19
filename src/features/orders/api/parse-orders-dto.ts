@@ -184,8 +184,17 @@ function parseDetails(
       ? null
       : parseRecord(money.vat, `${path}.money.vat`);
   const payment = parseRecord(source.payment, `${path}.payment`);
+  const firstOrderDiscount = source.first_order_discount == null ? null : parseRecord(source.first_order_discount, `${path}.first_order_discount`);
 
   return {
+    ...(source.payment_method === undefined ? {} : { payment_method: optionalString(source.payment_method, `${path}.payment_method`) }),
+    ...(source.payment_status === undefined ? {} : { payment_status: optionalString(source.payment_status, `${path}.payment_status`) }),
+    ...(source.payment_method_label === undefined ? {} : { payment_method_label: optionalString(source.payment_method_label, `${path}.payment_method_label`) }),
+    ...(source.payment_status_label === undefined ? {} : { payment_status_label: optionalString(source.payment_status_label, `${path}.payment_status_label`) }),
+    ...(source.first_order_discount === undefined ? {} : { first_order_discount: firstOrderDiscount === null ? null : {
+      percent: moneyString(firstOrderDiscount.percent, `${path}.first_order_discount.percent`),
+      amount: moneyString(firstOrderDiscount.amount, `${path}.first_order_discount.amount`),
+    } }),
     id: positiveInteger(source.id, `${path}.id`),
     ...(typeof source.return_window_ends_at === "string" ? {return_window_ends_at:source.return_window_ends_at} : {}),
     ...(source.return_lines === undefined ? {} : { return_lines: parseReturnLineAggregates(source.return_lines) }),
@@ -255,6 +264,10 @@ function parseDetails(
               gift.gift_message,
               `${path}.gift.gift_message`,
             ),
+            ...(gift.sender_name === undefined ? {} : { sender_name: gift.is_anonymous === true ? null : optionalString(gift.sender_name, `${path}.gift.sender_name`) }),
+            ...(gift.card_text === undefined ? {} : { card_text: optionalString(gift.card_text, `${path}.gift.card_text`) }),
+            ...(gift.hide_price === undefined ? {} : { hide_price: optionalBoolean(gift.hide_price, `${path}.gift.hide_price`) }),
+            ...(gift.gift_wrap === undefined ? {} : { gift_wrap: optionalBoolean(gift.gift_wrap, `${path}.gift.gift_wrap`) }),
             recipient:
               recipient === null
                 ? null
@@ -341,6 +354,7 @@ function parseDetails(
         money.gift_wrap_fee,
         `${path}.money.gift_wrap_fee`,
       ),
+      ...(money.cod_fee === undefined ? {} : { cod_fee: optionalMoneyString(money.cod_fee, `${path}.money.cod_fee`) }),
       taxable_amount: optionalMoneyString(
         money.taxable_amount,
         `${path}.money.taxable_amount`,
@@ -372,6 +386,9 @@ function parseDetails(
         `${path}.payment.status`,
       ).trim(),
       paid_at: nullableTimestamp(payment.paid_at, `${path}.payment.paid_at`),
+      ...(payment.method_label === undefined ? {} : { method_label: optionalString(payment.method_label, `${path}.payment.method_label`) }),
+      ...(payment.status_label === undefined ? {} : { status_label: optionalString(payment.status_label, `${path}.payment.status_label`) }),
+      ...(payment.cod_amount_to_collect === undefined ? {} : { cod_amount_to_collect: optionalMoneyString(payment.cod_amount_to_collect, `${path}.payment.cod_amount_to_collect`) }),
     },
     verification_expires_at: nullableTimestamp(
       source.verification_expires_at,
@@ -413,6 +430,10 @@ function parseOrder(value: unknown, path: string): OrderListItemDto {
   const firstItem = parseRecord(source.first_item, `${path}.first_item`);
 
   return {
+    ...(source.payment_method === undefined ? {} : { payment_method: optionalString(source.payment_method, `${path}.payment_method`) }),
+    ...(source.payment_status === undefined ? {} : { payment_status: optionalString(source.payment_status, `${path}.payment_status`) }),
+    ...(source.payment_method_label === undefined ? {} : { payment_method_label: optionalString(source.payment_method_label, `${path}.payment_method_label`) }),
+    ...(source.payment_status_label === undefined ? {} : { payment_status_label: optionalString(source.payment_status_label, `${path}.payment_status_label`) }),
     ...(typeof source.return_label === "string" || source.return_label === null ? {return_label:source.return_label} : {}),
     ...(source.return_summary === undefined ? {} : { return_summary: parseReturnAggregate(source.return_summary) }),
     ...(source.country_code === undefined ? {} : { country_code: parseNonEmptyString(source.country_code, `${path}.country_code`) }),

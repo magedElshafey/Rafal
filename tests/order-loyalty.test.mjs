@@ -32,6 +32,7 @@ function load(relative) {
 const { parseOrderDetailsResponse, parseGuestCompatibleOrderDetailsResponse } = load("src/features/orders/api/parse-orders-dto");
 const { mapOrderDetails } = load("src/features/orders/api/orders-mapper");
 const { OrderPaymentSummary } = load("src/features/orders/components/order-payment-summary");
+const { OrderGiftRecipient } = load("src/features/orders/components/order-gift-recipient");
 const base = () => JSON.parse(readFileSync("tests/fixtures/payment-result-order.json", "utf8"));
 function fixture(state) {
   const selected = JSON.parse(readFileSync(`src/docs/reference/loyalty/fixtures/order-${state}-selected-fields.json`, "utf8"));
@@ -95,6 +96,47 @@ test("legacy and guest orders retain absent/null loyalty without fabricated valu
     const bad = fixture("confirmed"); bad.data.loyalty[key] = value;
     assert.throws(() => map(bad));
   }
+});
+
+test("COD, gift and first-order snapshots render from historical order fields without changing totals", () => {
+  const payload = base();
+  payload.data.payment = { method: "cod", status: "pending_collection", paid_at: null,
+    method_label: "Cash on delivery", status_label: "Awaiting collection", cod_amount_to_collect: "450.125" };
+  payload.data.money.cod_fee = "10.125";
+  payload.data.money.total = "450.125";
+  payload.data.first_order_discount = { percent: "10.00", amount: "40.00" };
+  payload.data.gift = { is_gift: true, is_anonymous: true, sender_name: "PRIVATE SENDER",
+    card_text: "New card", gift_message: "Legacy card", hide_price: true, gift_wrap: true,
+    recipient: { name: "Mona", phone: null, city: null, district: "West", street_details: "Street" } };
+  const order = map(payload);
+  assert.equal(order.payment.status, "pending_collection");
+  assert.equal(order.payment.statusLabel, "Awaiting collection");
+  assert.equal(order.money.codFee, "10.125");
+  assert.equal(order.money.total, "450.125");
+  assert.equal(order.firstOrderDiscount.amount, "40.00");
+  assert.equal(order.gift.senderName, null);
+  assert.equal(order.gift.giftMessage, "New card");
+  for (locale of ["ar", "en"]) {
+    const summary = renderToStaticMarkup(React.createElement(OrderPaymentSummary, {
+      locale, money: order.money, payment: order.payment, firstOrderDiscount: order.firstOrderDiscount,
+      methodLabel: "Method", statusLabel: "Status", paidAtLabel: "Paid on", title: "Payment",
+      totalLabel: "Gross total", methodLabels: {}, statusLabels: {},
+    }));
+    const gift = renderToStaticMarkup(React.createElement(OrderGiftRecipient, { gift: order.gift, locale }));
+    assert.ok(summary.includes("Awaiting collection"));
+    assert.ok(summary.includes(messages(locale).orders.details.codFee));
+    assert.ok(summary.includes(messages(locale).orders.details.codAmountToCollect));
+    assert.ok(summary.includes(new Intl.NumberFormat(locale, { style: "currency", currency: "SAR" }).format(450.125)));
+    assert.ok(gift.includes("New card"));
+    assert.ok(gift.includes(messages(locale).orders.details.gift.anonymous));
+    assert.ok(!gift.includes("PRIVATE SENDER"));
+  }
+  locale = "en";
+  delete payload.data.gift.card_text;
+  assert.equal(map(payload).gift.giftMessage, "Legacy card");
+  delete payload.data.money.cod_fee;
+  delete payload.data.first_order_discount;
+  assert.equal(map(payload).money.codFee, undefined);
 });
 
 test("lifecycle UI follows earned status, preserves gross/VAT and separates tender", () => {

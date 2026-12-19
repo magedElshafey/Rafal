@@ -16,6 +16,7 @@ type OrderListItemProps = {
   itemCountLabel: string;
   locale: Locale;
   order: OrderListItemData;
+  paymentLabels?: { cod: string; pendingCollection: string; collected: string; notCollected: string };
 };
 
 export function OrderListItem({
@@ -24,7 +25,12 @@ export function OrderListItem({
   itemCountLabel,
   locale,
   order,
+  paymentLabels,
 }: OrderListItemProps) {
+  const method = order.paymentMethodLabel || (order.paymentMethod === "cod" ? paymentLabels?.cod : null);
+  const status = order.paymentStatusLabel || (order.paymentStatus === "pending_collection" ? paymentLabels?.pendingCollection :
+    order.paymentStatus === "collected" ? paymentLabels?.collected :
+    order.paymentStatus === "not_collected" ? paymentLabels?.notCollected : null);
   return (
     <li className="border-b border-gray-200 last:border-b-0">
       <Link
@@ -55,6 +61,7 @@ export function OrderListItem({
             }
             status={order.customerStatus}
           />
+          {method || status ? <p className="mt-1 type-caption text-gray-600">{[method, status].filter(Boolean).join(" · ")}</p> : null}
         </div>
 
         <p className="type-body font-bold text-gray-1000 sm:col-start-3 sm:row-start-1 sm:text-center">

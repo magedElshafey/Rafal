@@ -1,4 +1,4 @@
-import type { CheckoutBnpl } from "@/features/checkout/api/checkout-payment-methods-dto";
+import type { CheckoutBnpl, CheckoutCodDiscovery } from "@/features/checkout/api/checkout-payment-methods-dto";
 
 export type CheckoutAddress = Readonly<{
   recipientName: string;
@@ -24,6 +24,7 @@ export type CheckoutDestination =
     }>;
 
 export type CheckoutQuoteRequest = Readonly<{
+  paymentMethod?: string;
   usePoints?: 0 | 1;
   destination: CheckoutDestination;
   shippingMethodId?: number;
@@ -118,6 +119,7 @@ export type CheckoutQuoteTotals = Readonly<{
   freeShippingByProducts?: boolean;
   taxableAmount?: string;
   giftWrapFee: string;
+  codFee?: string;
   shippingFee: string | null;
   freeShipping: Readonly<{
     enabled: boolean;
@@ -151,6 +153,7 @@ export type CheckoutUnavailableLine = Readonly<{
 }>;
 
 export type CheckoutQuote = Readonly<{
+  cod?: Readonly<{ enabled: boolean; available: boolean; reason: string | null; message: string | null; fee: string; maxOrderAmount: string | null }> | null;
   /** Client-only marker after one bounded recovery read; not a Laravel field. */
   recoveredConflict?: true;
   totals: CheckoutQuoteTotals;
@@ -184,6 +187,7 @@ export type CheckoutPlacedShippingAddress = Readonly<{
 }>;
 
 type CheckoutPlacedOrder = Readonly<{
+  payment?: Readonly<{ method: string; status: string }>;
   loyalty?: CheckoutOrderLoyalty | null;
   id: number;
   orderNumber: string;
@@ -216,7 +220,7 @@ export type CheckoutVerifyResult = CheckoutHostedPaymentResult | Extract<
   { kind: "confirmed" }
 >;
 
-export type CheckoutPaymentMethod = Readonly<{ code: string; label: string; icon: string; bnpl?: CheckoutBnpl | null }>;
+export type CheckoutPaymentMethod = Readonly<{ code: string; label?: string; icon?: string; bnpl?: CheckoutBnpl | null; cod?: CheckoutCodDiscovery | null }>;
 
 // Backend snapshot, passed through unchanged; no derived financial values.
 export type CheckoutOrderLoyalty = Readonly<{
@@ -252,6 +256,7 @@ export type CheckoutPaymentOutcomeContext = Readonly<{
 export type CheckoutPaymentOutcome = CheckoutPaymentOutcomeContext & (
   | Readonly<{ kind: "verification-required"; nextAction: "verify-otp" }>
   | Readonly<{ kind: "paid"; nextAction: "confirm" }>
+  | Readonly<{ kind: "cod-confirmed"; nextAction: "confirm" }>
   | Readonly<{
       kind: "hosted-payment-pending";
       nextAction: "hosted-payment";

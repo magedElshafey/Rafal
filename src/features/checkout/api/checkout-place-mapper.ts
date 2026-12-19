@@ -21,6 +21,9 @@ export function mapCheckoutPlaceResult(
   diagnostics?.stage("result-mapping");
   const decision = decideCheckoutPayment(outcome, request?.buyer.kind === "authenticated" &&
     outcome.payment?.method === (request.paymentMethod ?? "card"));
+  if (outcome.kind === "cod-confirmed" && (request?.buyer.kind !== "authenticated" || request.paymentMethod !== "cod")) {
+    throw new CheckoutContractError("response.data.payment", "an authenticated COD Place result");
+  }
   // Preserve the established legacy confirmation without classifying missing payment as paid.
   const legacyConfirmation = (!request || (request.paymentMethod ?? "card") === "card") &&
     response.success && !data.payment && !response.meta?.payment &&
@@ -52,6 +55,7 @@ export function mapCheckoutPlaceResult(
     }, Date.now());
   }
   const order = {
+    ...(data.payment ? { payment: { method: data.payment.method, status: data.payment.status } } : {}),
     loyalty: data.loyalty,
     id: data.id,
     orderNumber: data.order_number,

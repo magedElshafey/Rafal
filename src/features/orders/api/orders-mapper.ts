@@ -10,6 +10,10 @@ import type {
 export function mapOrdersPage(response: OrdersPageResponseDto): OrdersPage {
   return {
     orders: response.data.map((order) => ({
+      ...(order.payment_method === undefined ? {} : { paymentMethod: order.payment_method }),
+      ...(order.payment_status === undefined ? {} : { paymentStatus: order.payment_status }),
+      ...(order.payment_method_label === undefined ? {} : { paymentMethodLabel: order.payment_method_label }),
+      ...(order.payment_status_label === undefined ? {} : { paymentStatusLabel: order.payment_status_label }),
       ...(order.country_code ? { countryCode: order.country_code } : {}),
       returnLabel: order.return_label,
       ...(order.return_summary ? { returnSummary: order.return_summary } : {}),
@@ -41,6 +45,9 @@ export function mapOrderDetails(
 ): OrderDetails {
   const order = response.data;
   return {
+    ...(order.first_order_discount === undefined ? {} : { firstOrderDiscount: order.first_order_discount === null ? null : {
+      percent: order.first_order_discount.percent, amount: order.first_order_discount.amount,
+    } }),
     id: order.id,
     returnWindowEndsAt: order.return_window_ends_at,
     guestReturns: order.guestReturns,
@@ -82,6 +89,10 @@ export function mapOrderDetails(
           isGift: order.gift.is_gift,
           isAnonymous: order.gift.is_anonymous,
           giftMessage: order.gift.gift_message,
+          ...(order.gift.sender_name === undefined ? {} : { senderName: order.gift.is_anonymous ? null : order.gift.sender_name }),
+          ...(order.gift.hide_price === undefined ? {} : { hidePrice: order.gift.hide_price }),
+          ...(order.gift.gift_wrap === undefined ? {} : { giftWrap: order.gift.gift_wrap }),
+          ...(order.gift.card_text === undefined ? {} : { giftMessage: order.gift.card_text }),
           recipient: order.gift.recipient
             ? {
                 name: order.gift.recipient.name,
@@ -117,6 +128,7 @@ export function mapOrderDetails(
       shippingFee: order.money.shipping_fee,
       personalizationTotal: order.money.personalization_total,
       giftWrapFee: order.money.gift_wrap_fee,
+      ...(order.money.cod_fee === undefined ? {} : { codFee: order.money.cod_fee }),
       taxableAmount: order.money.taxable_amount,
       vat: order.money.vat ? { ...order.money.vat } : null,
       total: order.money.total,
@@ -124,9 +136,12 @@ export function mapOrderDetails(
       currencyDetails: order.money.currencyDetails,
     },
     payment: {
-      method: order.payment.method,
-      status: order.payment.status,
+      method: order.payment_method ?? order.payment.method,
+      status: order.payment_status ?? order.payment.status,
       paidAt: order.payment.paid_at,
+      ...(order.payment.method_label === undefined && order.payment_method_label === undefined ? {} : { methodLabel: order.payment.method_label ?? order.payment_method_label ?? null }),
+      ...(order.payment.status_label === undefined && order.payment_status_label === undefined ? {} : { statusLabel: order.payment.status_label ?? order.payment_status_label ?? null }),
+      ...(order.payment.cod_amount_to_collect === undefined ? {} : { codAmountToCollect: order.payment.cod_amount_to_collect }),
     },
     verificationExpiresAt: order.verification_expires_at,
     timeline: order.timeline.map((step) => ({
