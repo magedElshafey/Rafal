@@ -111,6 +111,7 @@ type ProductPurchaseExperienceProps = {
   purchaseRestriction?: string;
   availabilityByVariantId: VariantAvailabilityById;
   bnplInformation: ReactNode;
+  trustLabels: ReactNode;
   copy: ProductPurchaseExperienceCopy;
   locale: Locale;
   locationAction: ReactNode;
@@ -186,6 +187,7 @@ export function ProductPurchaseExperience({
   purchaseRestriction,
   availabilityByVariantId,
   bnplInformation,
+  trustLabels,
   copy,
   locale,
   locationAction,
@@ -632,6 +634,7 @@ export function ProductPurchaseExperience({
             availability={availability}
             availabilityByVariantId={availabilityByVariantId}
             bnplInformation={bnplInformation}
+            trustLabels={trustLabels}
             canAddToCart={canAddToCart}
             copy={copy.panel}
             isAddingToCart={isAddingToCart}

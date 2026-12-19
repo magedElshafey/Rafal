@@ -38,6 +38,20 @@ function string(value: unknown, field: string): string {
   return value;
 }
 
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function optionalHttpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function firstOrdersSettings(data: Record<string, unknown>): Pick<PublicSettings, "firstOrdersDiscountEnabled" | "firstOrdersDiscountPercent" | "firstOrdersDiscountCount"> {
   if (data.first_orders_discount_enabled === undefined) return {};
   try {
@@ -64,6 +78,10 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
   if (data.country !== (country ?? getStoreRoute(locale).country)) {
     throw new Error("Public settings country does not match the selected store.");
   }
+  const commercialRegistrationNumber = optionalText(data.commercial_registration_number);
+  const vatRegistrationNumber = optionalText(data.vat_registration_number);
+  const businessCenterUrl = optionalHttpsUrl(data.business_center_url);
+  const businessCenterBadgeUrl = optionalHttpsUrl(data.business_center_badge_url);
   return {
     ...(typeof data.contact_email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact_email) ? { contactEmail: data.contact_email } : {}),
     ...(typeof data.contact_phone === "string" && /^\+[1-9]\d{7,14}$/.test(data.contact_phone) ? { contactPhone: data.contact_phone } : {}),
@@ -76,6 +94,11 @@ export async function getPublicSettingsFromApi(locale: Locale, country?: Country
     ...firstOrdersSettings(data),
     giftWrapEnabled: boolean(data.gift_wrap_enabled, "data.gift_wrap_enabled"),
     giftWrapFee: nonNegativeNumber(typeof data.gift_wrap_fee === "string" ? Number(data.gift_wrap_fee) : data.gift_wrap_fee, "data.gift_wrap_fee"),
+    ...(typeof data.return_window_days === "number" && Number.isSafeInteger(data.return_window_days) && data.return_window_days > 0 ? { returnWindowDays: data.return_window_days } : {}),
+    ...(commercialRegistrationNumber ? { commercialRegistrationNumber } : {}),
+    ...(vatRegistrationNumber ? { vatRegistrationNumber } : {}),
+    ...(businessCenterUrl ? { businessCenterUrl } : {}),
+    ...(businessCenterBadgeUrl ? { businessCenterBadgeUrl } : {}),
     maxAddressesPerUser: positiveInteger(data.max_addresses_per_user, "data.max_addresses_per_user"),
     maxCartItemQuantity: positiveInteger(data.max_cart_item_quantity, "data.max_cart_item_quantity"),
     otpResendCooldownSeconds: nonNegativeNumber(data.otp_resend_cooldown_seconds, "data.otp_resend_cooldown_seconds"),

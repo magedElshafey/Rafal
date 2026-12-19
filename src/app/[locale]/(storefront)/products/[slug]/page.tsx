@@ -14,6 +14,7 @@ import { resolveLocationByCityId } from "@/features/location/api/location-api.se
 import { resolveCurrentLocation } from "@/features/location/server/resolve-current-location";
 import { getCanonicalBackendCityId } from "@/features/location/types";
 import { ProductBnplInformation } from "@/features/products/components/product-details/product-bnpl-information";
+import { ProductTrustLabels } from "@/features/products/components/product-details/product-trust-labels";
 import { ProductDescription } from "@/features/products/components/product-details/product-description";
 import { ProductPurchaseExperience } from "@/features/products/components/product-details/product-purchase-experience";
 import { ProductShareActions } from "@/features/products/components/product-details/product-share-actions";
@@ -237,6 +238,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         key={`${locale}:${product.id}:${cityId ?? "no-city"}`}
 
         availabilityByVariantId={availabilityByVariantId}
+        trustLabels={<ProductTrustLabels settings={settings} locale={locale} copy={{
+          guarantee: t("trust.guarantee"), returns: t.raw("trust.returns") as string,
+          returnPolicy: t("trust.returnPolicy"), engravedRestriction: t("trust.engravedRestriction"), giftWrap: t("trust.giftWrap"),
+        }} />}
         bnplInformation={!catalogueOnly &&
           <ProductBnplInformation
             informationLabel={t("bnpl.informationLabel")}

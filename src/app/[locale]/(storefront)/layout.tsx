@@ -124,7 +124,7 @@ export default async function StoreFontLayout({
         {children}
         <StorefrontSyncVeil />
       </main>
-      <Footer shoppingLinks={footerShoppingLinksPromise} />
+      <Footer shoppingLinks={footerShoppingLinksPromise} settings={settings} />
       {<Suspense fallback={<MobileBottomNavigation categories={[]} />}>
         <MobileBottomNavigation categories={categoriesPromise} />
       </Suspense>}

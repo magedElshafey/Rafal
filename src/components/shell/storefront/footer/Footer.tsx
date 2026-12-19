@@ -3,6 +3,9 @@ import { Suspense } from "react";
 import { AffiliateFooterLinks } from "@/features/affiliate-program/components/affiliate-footer-links";
 
 import { Container } from "@/components/ui/container";
+import type { PublicSettings } from "@/features/settings/types/public-settings.types";
+import { EnabledPaymentLogos } from "@/features/checkout/components/enabled-payment-logos";
+import { getLocale } from "next-intl/server";
 
 import FooterBottom from "./footer-bottom/FooterBottom";
 import FooterBrand from "./footer-brand/FooterBrand";
@@ -31,12 +34,14 @@ export type FooterShoppingLink = {
 type FooterProps = {
   shoppingLinks: Promise<FooterShoppingLink[]>;
   catalogueOnly?: boolean;
+  settings?: PublicSettings | null;
 };
 
-export default async function Footer({ shoppingLinks, catalogueOnly = false }: FooterProps) {
-  const [t, resolvedShoppingLinks] = await Promise.all([
+export default async function Footer({ shoppingLinks, catalogueOnly = false, settings }: FooterProps) {
+  const [t, resolvedShoppingLinks, locale] = await Promise.all([
     getTranslations("Common.footer"),
     shoppingLinks,
+    getLocale(),
   ]);
 
   const translatedQuickLinks = quickLinks.map(({ href, key }) => ({
@@ -95,6 +100,11 @@ export default async function Footer({ shoppingLinks, catalogueOnly = false }: F
 
       <FooterBottom
         paymentMethods={catalogueOnly ? "" : t("bottom.paymentMethods")}
+        paymentLogos={!catalogueOnly ? <EnabledPaymentLogos locale={locale} /> : null}
+        settings={settings}
+        registrationLabel={t("bottom.registration")}
+        vatLabel={t("bottom.vat")}
+        verificationLabel={t("bottom.verification")}
         copyright={t("bottom.copyright")}
       />
     </footer>

@@ -600,6 +600,13 @@
       "colorOption": "Color option {index}"
     },
     "descriptionTitle": "Product description",
+    "trust": {
+      "guarantee": "Color retention guarantee",
+      "returns": "Returns and exchanges within {days} days",
+      "returnPolicy": "Read the return policy for conditions, including engraved items and defects",
+      "engravedRestriction": "Personalized products can only be returned for a defect, description mismatch or engraving error.",
+      "giftWrap": "Gift wrapping available"
+    },
     "bnpl": {
       "message": "Pay in 4 interest-free installments with",
       "informationLabel": "Available installment providers",
@@ -958,6 +965,10 @@
     },
     "bottom": {
       "paymentMethods": "Secure and flexible payment methods",
+      "availablePaymentMethods": "Available payment methods",
+      "registration": "Commercial registration",
+      "vat": "VAT registration",
+      "verification": "Verify business registration",
       "copyright": "All rights reserved to Rafal Store"
     }
   },

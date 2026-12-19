@@ -9,6 +9,11 @@ export type PublicSettings = {
   firstOrdersDiscountCount?: number;
   giftWrapEnabled: boolean;
   giftWrapFee: number;
+  returnWindowDays?: number;
+  commercialRegistrationNumber?: string;
+  vatRegistrationNumber?: string;
+  businessCenterUrl?: string;
+  businessCenterBadgeUrl?: string;
   maxAddressesPerUser: number;
   maxCartItemQuantity: number;
   otpResendCooldownSeconds: number;

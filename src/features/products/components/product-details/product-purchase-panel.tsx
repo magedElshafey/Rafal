@@ -94,6 +94,7 @@ type ProductPurchasePanelProps = {
   locationInCoverage: boolean | null;
   locationName: string | null;
   bnplInformation: ReactNode;
+  trustLabels: ReactNode;
   onAddToCart: MouseEventHandler<HTMLButtonElement>;
   onChangePersonalizationText: (text: string) => void;
   onDecreaseQuantity: () => void;
@@ -271,6 +272,7 @@ export function ProductPurchasePanel({
   locationInCoverage,
   locationName,
   bnplInformation,
+  trustLabels,
   onAddToCart,
   onChangePersonalizationText,
   onDecreaseQuantity,
@@ -437,6 +439,7 @@ export function ProductPurchasePanel({
       </div>
 
       {bnplInformation}
+      {trustLabels}
 
       <div className="pt-1">{shareActions}</div>
     </section>
